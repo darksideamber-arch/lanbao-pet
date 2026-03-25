@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Local caches
+.cache/
+
+# Local config and secrets
+config.local.json
+.env
+.env.*
+
+# Local runtime data
+memory.json
+schedule.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

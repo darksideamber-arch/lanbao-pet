@@ -1,0 +1,73 @@
+{
+  "name": "lanbao-pet",
+  "version": "2.0.0",
+  "description": "蓝宝桌面宠物 Pro版（联网AI）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "check": "node --check main.js && node --check renderer.js && node --check renderer/app.mjs && node --check renderer/state.mjs && node --check renderer/dom.mjs && node --check renderer/ui.mjs && node --check renderer/actions.mjs && node --check renderer/events.mjs && node --check preload.js && node --check storage.js && node --check memory.js && node --check scheduler.js",
+    "icons": "zsh ./scripts/generate-icons.sh",
+    "pack": "npm run icons && electron-builder --dir",
+    "dist": "npm run icons && electron-builder",
+    "dist:mac": "npm run icons && electron-builder --mac",
+    "dist:win": "npm run icons && electron-builder --win",
+    "dist:linux": "npm run icons && electron-builder --linux",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "author": "amberliu",
+  "license": "MIT",
+  "build": {
+    "appId": "com.amberliu.lanbao-pet",
+    "productName": "蓝宝桌宠",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "renderer/**/*",
+      "index.html",
+      "storage.js",
+      "memory.js",
+      "scheduler.js",
+      "config.example.json",
+      "README.md",
+      "horse_*.png",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "main.js"
+    },
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "portable"
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^26.8.1"
+  }
+}

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	    <meta charset="UTF-8">
+	    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; connect-src 'self' http: https:; object-src 'none'; base-uri 'none';">
+	    <title>蓝宝猫：牛马社畜版</title>
+	    <style>
+
+/* ⭐ 全局禁止拖拽和选择（Mac桌宠必须） */
+*{
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* 禁止图片被拖拽（mac桌宠必须） */
+img {
+    -webkit-user-drag: none;
+}
+
+
+
+:root {
+            --apple-blue: #007AFF;
+            --ui-solid-white: rgba(255,255,255,0.95);
+            --text-dark: #1d1d1f;
+            --apple-green:#0bcc0b;
+            --apple-gery: #818181;
+            
+        }
+
+
+/* 灰色：完全没感情的牛马 */
+.heart-gray { 
+    filter: grayscale(100%) brightness(0.8) !important; 
+}
+
+/* 橙色：普通同事关系 */
+.heart-orange { 
+    filter: sepia(1) saturate(5) hue-rotate(-30deg) !important; 
+}
+
+/* 粉色：一起摸鱼的好友 */
+.heart-pink { 
+    filter: hue-rotate(280deg) saturate(1.5) !important; 
+}
+
+/* 红色：满血复活，真爱 */
+.heart-red { 
+    filter: drop-shadow(0 0 5px rgba(255,0,0,0.5)) !important; 
+}
+
+
+body { 
+    background: transparent !important;
+    height: 100vh; margin: 0; overflow: hidden; 
+    font-family: -apple-system, "SF Pro", "Segoe UI", system-ui, sans-serif;
+    will-change: transform;
+}
+
+#pet-container { 
+    position: absolute; 
+    left: 0 !important; 
+    top: 0 !important; 
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center; 
+    padding: 0 !important; /* 必须去掉 padding，否则点击会偏移 */
+    
+    /* 关键：让整个蓝宝身体变成可拖拽区域 */
+    -webkit-app-region: no-drag;
+    pointer-events: auto !important;
+}
+
+.pet-main { 
+    position: relative; 
+    z-index: 20;
+    display: flex; flex-direction: column; align-items: center; 
+    animation: float 4s ease-in-out infinite; 
+    -webkit-app-region: no-drag;
+}
+
+.side-panel { 
+    display: flex; flex-direction: column; align-items: center; 
+    z-index: 30;
+    gap: 7px; margin-left: 5px; 
+    animation: float 4s ease-in-out infinite; animation-delay: 0.2s;
+    -webkit-app-region: no-drag;
+}
+
+.ui-element { 
+    opacity: 0; 
+    pointer-events: none;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transform: translateY(3px); 
+}
+
+#pet-container.ui-active .ui-element {
+    opacity: 1;
+    z-index: 40;
+    pointer-events: auto;
+}
+
+#chat-bubble-container {
+    z-index: 9999;
+    font-size: 13px;
+    width: 210px !important;
+
+    max-height: none;
+    height: auto; 
+
+    display: none;
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+}
+
+.chat-bubble-card {
+    padding: 11px 15px;
+    box-sizing: border-box;
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+#assistant-bubble-card {
+    background: var(--apple-blue);
+    color: white;
+}
+
+#user-bubble-card {
+    display: none;
+    background: linear-gradient(135deg, #34c759, #28b463);
+    color: white;
+}
+
+#bubble-content-wrap,
+#user-bubble-content-wrap {
+    height: auto; 
+    width: 100%;
+}
+
+#bubble-content,
+#user-bubble-content {
+    line-height: 1.4em;
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+ /* --- 蓝宝显示舞台：固定大小的关键 --- */
+.pet-stage { 
+    width: 220px; 
+    height: 220px; 
+    position: relative; 
+    -webkit-app-region: no-drag;
+    cursor: grab;
+}
+
+body.dragging-window .pet-stage {
+    cursor: grabbing;
+}
+
+.pet-layer{
+    position:absolute;
+    width:100%;
+    height:auto;
+
+    opacity:1;
+
+    transition:opacity .18s linear;
+
+    will-change:opacity;
+}
+
+/* --- 边界柔和效果：独立出来，不嵌套 --- */
+ #img-go {
+    -webkit-mask-image: radial-gradient(circle, black 60%, transparent 80%);
+    mask-image: radial-gradient(circle, black 60%, transparent 80%);
+    mask-size: 100% 100%;
+    -webkit-mask-size: 100% 100%;
+}
+
+.hidden{
+    opacity:0 !important;
+    pointer-events:none;
+}
+
+        #pet-input {
+            width: 210px;
+            line-height: 1.4em;
+            min-height: 36px;
+            max-height: 55px;
+            padding: 10px 14px;
+            padding-right: 12px !important;
+            border-radius: 20px;
+            border: 2px solid transparent;
+            background: var(--ui-solid-white);
+            outline: none;
+            font-size: 13px;
+            box-sizing: border-box;
+            color: var(--text-dark);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+            transition: border-color 0.3s;
+            -webkit-app-region: no-drag !important;
+            pointer-events: auto !important;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        #pet-input:focus { border-color: var(--apple-blue); }
+        .input-box-wrap {
+            position: absolute;
+            top: 98%;
+            width: 210px;
+            z-index: 10000;
+            -webkit-app-region: no-drag !important;
+            transform: translateY(10px) scale(0.98);
+            transform-origin: center top;
+        }
+
+        #pet-container.ui-active .input-box-wrap {
+            transform: translateY(0) scale(1);
+        }
+
+    #pet-input::-webkit-scrollbar {
+    width: 4px; /* 跟上方气泡一致，极细 */
+}
+
+#pet-input::-webkit-scrollbar-thumb {
+    /* 重点：颜色必须和气泡的白色半透明一致，或者根据背景调成深色半透明 */
+    background: rgba(0, 0, 0, 0.15) !important; 
+    border-radius: 10px !important;
+} 
+
+#pet-input::-webkit-scrollbar-track {
+    background: transparent; /* 背景透明 */
+}
+
+        .life-system { background: var(--ui-solid-white); padding: 6px 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .heart-vibe { font-size: 16px; margin-bottom: 4px; animation: heart-pulse 1.5s infinite; cursor: pointer; }
+        .spirit-bar-v { width: 6px; height: 40px; background: #f0f0f0; border-radius: 10px; overflow: hidden; position: relative; }
+        #spirit-fill { width: 100%; height: 100%; background: var(--apple-green); position: absolute; bottom: 0; transition: height 0.5s ease, background 0.3s; }
+
+        .side-panel {
+            transform: translateX(-10px) scale(0.96);
+            transform-origin: left center;
+        }
+
+        #pet-container.ui-active .side-panel {
+            transform: translateX(0) scale(1);
+        }
+        
+        .btn-apple { width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.1); -webkit-app-region: no-drag;}
+        .btn-apple:hover { transform: scale(1.1); background: #f9f9f9; }
+
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
+        @keyframes heart-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+    </style>
+</head>
+<body>
+
+    <div id="pet-container">
+        <div class="pet-main" id="pet-face">
+            <div id="chat-bubble-container">
+                <div id="user-bubble-card" class="chat-bubble-card">
+                    <div id="user-bubble-content-wrap">
+                        <div id="user-bubble-content"></div>
+                    </div>
+                </div>
+                <div id="assistant-bubble-card" class="chat-bubble-card">
+                    <div id="bubble-content-wrap">
+                        <div id="bubble-content"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="pet-stage">
+                <img src="horse_idle.png" id="img-idle" class="pet-layer">
+<img src="horse_serve.png" id="img-serve" class="pet-layer hidden">
+<img src="horse_go.png" id="img-go" class="pet-layer hidden">
+<img src="horse_eat.png" id="img-eat" class="pet-layer hidden">
+<img src="horse_sleep.png" id="img-sleep" class="pet-layer hidden">
+            </div>
+            <div class="input-box-wrap ui-element">
+                <textarea id="pet-input" rows="1" placeholder="输入梦想，牛马帮你删掉～"></textarea>
+            </div>
+        </div>
+
+        <div class="side-panel ui-element" id="side-panel">
+            <div class="life-system">
+                <div class="heart-vibe" id="heart-icon">❤️</div>
+                <div class="spirit-bar-v"><div id="spirit-fill"></div></div>
+            </div>
+            <button class="btn-apple" id="sleep-btn" title="强制待机">💤</button>
+            <button class="btn-apple" id="eat-btn" title="投喂草料">🍚</button>
+            <button class="btn-apple" id="go-btn" title="GOGOGO">🚀</button>
+        </div>
+    </div>
+    <script src="renderer.js"></script>
+</body>
+</html>
