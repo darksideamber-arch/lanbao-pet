@@ -7,11 +7,13 @@
 - 本地日程提醒
 - 桌宠状态和简单互动
 
+如果你想看面向使用者的说明，可以直接看 [使用说明.md](./使用说明.md)。
+
 ## 目录说明
 
 - `main.js`: Electron 主进程，负责 OpenClaw 请求、IPC、日程检查
 - `renderer.js`: 渲染层入口
-- `renderer/`: 渲染层模块，拆分为状态、DOM、UI、动作、事件绑定
+- `renderer/`: 渲染层模块，拆分为状态、DOM、UI、聊天动作、桌宠动作、壳层事件和拖拽逻辑
 - `preload.js`: 安全 IPC 桥
 - `index.html`: 页面结构和样式
 - `memory.js`: 本地记忆读写和检索
@@ -171,7 +173,6 @@ curl -X POST http://你的服务器IP:18789/v1/chat/completions \
 - 聊天历史只保留最近几轮，避免上下文无限增长
 - 本地记忆和日程默认写到 Electron `userData` 目录
 - 如果检测到旧的源码目录数据文件，会兼容读取
-- 桌宠启动时会自动做一次 OpenClaw 连通性检查
 
 ## 后续建议
 

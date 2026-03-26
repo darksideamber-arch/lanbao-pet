@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "check": "node --check main.js && node --check renderer.js && node --check renderer/app.mjs && node --check renderer/state.mjs && node --check renderer/dom.mjs && node --check renderer/ui.mjs && node --check renderer/actions.mjs && node --check renderer/events.mjs && node --check preload.js && node --check storage.js && node --check memory.js && node --check scheduler.js",
+    "check": "node --check main.js && node --check openclaw.js && node --check local-tool-intent.js && node --check search-web.js && node --check renderer.js && node --check renderer/app.mjs && node --check renderer/state.mjs && node --check renderer/dom.mjs && node --check renderer/ui.mjs && node --check renderer/actions.mjs && node --check renderer/chat-actions.mjs && node --check renderer/pet-actions.mjs && node --check renderer/ui-shell-events.mjs && node --check renderer/window-drag.mjs && node --check renderer/events.mjs && node --check preload.js && node --check storage.js && node --check memory.js && node --check scheduler.js",
+    "test": "node --test test/*.test.cjs",
     "icons": "zsh ./scripts/generate-icons.sh",
     "pack": "npm run icons && electron-builder --dir",
     "dist": "npm run icons && electron-builder",
@@ -27,6 +28,9 @@
     },
     "files": [
       "main.js",
+      "openclaw.js",
+      "local-tool-intent.js",
+      "search-web.js",
       "preload.js",
       "renderer.js",
       "renderer/**/*",
@@ -37,6 +41,7 @@
       "config.example.json",
       "README.md",
       "horse_*.png",
+      "pet_*.png",
       "package.json"
     ],
     "extraMetadata": {

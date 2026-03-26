@@ -8,6 +8,27 @@ function safeParseJSON(raw, fallback) {
     }
 }
 
+function normalizeCounter(value) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+function normalizeBehaviorMemory(rawBehavior) {
+    const behavior = rawBehavior && typeof rawBehavior === 'object' ? rawBehavior : {};
+
+    return {
+        petCount: normalizeCounter(behavior.petCount),
+        chatCount: normalizeCounter(behavior.chatCount),
+        feedCount: normalizeCounter(behavior.feedCount)
+    };
+}
+
+export function isCoffeeTimeWindow(date = new Date()) {
+    const hours = date.getHours();
+    const minutes = date.getMinutes();
+    return hours === 10 && minutes >= 30;
+}
+
 export const MAX_HISTORY = 8;
 export const THINKING_TEXTS = [
     '让我想想怎么回你这个牛马...',
@@ -57,6 +78,13 @@ export const QUOTES = {
         '只要跑得快，需求就追不上我！',
         'GO! GO! GO! 谁也别想拦着我下班！',
         '开溜了，老板再见了哈哈哈哈！'
+    ],
+    pet: [
+        '爱上我了嘛？',
+        '打工人也需要被爱🥲',
+        '别摸了，老板在看你屏幕',
+        '你这样我会误会的',
+        '继续摸，我还能再卷一会'
     ]
 };
 
@@ -89,12 +117,13 @@ export const state = {
     requestedWindowHeight: window.innerHeight,
     lastAutoTalkTime: 0,
     lastTriggeredMinute: '',
+    lastCoffeePromptDate: '',
     chatHistory: [],
     lovePoints: initialLovePoints,
-    behaviorMemory: safeParseJSON(
+    behaviorMemory: normalizeBehaviorMemory(safeParseJSON(
         localStorage.getItem('lanbao_behavior') || JSON.stringify(DEFAULT_BEHAVIOR_MEMORY),
         DEFAULT_BEHAVIOR_MEMORY
-    )
+    ))
 };
 
 export function saveBehavior() {

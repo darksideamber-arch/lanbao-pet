@@ -121,7 +121,6 @@ body {
     padding: 11px 15px;
     box-sizing: border-box;
     border-radius: 20px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
 }
@@ -168,7 +167,73 @@ body {
 #user-bubble-content {
     line-height: 1.4em;
     word-break: break-word;
+}
+
+#bubble-content {
+    white-space: normal;
+}
+
+#user-bubble-content {
     white-space: pre-wrap;
+}
+
+#bubble-content p {
+    margin: 0;
+}
+
+#bubble-content p + p,
+#bubble-content ul + p,
+#bubble-content ol + p,
+#bubble-content pre + p,
+#bubble-content p + ul,
+#bubble-content p + ol,
+#bubble-content p + pre,
+#bubble-content ul + pre,
+#bubble-content ol + pre,
+#bubble-content pre + ul,
+#bubble-content pre + ol {
+    margin-top: 0.5em;
+}
+
+#bubble-content ul,
+#bubble-content ol {
+    margin: 0.4em 0 0.4em 1.2em;
+    padding: 0;
+}
+
+#bubble-content li + li {
+    margin-top: 0.22em;
+}
+
+#bubble-content pre {
+    margin: 0.45em 0 0;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.22);
+    overflow-x: auto;
+    white-space: pre;
+}
+
+#bubble-content code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 0.92em;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    padding: 0.08em 0.35em;
+}
+
+#bubble-content pre code {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+}
+
+#bubble-content strong {
+    font-weight: 700;
+}
+
+#bubble-content em {
+    font-style: italic;
 }
 
  /* --- 蓝宝显示舞台：固定大小的关键 --- */
@@ -204,6 +269,11 @@ body.dragging-window .pet-stage {
     -webkit-mask-size: 100% 100%;
 }
 
+#img-coffee {
+    animation: coffee-sip 2.8s ease-in-out infinite;
+    transform-origin: center 75%;
+}
+
 .hidden{
     opacity:0 !important;
     pointer-events:none;
@@ -231,6 +301,7 @@ body.dragging-window .pet-stage {
             scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
             overflow-y: auto;
             overflow-x: hidden;
+            resize: none;
         }
 
         #pet-input:focus { border-color: var(--apple-blue); }
@@ -281,6 +352,11 @@ body.dragging-window .pet-stage {
 
         @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
         @keyframes heart-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+        @keyframes coffee-sip {
+            0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
+            25% { transform: translateY(-2px) rotate(-1.4deg) scale(1.01); }
+            60% { transform: translateY(1px) rotate(1.2deg) scale(0.995); }
+        }
     </style>
 </head>
 <body>
@@ -302,6 +378,7 @@ body.dragging-window .pet-stage {
             <div class="pet-stage">
                 <img src="horse_idle.png" id="img-idle" class="pet-layer">
 <img src="horse_serve.png" id="img-serve" class="pet-layer hidden">
+<img src="pet_coffee.png" id="img-coffee" class="pet-layer hidden">
 <img src="horse_go.png" id="img-go" class="pet-layer hidden">
 <img src="horse_eat.png" id="img-eat" class="pet-layer hidden">
 <img src="horse_sleep.png" id="img-sleep" class="pet-layer hidden">

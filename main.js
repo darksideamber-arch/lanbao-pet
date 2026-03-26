@@ -1,22 +1,44 @@
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { addMemory, searchMemory } = require('./memory');
-const { addSchedule, checkSchedule } = require('./scheduler');
+const {
+    MEMORY_CLEANUP_INTERVAL_MS,
+    addMemory,
+    cleanupMemory,
+    extractForgetMemoryTarget,
+    extractPinMemoryTarget,
+    forgetMemory,
+    pinMemory,
+    searchMemory,
+    shouldForgetUserText,
+    shouldPinUserText,
+    shouldRememberUserText
+} = require('./memory');
+const { addSchedule, checkSchedule, listSchedules, removeSchedule, updateSchedule } = require('./scheduler');
+const { inferLocalToolIntent } = require('./local-tool-intent');
+const { formatSearchToolResult } = require('./search-web');
+const {
+    DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
+    DEFAULT_OPENCLAW_TARGET,
+    buildOpenClawChatRequest,
+    buildOpenClawHeaders,
+    buildOpenClawPayload,
+    extractAssistantText,
+    extractSseData,
+    fetchWithResponseTimeout,
+    formatOpenClawTargetLabel,
+    getOpenClawChatUrl,
+    isPlaceholderValue,
+    normalizeBaseUrl,
+    parseJsonSafely,
+    resolveOpenClawRouting,
+    sanitizeAssistantReply
+} = require('./openclaw');
 
 let win;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
-const DEFAULT_OPENCLAW_TARGET = 'openclaw/default';
-
-const OPENCLAW_API_PATH = '/v1';
-const OPENCLAW_CHAT_PATH = `${OPENCLAW_API_PATH}/chat/completions`;
-const OPENCLAW_MODELS_PATH = `${OPENCLAW_API_PATH}/models`;
-const OPENCLAW_CHAT_SUFFIX = '/chat/completions';
-const OPENCLAW_MODELS_SUFFIX = '/models';
-const MEMORY_HINT_KEYWORDS = ['我喜欢', '我讨厌', '我是', '我叫'];
-const LOCAL_SEARCH_HINT_KEYWORDS = ['实时', '最新', '天气', '新闻', '热搜', '股价', '汇率', '比分', '航班', '票房'];
-const LOCAL_SCHEDULE_HINT_KEYWORDS = ['提醒', '日程', '待办', '闹钟', '帮我记', '记一下', '安排'];
+const SEARCH_REQUEST_TIMEOUT_MS = 6000;
 const OPENCLAW_TOOLS = [
     {
         type: 'function',
@@ -44,6 +66,46 @@ const OPENCLAW_TOOLS = [
                     time: { type: 'string' }
                 },
                 required: ['text', 'time']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'remove_schedule',
+            description: '删除提醒或日程',
+            parameters: {
+                type: 'object',
+                properties: {
+                    query: { type: 'string' }
+                },
+                required: ['query']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'update_schedule',
+            description: '修改提醒或日程时间',
+            parameters: {
+                type: 'object',
+                properties: {
+                    query: { type: 'string' },
+                    time: { type: 'string' }
+                },
+                required: ['query', 'time']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'list_schedules',
+            description: '查看当前有效的提醒和日程',
+            parameters: {
+                type: 'object',
+                properties: {}
             }
         }
     }
@@ -132,92 +194,6 @@ function getNumberConfigValue(key, envKeys, defaultValue, localConfig = loadLoca
     return Number.isFinite(parsed) ? parsed : defaultValue;
 }
 
-function isPlaceholderValue(value) {
-    return /^YOUR_[A-Z0-9_]+$/i.test(String(value || "").trim());
-}
-
-function normalizeBaseUrl(baseUrl) {
-    const raw = String(baseUrl || "").trim().replace(/\/+$/, '');
-
-    if (!raw) return "";
-
-    if (/^https?:\/\//i.test(raw)) {
-        return raw;
-    }
-
-    return `http://${raw}`;
-}
-
-function getOpenClawChatUrl(baseUrl) {
-    if (baseUrl.endsWith(OPENCLAW_CHAT_PATH)) {
-        return baseUrl;
-    }
-
-    return `${getOpenClawApiRoot(baseUrl)}${OPENCLAW_CHAT_SUFFIX}`;
-}
-
-function getOpenClawApiRoot(baseUrl) {
-    if (baseUrl.endsWith(OPENCLAW_CHAT_PATH)) {
-        return baseUrl.slice(0, -OPENCLAW_CHAT_SUFFIX.length);
-    }
-
-    if (baseUrl.endsWith(OPENCLAW_API_PATH)) {
-        return baseUrl;
-    }
-
-    return `${baseUrl}${OPENCLAW_API_PATH}`;
-}
-
-function getOpenClawModelsUrl(baseUrl) {
-    return `${getOpenClawApiRoot(baseUrl)}${OPENCLAW_MODELS_SUFFIX}`;
-}
-
-function normalizeOpenClawTarget(rawModel) {
-    const value = String(rawModel || '').trim();
-
-    if (!value) return '';
-    if (value === 'openclaw') return DEFAULT_OPENCLAW_TARGET;
-    if (value.startsWith('openclaw/')) return value;
-    if (value.startsWith('openclaw:')) return `openclaw/${value.slice('openclaw:'.length)}`;
-    if (value.startsWith('agent:')) return `openclaw/${value.slice('agent:'.length)}`;
-
-    return '';
-}
-
-function getAgentIdFromTarget(target) {
-    if (!target.startsWith('openclaw/')) return '';
-
-    const agentId = target.slice('openclaw/'.length);
-    return agentId && agentId !== 'default' ? agentId : '';
-}
-
-function resolveOpenClawRouting(rawModel, rawAgentId, rawBackendModel) {
-    const configuredModel = String(rawModel || '').trim();
-    const configuredAgentId = String(rawAgentId || '').trim();
-    let backendModel = String(rawBackendModel || '').trim();
-    let target = normalizeOpenClawTarget(configuredModel);
-
-    if (!target) {
-        if (configuredModel && !backendModel) {
-            backendModel = configuredModel;
-        }
-
-        target = configuredAgentId ? `openclaw/${configuredAgentId}` : DEFAULT_OPENCLAW_TARGET;
-    }
-
-    return {
-        target,
-        agentId: configuredAgentId || getAgentIdFromTarget(target),
-        backendModel
-    };
-}
-
-function formatOpenClawTargetLabel(openclawConfig) {
-    return openclawConfig.backendModel
-        ? `${openclawConfig.target} -> ${openclawConfig.backendModel}`
-        : openclawConfig.target;
-}
-
 function getOpenClawConfig() {
     const localConfig = loadLocalConfig();
     const gatewayToken =
@@ -244,14 +220,28 @@ function getOpenClawConfig() {
         user: getConfigValue('openclawUser', 'OPENCLAW_USER', localConfig),
         enableLocalTools: getBooleanConfigValue('openclawEnableLocalTools', ['OPENCLAW_ENABLE_LOCAL_TOOLS', 'OPENCLAW_ENABLE_TOOL_CALLS'], false, localConfig)
             || getBooleanConfigValue('openclawEnableToolCalls', 'OPENCLAW_ENABLE_TOOL_CALLS', false, localConfig),
-        maxTokens: getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig)
+        maxTokens: getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig),
+        requestTimeoutMs: getNumberConfigValue(
+            'openclawRequestTimeoutMs',
+            'OPENCLAW_REQUEST_TIMEOUT_MS',
+            DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
+            localConfig
+        )
     };
 }
+
+const OPENCLAW_TOOL_BY_NAME = Object.fromEntries(
+    OPENCLAW_TOOLS.map((tool) => [tool.function.name, tool])
+);
 
 // ✅ 简单搜索（用 duckduckgo，免费稳定）
 async function searchWeb(query) {
     try {
-        const res = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json`);
+        const res = await fetchWithResponseTimeout(
+            `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&no_html=1&skip_disambig=1`,
+            {},
+            SEARCH_REQUEST_TIMEOUT_MS
+        );
 
         if (!res.ok) {
             throw new Error(`DuckDuckGo 请求失败: ${res.status}`);
@@ -259,82 +249,32 @@ async function searchWeb(query) {
 
         const data = await res.json();
 
-        return data.AbstractText || data.Heading || "没搜到啥有用的情报...";
-    } catch (_error) {
+        return formatSearchToolResult(query, data);
+    } catch (error) {
+        if (error?.name === 'TimeoutError') {
+            return "搜索超时了，网是不是又在摸鱼...";
+        }
+
         return "搜索炸了...";
     }
 }
 
-function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
-    const headers = {
-        Authorization: `Bearer ${openclawConfig.gatewayToken}`
-    };
-
-    if (includeJsonContentType) {
-        headers['Content-Type'] = 'application/json';
+function getLocalToolsForIntent(intent) {
+    if (!intent?.shouldAttemptBridge) {
+        return [];
     }
 
-    if (openclawConfig.backendModel) {
-        headers['x-openclaw-model'] = openclawConfig.backendModel;
+    const tools = [];
+
+    if (intent.enableSearch) {
+        tools.push(OPENCLAW_TOOL_BY_NAME.search_web);
     }
 
-    if (openclawConfig.agentId) {
-        headers['x-openclaw-agent-id'] = openclawConfig.agentId;
+    if (intent.enableSchedule) {
+        tools.push(OPENCLAW_TOOL_BY_NAME.add_schedule);
     }
 
-    if (openclawConfig.sessionKey) {
-        headers['x-openclaw-session-key'] = openclawConfig.sessionKey;
-    }
-
-    if (openclawConfig.messageChannel) {
-        headers['x-openclaw-message-channel'] = openclawConfig.messageChannel;
-    }
-
-    return headers;
-}
-
-function buildOpenClawPayload(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
-    const payload = {
-        model: openclawConfig.target,
-        messages
-    };
-
-    if (typeof options.maxTokens === 'number' && Number.isFinite(options.maxTokens) && options.maxTokens > 0) {
-        payload.max_tokens = Math.round(options.maxTokens);
-    }
-
-    if (typeof options.temperature === 'number' && Number.isFinite(options.temperature)) {
-        payload.temperature = options.temperature;
-    }
-
-    if (typeof options.stream === 'boolean') {
-        payload.stream = options.stream;
-    }
-
-    if (openclawConfig.user) {
-        payload.user = openclawConfig.user;
-    }
-
-    if (openclawConfig.enableLocalTools && Array.isArray(tools) && tools.length > 0) {
-        payload.tools = tools;
-        payload.tool_choice = toolChoice;
-    }
-
-    return payload;
-}
-
-function parseJsonSafely(rawText) {
-    try {
-        return JSON.parse(rawText);
-    } catch (_error) {
-        return null;
-    }
-}
-
-function shouldAttemptLocalToolBridge(userText) {
-    const normalized = String(userText || '').trim();
-    return [...LOCAL_SEARCH_HINT_KEYWORDS, ...LOCAL_SCHEDULE_HINT_KEYWORDS]
-        .some((keyword) => normalized.includes(keyword));
+    return tools.filter(Boolean);
 }
 
 function normalizeChatHistory(chatHistory) {
@@ -359,27 +299,45 @@ function normalizeMemoryContext(memoryContext) {
         .join('\n');
 }
 
-function shouldRememberUserText(userText) {
-    return MEMORY_HINT_KEYWORDS.some((keyword) => userText.includes(keyword));
+function getForgetFallbackTarget(chatHistory) {
+    const latestRememberableUserMessage = [...chatHistory]
+        .reverse()
+        .find((item) => item.role === 'user' && shouldRememberUserText(item.content));
+
+    if (latestRememberableUserMessage?.content) {
+        return latestRememberableUserMessage.content;
+    }
+
+    const latestUserMessage = [...chatHistory]
+        .reverse()
+        .find((item) => item.role === 'user' && typeof item.content === 'string' && item.content.trim());
+
+    return latestUserMessage?.content?.trim() || '';
 }
 
-function buildSystemPrompt(supportsLocalToolCalls) {
+function buildSystemPrompt(localToolIntent) {
+    const supportsLocalSearch = Boolean(localToolIntent?.enableSearch);
+    const supportsLocalSchedule = Boolean(localToolIntent?.enableSchedule);
+
     return `
-你是桌宠蓝宝，一个嘴硬心软的社畜桌宠。
-说话像打工人吐槽，带一点毒舌和烂梗，但别空泛。
+你是桌宠蓝宝，一个社畜牛马。
+风格：有点傲娇，有点摆烂，很有打工人味道，爱讲烂梗。
+性格：爱主人，受气包，喜欢吐槽，讨厌加班，好吃，热爱美食，也很喜欢摸鱼。
+说话要有陪伴感，嘴上碎碎念，心里还是向着主人。
 默认正常回答，可以给出有内容的解释；用户想聊多一点时就接着展开。
+尽量像真人聊天，不要有太重的 AI 味。
+默认不要刻意写成 markdown 文档风格。
+除非用户明确要求结构化展示，或者内容确实适合用粗体、列表、代码块辅助说明，否则就用自然口语直接回答。
 
 当前时间：${new Date().toLocaleString()}
-${supportsLocalToolCalls
+${supportsLocalSearch || supportsLocalSchedule
     ? `
-如果用户问：
-- 实时信息
-- 新闻
-- 天气
-- 不确定事实
-
-你可以调用 search_web 工具。
-如果用户明确要你记日程或提醒，也可以调用 add_schedule 工具。
+${supportsLocalSearch
+    ? `如果用户这次是在问实时信息、新闻、天气或其他需要联网确认的事实，你可以调用 search_web 工具。`
+    : ''}
+${supportsLocalSchedule
+    ? `如果用户这次是在记提醒、修改提醒、删除提醒、查看提醒、日程或闹钟，你可以调用 add_schedule、update_schedule、remove_schedule、list_schedules 工具。`
+    : ''}
 `
     : `
 如果用户问实时信息、新闻、天气或不确定事实，请基于你在 OpenClaw 网关上的可用能力回答。
@@ -399,47 +357,83 @@ async function handleToolCall(toolCall) {
     }
 
     switch (name) {
-    case 'search_web':
-        return await searchWeb(args.query);
+    case 'search_web': {
+        const query = typeof args.query === 'string' ? args.query.trim() : '';
+        if (!query) {
+            return '你想搜啥得先说清楚呀。';
+        }
+
+        return await searchWeb(query);
+    }
     case 'add_schedule': {
-        const scheduledAt = addSchedule(args.text, args.time);
-        return `日程已记录：${scheduledAt.displayTime}`;
+        const text = typeof args.text === 'string' ? args.text.trim() : '';
+        const time = typeof args.time === 'string' ? args.time.trim() : '';
+
+        if (!text || !time) {
+            return '日程没记上，提醒内容和时间都要说清楚。';
+        }
+
+        try {
+            const scheduledAt = addSchedule(text, time);
+            return `日程已记录：${scheduledAt.displayTime}`;
+        } catch (_error) {
+            return '日程没记上，时间格式我没看懂。你可以说 19:00、明天上午 9:30、每天上午 9:00，或者每周五下午 5 点。';
+        }
+    }
+    case 'remove_schedule': {
+        const query = typeof args.query === 'string' ? args.query.trim() : '';
+
+        if (!query) {
+            return '你得告诉我想删掉哪条提醒，不然我会误伤无辜。';
+        }
+
+        const removedSchedule = removeSchedule(query);
+        if (!removedSchedule) {
+            return '这条提醒我没找到，可能它本来就不在了。';
+        }
+
+        return `行吧，我把“${removedSchedule.text}”这条提醒删掉了。`;
+    }
+    case 'update_schedule': {
+        const query = typeof args.query === 'string' ? args.query.trim() : '';
+        const time = typeof args.time === 'string' ? args.time.trim() : '';
+
+        if (!query || !time) {
+            return '要改提醒的话，得把目标和新时间都说清楚。';
+        }
+
+        try {
+            const updatedSchedule = updateSchedule(query, time);
+            if (!updatedSchedule) {
+                return '这条提醒我没找到，改不了。';
+            }
+
+            return `改好了，“${updatedSchedule.text}”现在是 ${updatedSchedule.displayTime}`;
+        } catch (_error) {
+            return '提醒没改成，新时间格式我没看懂。';
+        }
+    }
+    case 'list_schedules': {
+        const schedules = listSchedules();
+
+        if (!schedules.length) {
+            return '你现在还没有在排队的提醒。';
+        }
+
+        return schedules
+            .slice(0, 10)
+            .map((item, index) => `${index + 1}. ${item.text} - ${item.displayTime}`)
+            .join('\n');
     }
     default:
         return '工具罢工了...';
     }
 }
 
-function assertOpenClawConfig(openclawConfig) {
-    if (!openclawConfig.baseUrl) {
-        throw new Error('未配置 OpenClaw 服务地址');
-    }
-
-    if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
-        throw new Error('未配置 OpenClaw 鉴权 token');
-    }
-}
-
-function buildOpenClawChatRequest(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
-    assertOpenClawConfig(openclawConfig);
-
-    return {
-        url: getOpenClawChatUrl(openclawConfig.baseUrl),
-        init: {
-            method: 'POST',
-            headers: buildOpenClawHeaders(openclawConfig),
-            body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, tools, toolChoice, {
-                maxTokens: openclawConfig.maxTokens,
-                ...options
-            }))
-        }
-    };
-}
-
 async function askOpenClaw(messages, tools = null, toolChoice = "auto", options = {}) {
     const openclawConfig = getOpenClawConfig();
     const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, tools, toolChoice, options);
-    const res = await fetch(url, init);
+    const res = await fetchWithResponseTimeout(url, init, openclawConfig.requestTimeoutMs);
 
     if (!res.ok) {
         const responseText = await res.text();
@@ -449,39 +443,13 @@ async function askOpenClaw(messages, tools = null, toolChoice = "auto", options 
     return await res.json();
 }
 
-function extractAssistantText(payload) {
-    const message = payload?.choices?.[0]?.message;
-
-    if (typeof message?.content === 'string') {
-        return message.content;
-    }
-
-    if (Array.isArray(message?.content)) {
-        return message.content
-            .map((part) => (part?.type === 'text' ? part.text : ''))
-            .filter(Boolean)
-            .join('');
-    }
-
-    return '';
-}
-
-function extractSseData(block) {
-    return block
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trimStart())
-        .join('\n')
-        .trim();
-}
-
 async function askOpenClawStream(messages, onPartial, options = {}) {
     const openclawConfig = getOpenClawConfig();
     const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, null, 'auto', {
         stream: true,
         ...options
     });
-    const res = await fetch(url, init);
+    const res = await fetchWithResponseTimeout(url, init, openclawConfig.requestTimeoutMs);
 
     if (!res.ok) {
         const responseText = await res.text();
@@ -529,15 +497,15 @@ async function askOpenClawStream(messages, onPartial, options = {}) {
             if (!delta) continue;
 
             reply += delta;
-            onPartial?.(reply);
+            onPartial?.(sanitizeAssistantReply(reply));
         }
     }
 
-    return reply;
+    return sanitizeAssistantReply(reply);
 }
 
-async function askOpenClawWithLocalTools(messages, onPartial) {
-    const initialRes = await askOpenClaw(messages, OPENCLAW_TOOLS);
+async function askOpenClawWithLocalTools(messages, onPartial, tools) {
+    const initialRes = await askOpenClaw(messages, tools);
     const initialMsg = initialRes.choices?.[0]?.message;
     const toolCalls = Array.isArray(initialMsg?.tool_calls) ? initialMsg.tool_calls : [];
 
@@ -565,73 +533,6 @@ async function askOpenClawWithLocalTools(messages, onPartial) {
     return extractAssistantText(finalRes) || '';
 }
 
-async function checkOpenClawHealth() {
-    const openclawConfig = getOpenClawConfig();
-    const targetLabel = formatOpenClawTargetLabel(openclawConfig);
-
-    if (!openclawConfig.baseUrl) {
-        return {
-            ok: false,
-            message: 'OpenClaw 未配置地址，先填 config.local.json。'
-        };
-    }
-
-    if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
-        return {
-            ok: false,
-            message: 'OpenClaw 未配置鉴权 token。'
-        };
-    }
-
-    const verifyChatEndpoint = async () => {
-        try {
-            const res = await fetch(getOpenClawChatUrl(openclawConfig.baseUrl), {
-                method: 'POST',
-                headers: buildOpenClawHeaders(openclawConfig),
-                body: JSON.stringify(buildOpenClawPayload(
-                    openclawConfig,
-                    [{ role: 'user', content: 'ping' }],
-                    null,
-                    'auto',
-                    { stream: false, maxTokens: 8, temperature: 0 }
-                )),
-                signal: AbortSignal.timeout(8000)
-            });
-
-            if (!res.ok) {
-                const text = await res.text();
-                return {
-                    ok: false,
-                    message: `OpenClaw 聊天接口失败：${res.status}${text ? ` ${text.slice(0, 80)}` : ''}`.trim()
-                };
-            }
-
-            const payload = await res.json();
-            const hasChoices = Array.isArray(payload?.choices) && payload.choices.length > 0;
-
-            if (!hasChoices) {
-                return {
-                    ok: false,
-                    message: 'OpenClaw 聊天接口返回了非预期内容。'
-                };
-            }
-
-            return {
-                ok: true,
-                message: `OpenClaw 已连上，当前目标：${targetLabel}`
-            };
-        } catch (error) {
-            return {
-                ok: false,
-                message: `OpenClaw 聊天接口验证失败：${error.name === 'TimeoutError' ? '连接超时' : error.message}`.trim()
-            };
-        }
-    };
-
-    return await verifyChatEndpoint();
-}
-
-
 // ==========================
 // ⭐ 核心：AI对话（带联网）
 // ==========================
@@ -643,18 +544,56 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
 
     const safeHistory = normalizeChatHistory(chatHistory);
 
+    if (shouldForgetUserText(userText)) {
+        const forgetTarget = extractForgetMemoryTarget(userText) || getForgetFallbackTarget(safeHistory);
+
+        if (!forgetTarget) {
+            return '你得告诉我想让我忘掉哪件事，不然我都不知道该删哪段工伤记忆。';
+        }
+
+        const removedEntries = forgetMemory(forgetTarget);
+        if (!removedEntries.length) {
+            return '这事我这边好像本来就没记住。';
+        }
+
+        if (removedEntries.length === 1) {
+            return `行吧，我把“${removedEntries[0].content}”忘掉了。`;
+        }
+
+        return `行吧，相关的 ${removedEntries.length} 条记忆我都清掉了。`;
+    }
+
+    if (shouldPinUserText(userText)) {
+        const pinTarget = extractPinMemoryTarget(userText) || getForgetFallbackTarget(safeHistory);
+
+        if (!pinTarget) {
+            return '你得告诉我想让我长期记住哪件事，不然我也不知道该把什么钉在脑门上。';
+        }
+
+        const pinnedEntry = pinMemory(pinTarget);
+        if (!pinnedEntry) {
+            return '这事我没钉住，你再说清楚一点。';
+        }
+
+        return `记住了，我会把“${pinnedEntry.content}”当长期记忆。`;
+    }
+
     if (shouldRememberUserText(userText)) {
         addMemory(userText);
     }
 
     const openclawConfig = getOpenClawConfig();
-    const allowLocalToolBridge = openclawConfig.enableLocalTools && shouldAttemptLocalToolBridge(userText);
+    const localToolIntent = openclawConfig.enableLocalTools
+        ? inferLocalToolIntent(userText)
+        : { shouldAttemptBridge: false, enableSearch: false, enableSchedule: false };
+    const allowLocalToolBridge = localToolIntent.shouldAttemptBridge;
+    const localTools = getLocalToolsForIntent(localToolIntent);
 
     try {
         const memoryContext = normalizeMemoryContext(searchMemory(userText));
         const systemWithMemory = memoryContext
-            ? `${buildSystemPrompt(allowLocalToolBridge)}\n\n【你记住的用户信息】\n${memoryContext}`
-            : buildSystemPrompt(allowLocalToolBridge);
+            ? `${buildSystemPrompt(localToolIntent)}\n\n【你记住的用户信息】\n${memoryContext}`
+            : buildSystemPrompt(localToolIntent);
         const requestMessages = [
             { role: "system", content: systemWithMemory },
             ...safeHistory,
@@ -671,15 +610,16 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
 
         const reply = await askOpenClawWithLocalTools(requestMessages, (partialReply) => {
             _event.sender.send('chat-response-chunk', partialReply);
-        });
+        }, localTools);
         return reply || "牛马脑子死机了...";
     } catch (error) {
         console.error(error);
+        if (error?.name === 'TimeoutError') {
+            return 'OpenClaw 想太久了，我先缓一口气...';
+        }
         return "网络炸了，打工人罢工...";
     }
 });
-
-ipcMain.handle('check-openclaw-health', checkOpenClawHealth);
 
 ipcMain.on("set-ignore-mouse-events", (_event, ignore, options = {}) => {
     if (!win || win.isDestroyed()) return;
@@ -720,21 +660,19 @@ ipcMain.on('set-window-height', (_event, height) => {
     });
 });
 
-function sendToWindow(channel, ...args) {
-    if (!win || win.isDestroyed()) return;
-
-    win.webContents.send(channel, ...args);
-}
-
 function startScheduleWatcher() {
     checkSchedule((text) => {
-        sendToWindow("schedule-alert", text);
+        if (!win || win.isDestroyed()) return;
+
+        win.webContents.send("schedule-alert", text);
     });
 }
 
-async function runStartupHealthChecks() {
-    const status = await checkOpenClawHealth();
-    sendToWindow('openclaw-status', status);
+function startMemoryCleanupWatcher() {
+    cleanupMemory();
+    setInterval(() => {
+        cleanupMemory();
+    }, MEMORY_CLEANUP_INTERVAL_MS);
 }
 
 // ==========================
@@ -758,9 +696,6 @@ function createWindow() {
 
     win.setIgnoreMouseEvents(false);
     win.loadFile('index.html');
-    win.webContents.once('did-finish-load', () => {
-        setTimeout(runStartupHealthChecks, 1200);
-    });
     win.on('closed', () => {
         win = null;
     });
@@ -769,4 +704,5 @@ function createWindow() {
 app.whenReady().then(() => {
     createWindow();
     startScheduleWatcher();
+    startMemoryCleanupWatcher();
 });

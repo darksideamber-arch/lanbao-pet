@@ -1,7 +1,16 @@
 const fs = require('fs');
 const path = require('path');
 
+function getDataDirOverride() {
+    return String(process.env.LANBAO_DATA_DIR || '').trim();
+}
+
 function getPrimaryDataDir() {
+    const overrideDir = getDataDirOverride();
+    if (overrideDir) {
+        return overrideDir;
+    }
+
     try {
         const { app } = require('electron');
 
@@ -43,7 +52,7 @@ function loadJson(fileName, fallbackValue) {
 
     if (fs.existsSync(primaryPath)) {
         sourcePath = primaryPath;
-    } else if (fs.existsSync(legacyPath)) {
+    } else if (!getDataDirOverride() && fs.existsSync(legacyPath)) {
         sourcePath = legacyPath;
     }
 

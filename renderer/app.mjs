@@ -1,4 +1,4 @@
-import { forceSleep } from './actions.mjs';
+import { forceSleep } from './pet-actions.mjs';
 import { initializeRenderer } from './events.mjs';
 import { setLowSpiritHandler } from './ui.mjs';
 

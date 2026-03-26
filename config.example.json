@@ -8,5 +8,6 @@
   "openclawMessageChannel": "",
   "openclawUser": "",
   "openclawMaxTokens": 320,
+  "openclawRequestTimeoutMs": 20000,
   "openclawEnableLocalTools": false
 }
