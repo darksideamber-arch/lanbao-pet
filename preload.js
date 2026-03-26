@@ -1,8 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const sendChannels = new Set(['set-ignore-mouse-events', 'drag-window', 'set-window-height']);
-const invokeChannels = new Set(['get-response', 'get-daily-brief', 'check-openclaw-health']);
-const onChannels = new Set(['schedule-alert', 'daily-brief-status', 'openclaw-status', 'chat-response-chunk']);
+const invokeChannels = new Set(['get-response', 'check-openclaw-health']);
+const onChannels = new Set(['schedule-alert', 'openclaw-status', 'chat-response-chunk']);
 
 function assertAllowedChannel(channel, allowedChannels, actionLabel) {
     if (!allowedChannels.has(channel)) {

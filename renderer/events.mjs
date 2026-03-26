@@ -16,7 +16,6 @@ import {
     checkOfficeTime,
     eatAction,
     handleChatResponseChunk,
-    handleDailyBriefStatus,
     handleChatInputKeydown,
     handleHeartClick,
     handleInputMouseEnter,
@@ -147,7 +146,6 @@ function bindElementEvents() {
 
 function bindIpcEvents() {
     ipcRenderer.on('schedule-alert', handleScheduleAlert);
-    ipcRenderer.on('daily-brief-status', handleDailyBriefStatus);
     ipcRenderer.on('openclaw-status', handleOpenClawStatus);
     ipcRenderer.on('chat-response-chunk', handleChatResponseChunk);
 }

@@ -7,6 +7,7 @@ const { addSchedule, checkSchedule } = require('./scheduler');
 let win;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
+const DEFAULT_OPENCLAW_TARGET = 'openclaw/default';
 
 const OPENCLAW_API_PATH = '/v1';
 const OPENCLAW_CHAT_PATH = `${OPENCLAW_API_PATH}/chat/completions`;
@@ -14,6 +15,8 @@ const OPENCLAW_MODELS_PATH = `${OPENCLAW_API_PATH}/models`;
 const OPENCLAW_CHAT_SUFFIX = '/chat/completions';
 const OPENCLAW_MODELS_SUFFIX = '/models';
 const MEMORY_HINT_KEYWORDS = ['我喜欢', '我讨厌', '我是', '我叫'];
+const LOCAL_SEARCH_HINT_KEYWORDS = ['实时', '最新', '天气', '新闻', '热搜', '股价', '汇率', '比分', '航班', '票房'];
+const LOCAL_SCHEDULE_HINT_KEYWORDS = ['提醒', '日程', '待办', '闹钟', '帮我记', '记一下', '安排'];
 const OPENCLAW_TOOLS = [
     {
         type: 'function',
@@ -80,6 +83,22 @@ function getConfigValue(key, envKeys, localConfig = loadLocalConfig()) {
     }
 
     return localConfig[key] || "";
+}
+
+function getConfigValueWithLegacy(primaryKey, legacyKeys, envKeys, localConfig = loadLocalConfig()) {
+    const envValue = getConfigValue(primaryKey, envKeys, localConfig);
+    if (envValue !== '') {
+        return envValue;
+    }
+
+    const fallbackKeys = Array.isArray(legacyKeys) ? legacyKeys : [legacyKeys];
+    for (const legacyKey of fallbackKeys) {
+        if (legacyKey && localConfig[legacyKey]) {
+            return localConfig[legacyKey];
+        }
+    }
+
+    return '';
 }
 
 function getBooleanConfigValue(key, envKeys, defaultValue = false, localConfig = loadLocalConfig()) {
@@ -153,27 +172,78 @@ function getOpenClawModelsUrl(baseUrl) {
     return `${getOpenClawApiRoot(baseUrl)}${OPENCLAW_MODELS_SUFFIX}`;
 }
 
+function normalizeOpenClawTarget(rawModel) {
+    const value = String(rawModel || '').trim();
+
+    if (!value) return '';
+    if (value === 'openclaw') return DEFAULT_OPENCLAW_TARGET;
+    if (value.startsWith('openclaw/')) return value;
+    if (value.startsWith('openclaw:')) return `openclaw/${value.slice('openclaw:'.length)}`;
+    if (value.startsWith('agent:')) return `openclaw/${value.slice('agent:'.length)}`;
+
+    return '';
+}
+
+function getAgentIdFromTarget(target) {
+    if (!target.startsWith('openclaw/')) return '';
+
+    const agentId = target.slice('openclaw/'.length);
+    return agentId && agentId !== 'default' ? agentId : '';
+}
+
+function resolveOpenClawRouting(rawModel, rawAgentId, rawBackendModel) {
+    const configuredModel = String(rawModel || '').trim();
+    const configuredAgentId = String(rawAgentId || '').trim();
+    let backendModel = String(rawBackendModel || '').trim();
+    let target = normalizeOpenClawTarget(configuredModel);
+
+    if (!target) {
+        if (configuredModel && !backendModel) {
+            backendModel = configuredModel;
+        }
+
+        target = configuredAgentId ? `openclaw/${configuredAgentId}` : DEFAULT_OPENCLAW_TARGET;
+    }
+
+    return {
+        target,
+        agentId: configuredAgentId || getAgentIdFromTarget(target),
+        backendModel
+    };
+}
+
+function formatOpenClawTargetLabel(openclawConfig) {
+    return openclawConfig.backendModel
+        ? `${openclawConfig.target} -> ${openclawConfig.backendModel}`
+        : openclawConfig.target;
+}
+
 function getOpenClawConfig() {
     const localConfig = loadLocalConfig();
-    const authToken =
-        getConfigValue(
+    const gatewayToken =
+        getConfigValueWithLegacy(
+            'openclawGatewayToken',
             'openclawAuthToken',
-            ['OPENCLAW_AUTH_TOKEN', 'OPENCLAW_TOKEN', 'OPENCLAW_GATEWAY_TOKEN', 'OPENCLAW_GATEWAY_PASSWORD'],
+            ['OPENCLAW_GATEWAY_TOKEN', 'OPENCLAW_GATEWAY_PASSWORD', 'OPENCLAW_AUTH_TOKEN', 'OPENCLAW_TOKEN'],
             localConfig
         );
 
-    const agentId = getConfigValue('openclawAgentId', 'OPENCLAW_AGENT_ID', localConfig);
-    const model = getConfigValue('openclawModel', 'OPENCLAW_MODEL', localConfig);
+    const agentId = getConfigValueWithLegacy('openclawAgentId', [], 'OPENCLAW_AGENT_ID', localConfig);
+    const target = getConfigValueWithLegacy('openclawTarget', 'openclawModel', ['OPENCLAW_TARGET', 'OPENCLAW_MODEL'], localConfig);
+    const backendModel = getConfigValue('openclawBackendModel', 'OPENCLAW_BACKEND_MODEL', localConfig);
+    const routing = resolveOpenClawRouting(target, agentId, backendModel);
 
     return {
         baseUrl: normalizeBaseUrl(getConfigValue('openclawBaseUrl', 'OPENCLAW_BASE_URL', localConfig)),
-        authToken,
-        model: model || (agentId ? `openclaw/${agentId}` : 'openclaw/default'),
-        backendModel: getConfigValue('openclawBackendModel', 'OPENCLAW_BACKEND_MODEL', localConfig),
+        gatewayToken,
+        target: routing.target,
+        agentId: routing.agentId,
+        backendModel: routing.backendModel,
         sessionKey: getConfigValue('openclawSessionKey', 'OPENCLAW_SESSION_KEY', localConfig),
         messageChannel: getConfigValue('openclawMessageChannel', 'OPENCLAW_MESSAGE_CHANNEL', localConfig),
         user: getConfigValue('openclawUser', 'OPENCLAW_USER', localConfig),
-        enableToolCalls: getBooleanConfigValue('openclawEnableToolCalls', 'OPENCLAW_ENABLE_TOOL_CALLS', false, localConfig),
+        enableLocalTools: getBooleanConfigValue('openclawEnableLocalTools', ['OPENCLAW_ENABLE_LOCAL_TOOLS', 'OPENCLAW_ENABLE_TOOL_CALLS'], false, localConfig)
+            || getBooleanConfigValue('openclawEnableToolCalls', 'OPENCLAW_ENABLE_TOOL_CALLS', false, localConfig),
         maxTokens: getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig)
     };
 }
@@ -197,7 +267,7 @@ async function searchWeb(query) {
 
 function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
     const headers = {
-        Authorization: `Bearer ${openclawConfig.authToken}`
+        Authorization: `Bearer ${openclawConfig.gatewayToken}`
     };
 
     if (includeJsonContentType) {
@@ -206,6 +276,10 @@ function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
 
     if (openclawConfig.backendModel) {
         headers['x-openclaw-model'] = openclawConfig.backendModel;
+    }
+
+    if (openclawConfig.agentId) {
+        headers['x-openclaw-agent-id'] = openclawConfig.agentId;
     }
 
     if (openclawConfig.sessionKey) {
@@ -221,7 +295,7 @@ function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
 
 function buildOpenClawPayload(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
     const payload = {
-        model: openclawConfig.model,
+        model: openclawConfig.target,
         messages
     };
 
@@ -241,7 +315,7 @@ function buildOpenClawPayload(openclawConfig, messages, tools = null, toolChoice
         payload.user = openclawConfig.user;
     }
 
-    if (openclawConfig.enableToolCalls && Array.isArray(tools) && tools.length > 0) {
+    if (openclawConfig.enableLocalTools && Array.isArray(tools) && tools.length > 0) {
         payload.tools = tools;
         payload.tool_choice = toolChoice;
     }
@@ -255,6 +329,12 @@ function parseJsonSafely(rawText) {
     } catch (_error) {
         return null;
     }
+}
+
+function shouldAttemptLocalToolBridge(userText) {
+    const normalized = String(userText || '').trim();
+    return [...LOCAL_SEARCH_HINT_KEYWORDS, ...LOCAL_SCHEDULE_HINT_KEYWORDS]
+        .some((keyword) => normalized.includes(keyword));
 }
 
 function normalizeChatHistory(chatHistory) {
@@ -330,26 +410,36 @@ async function handleToolCall(toolCall) {
     }
 }
 
-// ✅ OpenClaw 请求
+function assertOpenClawConfig(openclawConfig) {
+    if (!openclawConfig.baseUrl) {
+        throw new Error('未配置 OpenClaw 服务地址');
+    }
+
+    if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
+        throw new Error('未配置 OpenClaw 鉴权 token');
+    }
+}
+
+function buildOpenClawChatRequest(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
+    assertOpenClawConfig(openclawConfig);
+
+    return {
+        url: getOpenClawChatUrl(openclawConfig.baseUrl),
+        init: {
+            method: 'POST',
+            headers: buildOpenClawHeaders(openclawConfig),
+            body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, tools, toolChoice, {
+                maxTokens: openclawConfig.maxTokens,
+                ...options
+            }))
+        }
+    };
+}
+
 async function askOpenClaw(messages, tools = null, toolChoice = "auto", options = {}) {
     const openclawConfig = getOpenClawConfig();
-
-    if (!openclawConfig.baseUrl) {
-        throw new Error("未配置 OpenClaw 服务地址");
-    }
-
-    if (!openclawConfig.authToken || isPlaceholderValue(openclawConfig.authToken)) {
-        throw new Error("未配置 OpenClaw 鉴权 token");
-    }
-
-    const res = await fetch(getOpenClawChatUrl(openclawConfig.baseUrl), {
-        method: "POST",
-        headers: buildOpenClawHeaders(openclawConfig),
-        body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, tools, toolChoice, {
-            maxTokens: openclawConfig.maxTokens,
-            ...options
-        }))
-    });
+    const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, tools, toolChoice, options);
+    const res = await fetch(url, init);
 
     if (!res.ok) {
         const responseText = await res.text();
@@ -387,24 +477,11 @@ function extractSseData(block) {
 
 async function askOpenClawStream(messages, onPartial, options = {}) {
     const openclawConfig = getOpenClawConfig();
-
-    if (!openclawConfig.baseUrl) {
-        throw new Error('未配置 OpenClaw 服务地址');
-    }
-
-    if (!openclawConfig.authToken || isPlaceholderValue(openclawConfig.authToken)) {
-        throw new Error('未配置 OpenClaw 鉴权 token');
-    }
-
-    const res = await fetch(getOpenClawChatUrl(openclawConfig.baseUrl), {
-        method: 'POST',
-        headers: buildOpenClawHeaders(openclawConfig),
-        body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, null, 'auto', {
-            maxTokens: openclawConfig.maxTokens,
-            stream: true,
-            ...options
-        }))
+    const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, null, 'auto', {
+        stream: true,
+        ...options
     });
+    const res = await fetch(url, init);
 
     if (!res.ok) {
         const responseText = await res.text();
@@ -459,8 +536,38 @@ async function askOpenClawStream(messages, onPartial, options = {}) {
     return reply;
 }
 
+async function askOpenClawWithLocalTools(messages, onPartial) {
+    const initialRes = await askOpenClaw(messages, OPENCLAW_TOOLS);
+    const initialMsg = initialRes.choices?.[0]?.message;
+    const toolCalls = Array.isArray(initialMsg?.tool_calls) ? initialMsg.tool_calls : [];
+
+    if (!toolCalls.length) {
+        return extractAssistantText({ choices: [{ message: initialMsg }] }) || '';
+    }
+
+    const followupMessages = [...messages, initialMsg];
+
+    for (const toolCall of toolCalls) {
+        const result = await handleToolCall(toolCall);
+        followupMessages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: result
+        });
+    }
+
+    const streamedReply = await askOpenClawStream(followupMessages, onPartial);
+    if (streamedReply) {
+        return streamedReply;
+    }
+
+    const finalRes = await askOpenClaw(followupMessages);
+    return extractAssistantText(finalRes) || '';
+}
+
 async function checkOpenClawHealth() {
     const openclawConfig = getOpenClawConfig();
+    const targetLabel = formatOpenClawTargetLabel(openclawConfig);
 
     if (!openclawConfig.baseUrl) {
         return {
@@ -469,14 +576,14 @@ async function checkOpenClawHealth() {
         };
     }
 
-    if (!openclawConfig.authToken || isPlaceholderValue(openclawConfig.authToken)) {
+    if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
         return {
             ok: false,
             message: 'OpenClaw 未配置鉴权 token。'
         };
     }
 
-    const verifyChatEndpoint = async (fallbackReason = '') => {
+    const verifyChatEndpoint = async () => {
         try {
             const res = await fetch(getOpenClawChatUrl(openclawConfig.baseUrl), {
                 method: 'POST',
@@ -488,14 +595,14 @@ async function checkOpenClawHealth() {
                     'auto',
                     { stream: false, maxTokens: 8, temperature: 0 }
                 )),
-                signal: AbortSignal.timeout(5000)
+                signal: AbortSignal.timeout(8000)
             });
 
             if (!res.ok) {
                 const text = await res.text();
                 return {
                     ok: false,
-                    message: `${fallbackReason}聊天接口也失败了：${res.status}${text ? ` ${text.slice(0, 80)}` : ''}`.trim()
+                    message: `OpenClaw 聊天接口失败：${res.status}${text ? ` ${text.slice(0, 80)}` : ''}`.trim()
                 };
             }
 
@@ -505,63 +612,23 @@ async function checkOpenClawHealth() {
             if (!hasChoices) {
                 return {
                     ok: false,
-                    message: `${fallbackReason}聊天接口返回了非预期内容。`.trim()
+                    message: 'OpenClaw 聊天接口返回了非预期内容。'
                 };
             }
 
             return {
                 ok: true,
-                message: fallbackReason
-                    ? `OpenClaw 已连上，当前目标：${openclawConfig.model}（已通过聊天接口验证）`
-                    : `OpenClaw 已连上，当前目标：${openclawConfig.model}`
+                message: `OpenClaw 已连上，当前目标：${targetLabel}`
             };
         } catch (error) {
             return {
                 ok: false,
-                message: `${fallbackReason}聊天接口验证失败：${error.name === 'TimeoutError' ? '连接超时' : error.message}`.trim()
+                message: `OpenClaw 聊天接口验证失败：${error.name === 'TimeoutError' ? '连接超时' : error.message}`.trim()
             };
         }
     };
 
-    try {
-        const res = await fetch(getOpenClawModelsUrl(openclawConfig.baseUrl), {
-            method: 'GET',
-            headers: buildOpenClawHeaders(openclawConfig, false),
-            signal: AbortSignal.timeout(4000)
-        });
-
-        if (!res.ok) {
-            const text = await res.text();
-            return await verifyChatEndpoint(`模型列表接口返回 ${res.status}${text ? ` ${text.slice(0, 80)}` : ''}，`);
-        }
-
-        const contentType = res.headers.get('content-type') || '';
-        const rawText = await res.text();
-        const payload = parseJsonSafely(rawText);
-
-        if (!payload || !Array.isArray(payload?.data)) {
-            const looksLikeHtml = rawText.trim().startsWith('<') || /<html/i.test(rawText);
-
-            if (looksLikeHtml) {
-                return await verifyChatEndpoint('/v1/models 当前返回控制台页面，');
-            }
-
-            return await verifyChatEndpoint(`模型列表接口返回了非预期内容：${contentType || 'unknown'}，`);
-        }
-
-        const modelIds = Array.isArray(payload?.data)
-            ? payload.data.map((item) => item?.id).filter(Boolean)
-            : [];
-
-        return {
-            ok: true,
-            message: `OpenClaw 已连上，当前目标：${openclawConfig.model}`,
-            modelIds
-        };
-    } catch (error) {
-        console.error('OpenClaw 模型列表自检失败，尝试回退到聊天接口:', error);
-        return await verifyChatEndpoint(`模型列表探测失败：${error.name === 'TimeoutError' ? '连接超时' : error.message}，`);
-    }
+    return await verifyChatEndpoint();
 }
 
 
@@ -581,20 +648,20 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
     }
 
     const openclawConfig = getOpenClawConfig();
-    const supportsLocalToolCalls = openclawConfig.enableToolCalls;
+    const allowLocalToolBridge = openclawConfig.enableLocalTools && shouldAttemptLocalToolBridge(userText);
 
     try {
         const memoryContext = normalizeMemoryContext(searchMemory(userText));
         const systemWithMemory = memoryContext
-            ? `${buildSystemPrompt(supportsLocalToolCalls)}\n\n【你记住的用户信息】\n${memoryContext}`
-            : buildSystemPrompt(supportsLocalToolCalls);
+            ? `${buildSystemPrompt(allowLocalToolBridge)}\n\n【你记住的用户信息】\n${memoryContext}`
+            : buildSystemPrompt(allowLocalToolBridge);
         const requestMessages = [
             { role: "system", content: systemWithMemory },
             ...safeHistory,
             { role: "user", content: userText }
         ];
 
-        if (!supportsLocalToolCalls) {
+        if (!allowLocalToolBridge) {
             const reply = await askOpenClawStream(requestMessages, (partialReply) => {
                 _event.sender.send('chat-response-chunk', partialReply);
             });
@@ -602,94 +669,13 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
             return reply || "牛马脑子死机了...";
         }
 
-        const tools = OPENCLAW_TOOLS;
-        let res = await askOpenClaw(requestMessages, tools);
-
-        let msg = res.choices?.[0]?.message;
-
-        if (supportsLocalToolCalls && msg?.tool_calls) {
-            const toolCall = msg.tool_calls[0];
-            const result = await handleToolCall(toolCall);
-            const finalRes = await askOpenClaw([
-                { role: "system", content: systemWithMemory },
-                ...safeHistory,
-                { role: "user", content: userText },
-                msg,
-                {
-                    role: "tool",
-                    tool_call_id: toolCall.id,
-                    content: result
-                }
-            ]);
-
-            msg = finalRes.choices?.[0]?.message;
-        }
-
-        return extractAssistantText({ choices: [{ message: msg }] }) || "牛马脑子死机了...";
+        const reply = await askOpenClawWithLocalTools(requestMessages, (partialReply) => {
+            _event.sender.send('chat-response-chunk', partialReply);
+        });
+        return reply || "牛马脑子死机了...";
     } catch (error) {
         console.error(error);
         return "网络炸了，打工人罢工...";
-    }
-});
-
-
-// ==========================
-// ⭐ 每日简报（真实联网）
-// ==========================
-ipcMain.handle("get-daily-brief", async (event) => {
-    try {
-        const tanshuApiKey = getConfigValue('tanshuApiKey', 'TANSHU_API_KEY');
-
-        if (!tanshuApiKey) {
-            return "还没配置探数 API Key，先在环境变量或 config.local.json 里补上。";
-        }
-
-        event.sender.send("daily-brief-status", "正在抓新闻，牛马先翻翻互联网...");
-
-        // 1️⃣ 调用探数新闻 API
-        const type = "头条"; // 可换成不同频道，比如 "国内","国际","科技"
-        const num = 5;      // 想要抓取的新闻条数
-
-        const url = `https://api.tanshuapi.com/api/toutiao/v1/index?key=${tanshuApiKey}&type=${encodeURIComponent(type)}&num=${num}`;
-        const res = await fetch(url);
-
-        if (!res.ok) {
-            throw new Error(`探数请求失败: ${res.status}`);
-        }
-
-        const newsJson = await res.json();
-
-        if (!newsJson || newsJson.code !== 1 || !newsJson.data?.list) {
-            return "今天没抓到新闻，可能接口暂时出问题了。";
-        }
-
-        // 组装新闻摘要
-        const newsArray = newsJson.data.list.map(item => {
-            // 取标题 + 来源 + 简要内容
-            return `【${item.title}】\n来源：${item.src}\n摘要：${item.content || ""}`;
-        });
-
-        const newsCombined = newsArray.join("\n\n");
-
-        event.sender.send("daily-brief-status", "新闻抓到了，正在让蓝宝阴阳怪气地总结...");
-
-        // 2️⃣ 让 OpenClaw 生成打工人吐槽简报
-        const prompt = `
-你是桌宠蓝宝，一个社畜牛马。
-风格：毒舌 + 摆烂 + 打工人。
-请根据下面的新闻列表生成一份今日摸鱼简报，每条简报带点吐槽风格：
-${newsCombined}
-        `;
-
-        const resOpenClaw = await askOpenClaw([
-            { role: "system", content: prompt },
-            { role: "user", content: "生成今日新闻简报" }
-        ]);
-
-        return resOpenClaw.choices?.[0]?.message?.content || "牛马脑子短路啦...";
-    } catch (err) {
-        console.error(err);
-        return "AI也救不了拔网线...";
     }
 });
 

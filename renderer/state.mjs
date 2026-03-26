@@ -9,7 +9,6 @@ function safeParseJSON(raw, fallback) {
 }
 
 export const MAX_HISTORY = 8;
-export const BRIEF_KEYWORDS = ['简报', '今日简报', '今日信息', '摸鱼简报', '每日简报'];
 export const THINKING_TEXTS = [
     '让我想想怎么回你这个牛马...',
     '别急别急，在干了！',

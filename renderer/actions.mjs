@@ -1,6 +1,5 @@
 import { input, ipcRenderer } from './dom.mjs';
 import {
-    BRIEF_KEYWORDS,
     FISH_LINES,
     MAX_HISTORY,
     QUOTES,
@@ -154,10 +153,7 @@ export function checkOfficeTime() {
 
     if (state.lastTriggeredMinute === timeStr) return;
 
-    if (timeStr === '10:00') {
-        state.lastTriggeredMinute = timeStr;
-        fetchDailyBrief();
-    } else if (timeStr === '11:30') {
+    if (timeStr === '11:30') {
         state.lastTriggeredMinute = timeStr;
         showBubble('快 11:30 了，别卷了，该去食堂抢饭了！', 8000);
     } else if (timeStr === '14:30') {
@@ -166,18 +162,6 @@ export function checkOfficeTime() {
     } else if (timeStr === '17:00') {
         state.lastTriggeredMinute = timeStr;
         showBubble('五点已到！准备好你的战略性撤退了吗？', 10000);
-    }
-}
-
-export async function fetchDailyBrief() {
-    showBubble('正在做的你的摸鱼简报...做完你的做你的...', 10000, { keepUserBubble: true });
-
-    try {
-        const summary = await ipcRenderer.invoke('get-daily-brief');
-        showBubble(summary, null, { keepUserBubble: true });
-    } catch (error) {
-        console.error(error);
-        showBubble('简报系统掉线了，摸鱼情报暂时失联。', 5000, { keepUserBubble: true });
     }
 }
 
@@ -278,12 +262,6 @@ export function handleChatInputKeydown(event) {
 
     input.value = '';
 
-    if (BRIEF_KEYWORDS.some((keyword) => value.includes(keyword)) && !state.isSleeping) {
-        showUserBubble(value);
-        fetchDailyBrief();
-        return;
-    }
-
     if (!state.isSleeping && !state.isThinking) {
         fetchAI(value);
     } else if (state.isSleeping) {
@@ -304,10 +282,6 @@ export function handleHeartClick() {
 
 export function handleScheduleAlert(text) {
     showBubble(`⏰ ${text}`, 10000);
-}
-
-export function handleDailyBriefStatus(message) {
-    showBubble(message, 4000, { keepUserBubble: true });
 }
 
 export function handleOpenClawStatus(status) {

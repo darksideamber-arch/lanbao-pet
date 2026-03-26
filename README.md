@@ -5,7 +5,6 @@
 - OpenClaw 聊天接入
 - 本地记忆
 - 本地日程提醒
-- 每日简报
 - 桌宠状态和简单互动
 
 ## 目录说明
@@ -48,27 +47,35 @@ cp config.example.json config.local.json
 ```json
 {
   "openclawBaseUrl": "http://你的服务器IP:18789",
-  "openclawAuthToken": "你的 OpenClaw Gateway Token 或 Password",
-  "openclawModel": "openclaw/default",
+  "openclawGatewayToken": "你的 OpenClaw Gateway Token 或 Password",
+  "openclawTarget": "openclaw/default",
   "openclawAgentId": "",
   "openclawBackendModel": "",
   "openclawSessionKey": "",
   "openclawMessageChannel": "",
   "openclawUser": "",
-  "openclawEnableToolCalls": false,
-  "tanshuApiKey": "YOUR_TANSHU_API_KEY"
+  "openclawEnableLocalTools": false
 }
 ```
 
 最少要填这 3 个字段：
 
 - `openclawBaseUrl`
-- `openclawAuthToken`
-- `openclawModel`
+- `openclawGatewayToken`
+- `openclawTarget`
+
+字段语义：
+
+- `openclawTarget` 填 OpenClaw 的 agent target，例如 `openclaw/default` 或 `openclaw/<agentId>`
+- `openclawBackendModel` 才是底层 provider/model 覆盖，例如 `openai/gpt-5.4` 或 `qwen3.5-plus`
+- `openclawGatewayToken` 对应 Gateway 的 bearer token 或 password
+- `openclawEnableLocalTools` 只控制桌宠本地的搜索/记日程桥接，不影响 OpenClaw 网关自身的工具能力
+- 如果你误把底层模型名填进 `openclawTarget`，当前版本会自动按 backend override 处理，但更推荐显式写到 `openclawBackendModel`
+- 旧字段 `openclawAuthToken`、`openclawModel`、`openclawEnableToolCalls` 仍兼容，但更推荐用上面这组新名字
 
 ## OpenClaw 要求
 
-桌宠当前按 OpenAI 兼容接口访问 OpenClaw：
+桌宠当前按 OpenClaw Gateway 的 HTTP 接口访问网关：
 
 - `POST /v1/chat/completions`
 
@@ -82,8 +89,8 @@ cp config.example.json config.local.json
 
 注意：
 
-- 有些 OpenClaw 部署上，`GET /v1/models` 可能返回控制台页面而不是 JSON
-- 项目已经兼容这种情况，会自动回退用聊天接口做自检
+- 有些 OpenClaw 部署上，`GET /v1/models` 可能不存在，或者返回控制台页面而不是 JSON
+- 项目当前直接用 `POST /v1/chat/completions` 做启动自检，更适合这类部署
 
 ## 启动
 
@@ -151,6 +158,12 @@ curl -X POST http://你的服务器IP:18789/v1/chat/completions \
   -H "Authorization: Bearer 你的token或password" \
   -H "Content-Type: application/json" \
   -d '{"model":"openclaw/default","messages":[{"role":"user","content":"ping"}],"stream":false}'
+```
+
+如果你想强制指定底层模型，额外带上：
+
+```bash
+-H "x-openclaw-model: qwen3.5-plus"
 ```
 
 ## 当前实现说明

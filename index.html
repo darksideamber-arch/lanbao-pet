@@ -143,6 +143,27 @@ body {
     width: 100%;
 }
 
+#bubble-content-wrap {
+    max-height: calc(1.4em * 5);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+}
+
+#bubble-content-wrap::-webkit-scrollbar {
+    width: 4px;
+}
+
+#bubble-content-wrap::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+}
+
+#bubble-content-wrap::-webkit-scrollbar-track {
+    background: transparent;
+}
+
 #bubble-content,
 #user-bubble-content {
     line-height: 1.4em;
