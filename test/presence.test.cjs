@@ -92,12 +92,12 @@ test('locking reports locked immediately, and unlocking counts as present for a 
     const harness = createHarness();
     harness.monitor.start();
 
-    harness.powerMonitor.emit('lock');
+    harness.powerMonitor.emit('lock-screen');
     assert.equal(harness.reported.at(-1), 'locked');
 
     // 自动解锁不产生输入，空闲时长还很大
     harness.setIdle(20 * MINUTE);
-    harness.powerMonitor.emit('unlock');
+    harness.powerMonitor.emit('unlock-screen');
     assert.equal(harness.reported.at(-1), 'active');
 
     // 宽限期里如果一直没有动，就重新判定为睡着
@@ -122,8 +122,8 @@ test('stop removes the timer and the powerMonitor listeners', () => {
     harness.monitor.stop();
 
     assert.equal(harness.timers.length, 0);
-    assert.equal(harness.powerMonitor.listenerCount('lock'), 0);
-    assert.equal(harness.powerMonitor.listenerCount('unlock'), 0);
+    assert.equal(harness.powerMonitor.listenerCount('lock-screen'), 0);
+    assert.equal(harness.powerMonitor.listenerCount('unlock-screen'), 0);
     assert.equal(harness.powerMonitor.listenerCount('suspend'), 0);
     assert.equal(harness.powerMonitor.listenerCount('resume'), 0);
 });

@@ -5,10 +5,10 @@
 //   { source: 'Codex', id: '会话编号', state: 'working | waiting | done | error', task: '一句话任务', detail: '补充说明',
 //     startedAt, updatedAt, finishedAt }
 
-// 四种状态变化，各对应一句播报
-export const WORK_KINDS = Object.freeze(['start', 'waiting', 'done', 'error']);
-// 能说的台词种类：四种播报，加上“你轻点蓝宝问进度”（tap）和“你回到电脑前时的补报”（back）
-export const WORK_LINE_KINDS = Object.freeze([...WORK_KINDS, 'tap', 'back']);
+// 五种状态/巡检播报：开工、等人确认、干完、出错、久跑关怀
+export const WORK_KINDS = Object.freeze(['start', 'waiting', 'done', 'error', 'long']);
+// 能说的台词种类：五种播报，加上“你轻点蓝宝问进度”（tap）、“你回到电脑前时的补报”（back）和“点击查看但当前空闲”（idle）
+export const WORK_LINE_KINDS = Object.freeze([...WORK_KINDS, 'tap', 'back', 'idle']);
 
 // 工作牌上的图标和状态词
 const BADGE_WORDS = Object.freeze({
@@ -35,8 +35,10 @@ export const WORK_BUBBLE_MS = Object.freeze({
     waiting: 6000,
     done: 5000,
     error: 6000,
+    long: 5500,
     tap: 5000,
-    back: 5000
+    back: 5000,
+    idle: 3500
 });
 
 // 干完 / 出错的结果在头顶的工作牌上留多久。比主进程保留结果的时间短：
@@ -139,6 +141,18 @@ export function workBadgeTtl(snapshot, now = Date.now()) {
     return result.finishedAt + WORK_RESULT_SHOW_MS - now;
 }
 
+// 工作牌上的简短耗时标签：“<1m”“3m”“1h 5m”；已结束或未知开始时间返回空字符串
+export function formatShortElapsed(job, now = Date.now()) {
+    if (!job || !isActive(job) || !Number.isFinite(job.startedAt)) return '';
+
+    const minutes = Math.max(0, Math.floor((now - job.startedAt) / 60000));
+    if (minutes < 1) return '<1m';
+    if (minutes < 60) return `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
 // 工作牌上显示的内容；没有活（也没有刚结束的活）时返回 null
 export function workBadgeModel(snapshot, now = Date.now()) {
     const lead = leadWorkJob(snapshot);
@@ -148,6 +162,7 @@ export function workBadgeModel(snapshot, now = Date.now()) {
             icon: BADGE_WORDS[lead.state].icon,
             title: describeTools(activeWorkJobs(snapshot).map((job) => job.source)),
             status: BADGE_WORDS[lead.state].status,
+            elapsed: formatShortElapsed(lead, now),
             // 正在干活时说它在做哪件事；等人确认时说它具体在等什么
             detail: truncate(lead.state === 'waiting' ? (lead.detail || lead.task) : (lead.task || lead.detail), BADGE_TEXT_LIMIT)
         };
@@ -162,9 +177,25 @@ export function workBadgeModel(snapshot, now = Date.now()) {
         icon: BADGE_WORDS[result.state].icon,
         title: truncate(result.source, BADGE_TEXT_LIMIT),
         status: BADGE_WORDS[result.state].status,
+        elapsed: '',
         // 干完了说它做的是哪件事；出错了说出的是什么错
         detail: truncate(result.state === 'error' ? (result.detail || result.task) : (result.task || result.detail), BADGE_TEXT_LIMIT)
     };
+}
+
+// 多任务悬停清单：当同时有 2 个及以上活跃任务时返回列表，单任务或无任务返回空数组
+export function workBadgeJobList(snapshot, now = Date.now()) {
+    const active = activeWorkJobs(snapshot);
+    if (active.length < 2) return [];
+
+    return active.map((job) => ({
+        state: job.state,
+        icon: BADGE_WORDS[job.state].icon,
+        source: truncate(job.source, 24) || 'AI',
+        status: BADGE_WORDS[job.state].status,
+        elapsed: formatShortElapsed(job, now),
+        detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 40)
+    }));
 }
 
 /**
@@ -205,6 +236,7 @@ export function nextWorkAnnouncement(pending, snapshot, { returned = false } = {
     if (kinds.includes('error') && result?.state === 'error') kind = 'error';
     else if (kinds.includes('waiting') && active.some((job) => job.state === 'waiting')) kind = 'waiting';
     else if (kinds.includes('done') && result?.state === 'done') kind = 'done';
+    else if (kinds.includes('long') && active.some((job) => job.state === 'working')) kind = 'long';
     else if (kinds.includes('start') && active.some((job) => job.state === 'working')) kind = 'start';
     if (!kind) return null;
 

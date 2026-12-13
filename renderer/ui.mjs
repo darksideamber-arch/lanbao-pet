@@ -275,6 +275,7 @@ export function showBubble(text, duration = null, options = {}) {
     // 记下这句话是谁、在什么时候说的：之后干活状态的播报据此决定要不要等一等再开口（见 renderer/work-status.mjs）
     state.bubbleSource = typeof options.source === 'string' ? options.source : '';
     state.bubbleShownAt = Date.now();
+    state.lastBubbleText = String(text || '');
 
     setMouseInteractivity(false);
     if (!keepUserBubble) {
@@ -284,6 +285,7 @@ export function showBubble(text, duration = null, options = {}) {
     if (thinking) {
         bubbleContent.appendChild(createThinkingDots());
     }
+    assistantCard.classList.toggle('is-chat', state.bubbleSource === 'chat');
     assistantCard.classList.toggle('is-thinking', thinking);
     assistantCard.classList.toggle('is-typing', typing);
     bubble.style.display = 'flex';

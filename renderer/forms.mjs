@@ -178,6 +178,10 @@ export const FORMS = {
                     '{source} 那边出错了喵，快去看看。',
                     '不好，{tools} 栽跟头了喵！'
                 ],
+                long: [
+                    '{source}{status}喵，要不要去瞄一眼是不是卡住了？',
+                    '{tools} 吭哧吭哧干了好一会儿了喵，顺手看一眼进展吧。'
+                ],
                 tap: [
                     '{source}{status}喵。',
                     '本喵看了一眼，{source}{status}喵。'
@@ -185,6 +189,10 @@ export const FORMS = {
                 back: [
                     '你不在的这阵子，{source}{status}喵。',
                     '跟你说一声：{source}{status}喵。'
+                ],
+                idle: [
+                    '现在没有 AI 在干活喵，都在摸鱼呢。',
+                    '风平浪静喵，暂时没有工具上报进度。'
                 ]
             }
         }
@@ -327,6 +335,10 @@ export const FORMS = {
                     '{source} 那边赔了本，快去看看喵！',
                     '哎呀，{tools} 栽了跟头，破财消灾喵。'
                 ],
+                long: [
+                    '{source}{status}喵，这单买卖做挺久，去瞧瞧别耽误进账！',
+                    '{tools} 埋头苦干这么久了，去督促两句喵～'
+                ],
                 tap: [
                     '本财神掐指一算：{source}{status}喵。',
                     '{source}{status}喵，急也没用喵。'
@@ -334,6 +346,10 @@ export const FORMS = {
                 back: [
                     '你不在的时候，{source}{status}喵。',
                     '本财神替你看着呢，{source}{status}喵。'
+                ],
+                idle: [
+                    '现在没有 AI 在干活喵，都在歇着攒财运呢。',
+                    '账本清清静静，暂时没工具开工喵。'
                 ]
             }
         }
@@ -483,6 +499,10 @@ export const FORMS = {
                     '{source} 出错了。又得返工。',
                     '{tools} 翻车了，去看看还能不能救。'
                 ],
+                long: [
+                    '{source}{status}。去瞄一眼吧，别是在死循环里摸鱼。',
+                    '{tools} 干了这么久还没动静，八成卡住了，快去看看。'
+                ],
                 tap: [
                     '{source}{status}。别催，催也没用。',
                     '跟你汇报一下：{source}{status}。'
@@ -490,6 +510,10 @@ export const FORMS = {
                 back: [
                     '你不在的时候，{source}{status}。',
                     '回来了？{source}{status}，你自己看着办。'
+                ],
+                idle: [
+                    '现在没有 AI 在干活，就我一个人挂在桌面上。',
+                    '没人干活，大家都下班了吗？'
                 ]
             }
         }
@@ -633,6 +657,10 @@ export const FORMS = {
                     '不好，{source} 办砸了，请皇上过目喵！',
                     '{tools} 那边出了岔子，得您亲自定夺喵。'
                 ],
+                long: [
+                    '启禀皇上，{source}{status}喵，可要移驾瞧瞧？',
+                    '{tools} 这差事办了许久未见回音，皇上不妨看上一眼喵。'
+                ],
                 tap: [
                     '回皇上，{source}{status}喵。',
                     '臣妾替您瞧过了，{source}{status}喵。'
@@ -640,6 +668,10 @@ export const FORMS = {
                 back: [
                     '皇上不在的工夫，{source}{status}喵。',
                     '皇上，您不在的时候，{source}{status}喵。'
+                ],
+                idle: [
+                    '启禀皇上，此刻并无 AI 在办差喵。',
+                    '各处都安安静静的，暂无差事回报喵。'
                 ]
             }
         }

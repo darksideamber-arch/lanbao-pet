@@ -53,6 +53,7 @@ test('the work badge stays hidden until a job is running or has just finished', 
         icon: '⏳',
         title: 'Codex',
         status: '干活中',
+        elapsed: '<1m',
         detail: '改登录页'
     });
 
@@ -73,6 +74,7 @@ test('the work badge stays hidden until a job is running or has just finished', 
         icon: '✅',
         title: 'Codex',
         status: '干完了',
+        elapsed: '',
         detail: '改登录页'
     });
     const failed = job({ state: 'error', detail: '测试没过', finishedAt: T0 + MINUTE, durationMs: MINUTE });
@@ -124,6 +126,7 @@ test('several tools at once are named together, and the one waiting for you lead
         icon: '🙋',
         title: 'WorkBuddy 和 Codex',
         status: '等你确认',
+        elapsed: '<1m',
         detail: '需要批准'
     });
 });
@@ -305,4 +308,23 @@ test('lines are filled in with the tool name, what it is doing and for how long'
     });
     assert.ok(WORK_BUBBLE_MS.waiting >= WORK_BUBBLE_MS.start);
     assert.ok(WORK_BUBBLE_MS.error >= WORK_BUBBLE_MS.start);
+});
+
+test('workBadgeModel formats compact elapsed labels for active jobs and leaves finished jobs blank', async () => {
+    const { workBadgeModel } = await workLines;
+
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 1000).elapsed, '<1m');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 3 * MINUTE).elapsed, '3m');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'waiting', detail: '批准命令' })), T0 + 65 * MINUTE).elapsed, '1h 5m');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'done', finishedAt: T0 + 2000 })), T0 + 3000).elapsed, '');
+
+    const { workBadgeJobList } = await workLines;
+    assert.deepEqual(workBadgeJobList(snapshotWith(job()), T0 + MINUTE), [], '单个任务不需要悬停清单');
+    const multi = workBadgeJobList(
+        snapshotWith(job(), job({ key: 'claude-code\u0000s2', source: 'Claude Code', id: 's2', state: 'waiting' })),
+        T0 + 2 * MINUTE
+    );
+    assert.equal(multi.length, 2);
+    assert.equal(multi[0].elapsed, '2m');
+    assert.equal(multi[1].source, 'Claude Code');
 });

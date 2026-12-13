@@ -1,0 +1,188 @@
+// 一键把蓝宝的旁听脚本（hooks/lanbao-hook.sh）写入 / 移除 Codex、Claude Code、WorkBuddy 的配置文件。
+// 纯 Node 模块，不依赖 Electron；homeDir 与 hookPath 均可注入，方便在临时目录里跑单元测试。
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { HOOK_RECIPES, TOOL_LABELS, buildHookConfig } = require('./work-status');
+
+const HOOK_TOOLS = Object.freeze(Object.keys(HOOK_RECIPES));
+const HOOK_SCRIPT_MARKER = 'lanbao-hook.sh';
+
+function assertKnownTool(tool) {
+    if (!HOOK_RECIPES[tool]) {
+        throw new Error(`不支持的工具: ${String(tool)}`);
+    }
+}
+
+function resolveToolConfigPath(tool, homeDir = os.homedir()) {
+    assertKnownTool(tool);
+    const relative = HOOK_RECIPES[tool].configPath.replace(/^~(?=\/|$)/, '');
+    return path.join(homeDir, relative);
+}
+
+function isLanbaoHookEntry(entry) {
+    return Boolean(entry && typeof entry.command === 'string' && entry.command.includes(HOOK_SCRIPT_MARKER));
+}
+
+function isLanbaoHookGroup(group) {
+    return Boolean(group && Array.isArray(group.hooks) && group.hooks.some(isLanbaoHookEntry));
+}
+
+function readJsonObject(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return { exists: false, raw: '', data: {} };
+    }
+
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const trimmed = raw.trim();
+    if (!trimmed) {
+        return { exists: true, raw, data: {} };
+    }
+
+    let parsed;
+    try {
+        parsed = JSON.parse(trimmed);
+    } catch (_error) {
+        throw new Error(`配置文件不是合法 JSON，请先手动修复: ${filePath}`);
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(`配置文件顶层必须是 JSON 对象: ${filePath}`);
+    }
+
+    return { exists: true, raw, data: parsed };
+}
+
+function hasLanbaoHook(data) {
+    const hooks = data?.hooks;
+    if (!hooks || typeof hooks !== 'object' || Array.isArray(hooks)) return false;
+
+    return Object.values(hooks).some(
+        (groups) => Array.isArray(groups) && groups.some(isLanbaoHookGroup)
+    );
+}
+
+function inspectHookStatus(tool, { homeDir = os.homedir() } = {}) {
+    const configPath = resolveToolConfigPath(tool, homeDir);
+    const label = TOOL_LABELS[tool] || tool;
+
+    try {
+        const { exists, data } = readJsonObject(configPath);
+        return { tool, label, configPath, exists, installed: hasLanbaoHook(data), error: '' };
+    } catch (error) {
+        return { tool, label, configPath, exists: true, installed: false, error: error.message };
+    }
+}
+
+function inspectAllHookStatuses({ homeDir = os.homedir() } = {}) {
+    return Object.fromEntries(
+        HOOK_TOOLS.map((tool) => [tool, inspectHookStatus(tool, { homeDir }).installed])
+    );
+}
+
+function stripLanbaoHooks(hooksObj) {
+    if (!hooksObj || typeof hooksObj !== 'object' || Array.isArray(hooksObj)) {
+        return { hooks: {}, removed: false };
+    }
+
+    const next = {};
+    let removed = false;
+
+    for (const [eventName, groups] of Object.entries(hooksObj)) {
+        if (!Array.isArray(groups)) {
+            next[eventName] = groups;
+            continue;
+        }
+
+        const kept = [];
+        for (const group of groups) {
+            if (!group || !Array.isArray(group.hooks)) {
+                kept.push(group);
+                continue;
+            }
+
+            const keptEntries = group.hooks.filter((entry) => !isLanbaoHookEntry(entry));
+            if (keptEntries.length !== group.hooks.length) {
+                removed = true;
+            }
+            if (keptEntries.length > 0) {
+                kept.push({ ...group, hooks: keptEntries });
+            }
+        }
+
+        if (kept.length > 0) {
+            next[eventName] = kept;
+        }
+    }
+
+    return { hooks: next, removed };
+}
+
+function installHook(tool, { homeDir = os.homedir(), hookPath = '' } = {}) {
+    assertKnownTool(tool);
+    if (!hookPath) {
+        throw new Error('找不到转发脚本 hooks/lanbao-hook.sh');
+    }
+
+    const configPath = resolveToolConfigPath(tool, homeDir);
+    const label = TOOL_LABELS[tool] || tool;
+    const { exists, raw, data } = readJsonObject(configPath);
+    const desired = buildHookConfig(tool, hookPath);
+
+    let backupPath = '';
+    if (exists && raw.trim()) {
+        backupPath = `${configPath}.lanbao.bak`;
+        fs.writeFileSync(backupPath, raw, 'utf8');
+    }
+
+    const { hooks: cleanedHooks } = stripLanbaoHooks(data.hooks);
+    const mergedHooks = { ...cleanedHooks };
+
+    for (const [eventName, groups] of Object.entries(desired.hooks)) {
+        const existing = Array.isArray(mergedHooks[eventName]) ? mergedHooks[eventName] : [];
+        mergedHooks[eventName] = [...existing, ...groups];
+    }
+
+    const nextData = { ...data, hooks: mergedHooks };
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
+
+    return { ok: true, tool, label, configPath, backupPath };
+}
+
+function uninstallHook(tool, { homeDir = os.homedir() } = {}) {
+    assertKnownTool(tool);
+    const configPath = resolveToolConfigPath(tool, homeDir);
+    const label = TOOL_LABELS[tool] || tool;
+    const { exists, data } = readJsonObject(configPath);
+
+    if (!exists) {
+        return { ok: true, removed: false, tool, label, configPath };
+    }
+
+    const { hooks: cleanedHooks, removed } = stripLanbaoHooks(data.hooks);
+    if (!removed) {
+        return { ok: true, removed: false, tool, label, configPath };
+    }
+
+    const nextData = { ...data };
+    if (Object.keys(cleanedHooks).length > 0) {
+        nextData.hooks = cleanedHooks;
+    } else {
+        delete nextData.hooks;
+    }
+
+    fs.writeFileSync(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
+    return { ok: true, removed: true, tool, label, configPath };
+}
+
+module.exports = {
+    HOOK_SCRIPT_MARKER,
+    HOOK_TOOLS,
+    inspectAllHookStatuses,
+    inspectHookStatus,
+    installHook,
+    resolveToolConfigPath,
+    uninstallHook
+};

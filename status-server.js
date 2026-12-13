@@ -272,6 +272,9 @@ function createStatusServer({
                 const bound = server.address();
                 pruneTimer = setTimer(() => {
                     if (tracker.tick()) onUpdate(tracker.snapshot());
+                    if (typeof tracker.checkLongRunning === 'function') {
+                        tracker.checkLongRunning().forEach((announcement) => onAnnouncement(announcement));
+                    }
                 }, PRUNE_INTERVAL_MS);
                 if (pruneTimer && typeof pruneTimer.unref === 'function') pruneTimer.unref();
                 resolve(bound && typeof bound === 'object' ? bound.port : listenPort);

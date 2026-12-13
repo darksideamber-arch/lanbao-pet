@@ -215,11 +215,14 @@ body {
 
 .work-badge-text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
 }
 
 .work-badge-title {
+    display: flex;
+    align-items: baseline;
     overflow: hidden;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -230,6 +233,76 @@ body {
     margin-left: 5px;
     font-weight: 400;
     color: var(--apple-gery);
+}
+
+.work-badge-elapsed {
+    margin-left: auto;
+    padding-left: 6px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--apple-gery);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.work-badge-close {
+    border: none;
+    background: transparent;
+    color: rgba(29, 29, 31, 0.38);
+    font-size: 14px;
+    line-height: 1;
+    padding: 0 2px;
+    margin: -1px -2px 0 2px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, color 0.15s ease;
+    flex-shrink: 0;
+    -webkit-app-region: no-drag;
+}
+
+.work-badge:hover .work-badge-close {
+    opacity: 1;
+}
+
+.work-badge-close:hover {
+    color: rgba(29, 29, 31, 0.85);
+}
+
+.work-badge {
+    cursor: pointer;
+    flex-wrap: wrap;
+}
+
+.work-badge-list {
+    display: none;
+    flex-basis: 100%;
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(29, 29, 31, 0.08);
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+}
+
+.work-badge.has-list:hover .work-badge-list {
+    display: flex;
+}
+
+.work-badge-list-row {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    color: rgba(29, 29, 31, 0.82);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.work-badge-list-elapsed {
+    margin-left: auto;
+    color: var(--apple-gery);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
 }
 
 .work-badge-detail {
@@ -544,8 +617,38 @@ body.dragging-window .pet-stage {
             transform: translateX(0) scale(1);
         }
         
+.bubble-actions {
+    display: none;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+#assistant-bubble-card.is-chat:not(.is-thinking):hover .bubble-actions {
+    display: flex;
+}
+
+.bubble-action-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.22);
+    color: inherit;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 2px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    -webkit-app-region: no-drag;
+}
+
+.bubble-action-btn:hover {
+    background: rgba(255, 255, 255, 0.36);
+}
         .btn-apple { width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.1); -webkit-app-region: no-drag;}
         .btn-apple:hover { transform: scale(1.1); background: #f9f9f9; }
+        .btn-apple.is-off { opacity: 0.55; filter: grayscale(0.75); }
 
         /* ===== 形态切换动效：先缩小淡出，换图后弹回 ===== */
         .pet-stage.form-transform-out {
@@ -647,9 +750,11 @@ body.dragging-window .pet-stage {
             <div class="work-badge" id="work-badge" data-state="idle" hidden>
                 <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
                 <span class="work-badge-text">
-                    <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-status" id="work-badge-status"></span></span>
+                    <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
                     <span class="work-badge-detail" id="work-badge-detail"></span>
                 </span>
+                <button class="work-badge-close" id="work-badge-close" title="隐藏工作牌与播报" aria-label="隐藏工作牌与播报">×</button>
+                <div class="work-badge-list" id="work-badge-list"></div>
             </div>
             <div id="chat-bubble-container">
                 <div id="user-bubble-card" class="chat-bubble-card">
@@ -660,6 +765,10 @@ body.dragging-window .pet-stage {
                 <div id="assistant-bubble-card" class="chat-bubble-card">
                     <div id="bubble-content-wrap">
                         <div id="bubble-content"></div>
+                    </div>
+                    <div class="bubble-actions" id="bubble-actions">
+                        <button class="bubble-action-btn" id="bubble-copy-btn" title="复制回复全文">复制</button>
+                        <button class="bubble-action-btn" id="bubble-clear-btn" title="清空当前对话上下文">新对话</button>
                     </div>
                 </div>
             </div>
@@ -688,6 +797,7 @@ body.dragging-window .pet-stage {
             <button class="btn-apple" id="eat-btn" title="干饭">🍱</button>
             <button class="btn-apple" id="go-btn" title="起飞">🪁</button>
             <button class="btn-apple" id="form-btn" title="变身：现在是蓝宝">🎭</button>
+            <button class="btn-apple" id="work-btn" title="AI 干活状态：点击播报进度，右键隐藏" aria-pressed="true">📋</button>
         </div>
     </div>
     <script src="renderer.js"></script>

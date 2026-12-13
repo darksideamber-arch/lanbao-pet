@@ -130,6 +130,10 @@ async function fetchWithResponseTimeout(url, init, timeoutMs) {
     }
 }
 
+function isDirectMode(config) {
+    return config?.mode === 'direct';
+}
+
 function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
     const headers = {
         Authorization: `Bearer ${openclawConfig.gatewayToken}`
@@ -137,6 +141,10 @@ function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
 
     if (includeJsonContentType) {
         headers['Content-Type'] = 'application/json';
+    }
+
+    if (isDirectMode(openclawConfig)) {
+        return headers;
     }
 
     if (openclawConfig.backendModel) {
@@ -160,7 +168,9 @@ function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
 
 function buildOpenClawPayload(openclawConfig, messages, options = {}) {
     const payload = {
-        model: openclawConfig.target,
+        model: isDirectMode(openclawConfig)
+            ? String(openclawConfig.model || '').trim()
+            : openclawConfig.target,
         messages
     };
     const resolvedMaxTokens = typeof options.maxTokens === 'number'
@@ -229,6 +239,21 @@ function extractSseData(block) {
 }
 
 function assertOpenClawConfig(openclawConfig) {
+    if (isDirectMode(openclawConfig)) {
+        if (!openclawConfig.baseUrl) {
+            throw new Error('未配置 API 服务地址（apiBaseUrl）');
+        }
+
+        if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
+            throw new Error('未配置 API 密钥（apiKey）');
+        }
+
+        if (!String(openclawConfig.model || '').trim()) {
+            throw new Error('未配置模型名称（apiModel）');
+        }
+        return;
+    }
+
     if (!openclawConfig.baseUrl) {
         throw new Error('未配置 OpenClaw 服务地址');
     }

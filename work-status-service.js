@@ -8,7 +8,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const { buildStatusSnippet, createWorkTracker, idleWorkSnapshot } = require('./work-status');
+const {
+    buildStatusSnippet,
+    createWorkTracker,
+    idleWorkSnapshot,
+    normalizeStatusEvent
+} = require('./work-status');
 const { createStatusServer } = require('./status-server');
 
 const STATUS_FILE = 'workStatus.json';
@@ -39,6 +44,13 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
     let running = null;
     // 每次启动 / 停止都会让它加一。启动要等端口连上才完成，期间如果又被停掉，旧的那次启动就作废
     let session = 0;
+    // “发送测试状态”排下的演示定时器，停服或重跑时统一清掉
+    let demoTimers = [];
+
+    function clearDemoTimers() {
+        demoTimers.forEach((timerId) => clearTimeout(timerId));
+        demoTimers = [];
+    }
 
     function writeStatusFile() {
         const target = statusFilePath(dataDir);
@@ -110,6 +122,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
     }
 
     async function close() {
+        clearDemoTimers();
         const current = server;
         server = null;
         tracker = null;
@@ -144,7 +157,47 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         return buildStatusSnippet({ port: running.port, hookPath, hasToken: Boolean(running.token) });
     }
 
-    return { start, stop, snapshot, info, buildSetupText };
+    // 托盘菜单“发送测试状态”：按顺序走一遍 干活中 → 等确认 → 干完了 → 清空，方便直观验证工作牌和播报
+    function runDemo({ delaysMs = [0, 4000, 8500, 14000] } = {}) {
+        if (!running || !tracker) return false;
+
+        clearDemoTimers();
+        const demoId = 'lanbao-demo';
+        const push = (payload) => {
+            if (!running || !tracker) return;
+            const event = normalizeStatusEvent({ source: 'codex', id: demoId, ...payload });
+            if (!event) return;
+            const announcements = tracker.apply(event);
+            onUpdate(tracker.snapshot());
+            announcements.forEach((announcement) => onAnnouncement(announcement));
+        };
+
+        const steps = [
+            { delay: delaysMs[0] ?? 0, run: () => push({ state: 'working', task: '测试演示：正在分析项目代码' }) },
+            { delay: delaysMs[1] ?? 4000, run: () => push({ state: 'waiting', detail: '需要你批准运行 npm test' }) },
+            {
+                delay: delaysMs[2] ?? 8500,
+                run: () => {
+                    // 演示总时长短于 QUICK_JOB_MS，先清掉演示会话再报 done，让“干完了”播报也能立刻触发
+                    push({ state: 'clear' });
+                    push({ state: 'done', detail: '测试演示全部通过' });
+                }
+            },
+            { delay: delaysMs[3] ?? 14000, run: () => push({ state: 'clear' }) }
+        ];
+
+        steps.forEach((step) => {
+            if (step.delay <= 0) {
+                step.run();
+            } else {
+                const timerId = setTimeout(step.run, step.delay);
+                demoTimers.push(timerId);
+            }
+        });
+        return true;
+    }
+
+    return { start, stop, snapshot, info, buildSetupText, runDemo };
 }
 
 module.exports = { STATUS_FILE, createWorkStatusService, isPortUnavailableError, statusFilePath };

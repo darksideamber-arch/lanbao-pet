@@ -16,14 +16,20 @@ export const workBadge = document.getElementById('work-badge');
 export const workBadgeIcon = document.getElementById('work-badge-icon');
 export const workBadgeSource = document.getElementById('work-badge-source');
 export const workBadgeStatus = document.getElementById('work-badge-status');
+export const workBadgeElapsed = document.getElementById('work-badge-elapsed');
 export const workBadgeDetail = document.getElementById('work-badge-detail');
+export const workBadgeClose = document.getElementById('work-badge-close');
+export const workBadgeList = document.getElementById('work-badge-list');
 export const sidePanel = document.getElementById('side-panel');
 export const spiritFill = document.getElementById('spirit-fill');
 export const bubbleContent = document.getElementById('bubble-content');
+export const bubbleCopyButton = document.getElementById('bubble-copy-btn');
+export const bubbleClearButton = document.getElementById('bubble-clear-btn');
 export const sleepButton = document.getElementById('sleep-btn');
 export const eatButton = document.getElementById('eat-btn');
 export const goButton = document.getElementById('go-btn');
 export const formButton = document.getElementById('form-btn');
+export const workButton = document.getElementById('work-btn');
 export const layers = {
     idle: document.getElementById('img-idle'),
     serve: document.getElementById('img-serve'),

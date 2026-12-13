@@ -8,7 +8,7 @@
 - 四种形态：蓝宝（默认）、财神爷、牛马、甄嬛传，自动或手动切换
 - 拖拽物理（惯性、回弹、贴边）和轻点摸头
 - 在场感知：发呆、睡着回血、锁屏全停、回来问好
-- 菜单栏托盘、快捷键、缩放、勿扰模式、念白音效
+- 菜单栏托盘、快捷键、缩放、勿扰模式
 
 如果你想看面向使用者的说明，可以直接看 [使用说明.md](./使用说明.md)。
 
@@ -33,7 +33,7 @@
 - `renderer/`: 渲染层模块
   - 状态与界面：`state.mjs`、`dom.mjs`、`ui.mjs`、`events.mjs`、`ui-shell-events.mjs`
   - 形态：`forms.mjs`（数据）、`form-switcher.mjs`（自动 / 手动切换）
-  - 聊天：`chat-actions.mjs`（动作）、`typewriter.mjs`（逐字上屏的节奏）、`blips.mjs`（念白音效）
+  - 聊天：`chat-actions.mjs`（动作）、`typewriter.mjs`（逐字上屏的节奏）
   - 桌宠动作与交互：`pet-actions.mjs`、`window-drag.mjs`（轻点 / 拖拽的区分与视觉反馈）
   - 动效：`idle-motion.mjs`（待机小动作的数据与规则）、`motion.mjs`（把它们播出来）
   - 在场与设置：`presence.mjs`、`settings.mjs`
@@ -73,7 +73,21 @@ npm install
 cp config.example.json config.local.json
 ```
 
-然后修改 `config.local.json`：
+然后修改 `config.local.json`。
+
+**方式一：直连 DeepSeek / 其他 OpenAI 兼容 API**
+
+```json
+{
+  "apiBaseUrl": "https://api.deepseek.com",
+  "apiKey": "sk-你的DeepSeek密钥",
+  "apiModel": "deepseek-chat"
+}
+```
+
+（配置了 `apiBaseUrl` / `apiKey` 时优先走直连模式，不会发送 `x-openclaw-*` 请求头；`apiModel` 也可改为 `deepseek-reasoner` 等模型。）
+
+**方式二：接入 OpenClaw 网关**
 
 ```json
 {
@@ -194,8 +208,8 @@ npm run dev
 
 托盘、菜单与快捷键：
 
-- 菜单栏托盘：显示 / 隐藏、大小、勿扰模式、念白音效、离开后睡着、开机自启、退出
-- 右键菜单：变身一次、大小、勿扰模式、念白音效、离开后睡着、显示 / 隐藏、退出
+- 菜单栏托盘：显示 / 隐藏、大小、勿扰模式、离开后睡着、开机自启、退出
+- 右键菜单：变身一次、大小、勿扰模式、离开后睡着、显示 / 隐藏、退出
 - `⌘⇧9`（Windows / Linux 为 `Ctrl+Shift+9`）显示或隐藏蓝宝
 - 大小有 75% / 100% / 125% / 150% 四档，缩放时保持底边和水平中心不动
 - 开机自启只在打包后的 app 里可改：开发模式下系统登记的会是 Electron 自己
@@ -206,7 +220,6 @@ npm run dev
 - 只允许运行一个蓝宝：再点一次图标只是把已有的那只叫出来
 - 窗口平时不可聚焦，点蓝宝、拖蓝宝都不会把编辑器的键盘焦点抢走；只在点输入框要打字时临时拿焦点，失焦后归还
 - 勿扰模式：不主动碎碎念、不做时段提醒、人回来也不问好；聊天不受影响
-- 念白音效：回复上屏时每 3 个字响一声很短的音节（不是朗读），四种形态的音高和音色不同，默认关闭
 - 窗口高度跟着气泡走，气泡消失后回到基础高度
 
 ## 设置文件
@@ -217,7 +230,6 @@ npm run dev
 {
   "scale": 1,
   "openAtLogin": false,
-  "voiceBlips": false,
   "doNotDisturb": false,
   "idleSleepMinutes": 5
 }
@@ -225,7 +237,6 @@ npm run dev
 
 - `scale`：大小，0.75 / 1 / 1.25 / 1.5 四档
 - `openAtLogin`：开机自启，只在打包后的 app 里生效
-- `voiceBlips`：念白音效
 - `doNotDisturb`：勿扰模式
 - `idleSleepMinutes`：离开多久后睡着，3 / 5 / 10 分钟，`0` 表示从不
 

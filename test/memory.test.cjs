@@ -164,3 +164,26 @@ test('memory supports pinning important content as long-term memory', () => {
         cleanupWithDataDir(dataDir);
     }
 });
+
+test('memory manager helpers list, toggle pin and delete entries by id', () => {
+    const dataDir = createTempDataDir();
+    process.env.LANBAO_DATA_DIR = dataDir;
+
+    try {
+        const memory = loadFreshModule('../memory');
+        memory.addMemory('我喜欢喝美式咖啡');
+        memory.addMemory('我叫小刘');
+
+        const listed = memory.listMemories();
+        assert.equal(listed.length, 2);
+
+        const toggled = memory.toggleMemoryPinById(listed[1].id);
+        assert.equal(toggled.pinned, true);
+        assert.equal(memory.listMemories()[0].id, listed[1].id, '置顶条目排在前面');
+
+        assert.equal(memory.deleteMemoryById(listed[0].id), true);
+        assert.equal(memory.listMemories().length, 1);
+    } finally {
+        cleanupWithDataDir(dataDir);
+    }
+});

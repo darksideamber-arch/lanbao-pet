@@ -1,8 +1,8 @@
-import { input, ipcRenderer } from './dom.mjs';
+import { bubbleCopyButton, input, ipcRenderer } from './dom.mjs';
 import { MAX_HISTORY, getActiveForm, state } from './state.mjs';
-import { notifyRevealedChars, resetBlips } from './blips.mjs';
 import { setThinkingMotion } from './motion.mjs';
 import {
+    clearUserBubble,
     pickRandom,
     returnToIdle,
     showBubble,
@@ -23,22 +23,10 @@ function stopThinkingPresentation() {
     setThinking(false);
 }
 
-let revealedText = '';
-// 点气泡“立即显示全文”时不该把剩下的字一口气念完，这一帧跳过念白
-let suppressBlipsOnce = false;
-
 // 回复逐字上屏：每刷一次都要重画气泡、重新量窗口高度，所以节奏交给 typewriter.mjs 控制
 // 控制器回调的 done = 流已结束且字已全部显示完（每次回复只通知一次）
 const reveal = createRevealController({
     onReveal: (visibleText, { done }) => {
-        const addedText = visibleText.slice(revealedText.length);
-        revealedText = visibleText;
-
-        if (!done && !suppressBlipsOnce && state.settings.voiceBlips) {
-            notifyRevealedChars(addedText, state.currentForm);
-        }
-        suppressBlipsOnce = false;
-
         // source 标明这是用户问出来的回复：之后干活状态的播报会多让它一会儿（见 renderer/work-status.mjs）
         showBubble(closeDanglingMarkdown(visibleText), null, { keepUserBubble: true, typing: !done, source: 'chat' });
     }
@@ -53,7 +41,6 @@ export function isTyping() {
 export function skipTypewriter() {
     if (!isTyping()) return false;
 
-    suppressBlipsOnce = true;
     reveal.skip();
     return true;
 }
@@ -67,8 +54,6 @@ export async function fetchAI(userText) {
     showUserBubble(userText);
     switchImg('serve');
     reveal.reset();
-    revealedText = '';
-    resetBlips();
 
     setThinking(true);
     showBubble(pickRandom(lines.thinking), null, { keepUserBubble: true, thinking: true });
@@ -111,6 +96,33 @@ export function handleChatResponseChunk(partialReply) {
     // 第一个字到了：思考结束，开始逐字上屏
     stopThinkingPresentation();
     reveal.push(partialReply);
+}
+
+let copyFeedbackTimer = null;
+
+// 复制当前回复全文（若还在逐字上屏，优先复制已收到的完整文本）
+export function copyLastReply() {
+    const text = state.streamingReply || state.lastBubbleText || '';
+    if (!text) return false;
+
+    ipcRenderer?.send('copy-text', text);
+    if (bubbleCopyButton) {
+        bubbleCopyButton.textContent = '已复制';
+        clearTimeout(copyFeedbackTimer);
+        copyFeedbackTimer = setTimeout(() => {
+            bubbleCopyButton.textContent = '复制';
+        }, 1400);
+    }
+    return true;
+}
+
+// 清空最近几轮对话上下文，开启新对话
+export function clearChatHistory() {
+    state.chatHistory = [];
+    state.streamingReply = '';
+    reveal.reset();
+    clearUserBubble();
+    showBubble('对话上下文已清空，我们重新聊吧～', 2800);
 }
 
 export function handleChatInputKeydown(event) {

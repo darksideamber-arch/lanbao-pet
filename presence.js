@@ -76,11 +76,11 @@ function createPresenceMonitor({
         if (timer !== null) return;
 
         if (powerMonitor && typeof powerMonitor.on === 'function') {
-            bind('lock', () => {
+            bind('lock-screen', () => {
                 locked = true;
                 sample();
             });
-            bind('unlock', () => {
+            bind('unlock-screen', () => {
                 locked = false;
                 unlockGraceUntil = now() + UNLOCK_GRACE_MS;
                 sample();

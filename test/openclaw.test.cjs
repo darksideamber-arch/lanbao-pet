@@ -82,6 +82,33 @@ test('openclaw request builder includes headers and payload fields', () => {
     assert.equal(request.init.headers.Authorization, 'Bearer token');
 });
 
+test('direct mode sends OpenAI-compatible requests without OpenClaw routing headers', () => {
+    const config = {
+        mode: 'direct',
+        baseUrl: 'https://api.deepseek.com',
+        gatewayToken: 'sk-test-key',
+        model: 'deepseek-chat',
+        maxTokens: 320
+    };
+
+    const request = buildOpenClawChatRequest(config, [{ role: 'user', content: '你好' }], { stream: true });
+    const body = JSON.parse(request.init.body);
+
+    assert.equal(request.url, 'https://api.deepseek.com/v1/chat/completions');
+    assert.equal(request.init.headers.Authorization, 'Bearer sk-test-key');
+    assert.equal(request.init.headers['Content-Type'], 'application/json');
+    assert.equal('x-openclaw-model' in request.init.headers, false);
+    assert.equal('x-openclaw-agent-id' in request.init.headers, false);
+    assert.equal(body.model, 'deepseek-chat');
+    assert.equal(body.stream, true);
+    assert.equal(body.max_tokens, 320);
+
+    assert.throws(
+        () => buildOpenClawChatRequest({ ...config, model: '' }, [{ role: 'user', content: '你好' }]),
+        /apiModel/
+    );
+});
+
 test('openclaw text helpers normalize assistant output', () => {
     const payload = {
         choices: [

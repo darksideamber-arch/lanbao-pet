@@ -16,11 +16,16 @@ const IDLE_SLEEP_OPTIONS = [3, 5, 10, 0];
 const DEFAULT_SETTINGS = Object.freeze({
     scale: 1,
     openAtLogin: false,
-    voiceBlips: false,
     doNotDisturb: false,
     idleSleepMinutes: 5,
+    // 跟随 macOS 所有桌面空间（Space）和全屏应用
+    followSpaces: true,
+    // 上次拖拽停稳后的桌面坐标 { x, y }，null 表示由系统决定
+    windowPosition: null,
     // AI 干活状态联动：在本机开一个只收状态的接口，别的 AI 工具把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝
-    workStatus: true
+    workStatus: true,
+    // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
+    workNotify: true
 });
 
 function normalizeScale(value) {
@@ -48,16 +53,27 @@ function normalizeIdleSleepMinutes(value) {
         ));
 }
 
+function normalizeWindowPosition(value) {
+    if (!value || typeof value !== 'object') return null;
+
+    const x = Number(value.x);
+    const y = Number(value.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { x: Math.round(x), y: Math.round(y) };
+}
+
 function normalizeSettings(rawSettings) {
     const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
 
     return {
         scale: normalizeScale(raw.scale),
         openAtLogin: normalizeBoolean(raw.openAtLogin, DEFAULT_SETTINGS.openAtLogin),
-        voiceBlips: normalizeBoolean(raw.voiceBlips, DEFAULT_SETTINGS.voiceBlips),
         doNotDisturb: normalizeBoolean(raw.doNotDisturb, DEFAULT_SETTINGS.doNotDisturb),
         idleSleepMinutes: normalizeIdleSleepMinutes(raw.idleSleepMinutes),
-        workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus)
+        followSpaces: normalizeBoolean(raw.followSpaces, DEFAULT_SETTINGS.followSpaces),
+        windowPosition: normalizeWindowPosition(raw.windowPosition),
+        workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
+        workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify)
     };
 }
 

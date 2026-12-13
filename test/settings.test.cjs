@@ -60,10 +60,9 @@ test('idle sleep snaps to the nearest option, and "never" must be chosen explici
 });
 
 test('toggles only accept real booleans', () => {
-    const normalized = normalizeSettings({ doNotDisturb: 'yes', voiceBlips: 1, openAtLogin: true });
+    const normalized = normalizeSettings({ doNotDisturb: 'yes', openAtLogin: true });
 
     assert.equal(normalized.doNotDisturb, false);
-    assert.equal(normalized.voiceBlips, false);
     assert.equal(normalized.openAtLogin, true);
 });
 
@@ -74,17 +73,24 @@ test('AI work status linking is on by default and can be switched off', () => {
     assert.equal(normalizeSettings({ workStatus: 'off' }).workStatus, true, '只认真正的布尔值');
 
     withTempDataDir(() => {
-        saveSettings({ workStatus: false });
+        saveSettings({ workStatus: false, workNotify: false });
         assert.equal(loadSettings().workStatus, false, '关掉之后重启还是关着的');
+        assert.equal(loadSettings().workNotify, false, '系统通知开关也能持久保存');
     });
+    assert.equal(DEFAULT_SETTINGS.workNotify, true);
+    assert.equal(normalizeSettings({ workNotify: 'no' }).workNotify, true);
+    assert.equal(DEFAULT_SETTINGS.followSpaces, true);
+    assert.equal(normalizeSettings({ followSpaces: false }).followSpaces, false);
+    assert.deepEqual(normalizeSettings({ windowPosition: { x: 120.4, y: 88.6 } }).windowPosition, { x: 120, y: 89 });
+    assert.equal(normalizeSettings({ windowPosition: { x: 'bad', y: 10 } }).windowPosition, null);
 });
 
 test('saving merges with what is already saved and writes settings.json', () => {
     withTempDataDir((dataDir) => {
-        saveSettings({ voiceBlips: true });
+        saveSettings({ doNotDisturb: true });
         const saved = saveSettings({ idleSleepMinutes: 10 });
 
-        assert.deepEqual(saved, { ...DEFAULT_SETTINGS, voiceBlips: true, idleSleepMinutes: 10 });
+        assert.deepEqual(saved, { ...DEFAULT_SETTINGS, doNotDisturb: true, idleSleepMinutes: 10 });
         assert.deepEqual(
             JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')),
             saved

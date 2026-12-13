@@ -32,16 +32,19 @@ function loadTrayIcon() {
     return nativeImage.createFromPath(TRAY_ICON_PATH);
 }
 
-function createTray({ settings, packaged, visible, statusPort = null, onAction }) {
+function createTray({ settings, packaged, visible, statusPort = null, hookStatuses = {}, hookAvailable = false, directModel = '', onAction }) {
     const tray = new Tray(loadTrayIcon());
     tray.setToolTip('蓝宝桌宠');
 
     // statusPort 是 AI 干活状态接收器此刻真正监听的端口，没在监听时为 null
     const rebuild = (nextSettings, nextOptions = {}) => {
         if (nextOptions.statusPort !== undefined) statusPort = nextOptions.statusPort;
+        if (nextOptions.hookStatuses !== undefined) hookStatuses = nextOptions.hookStatuses;
+        if (nextOptions.hookAvailable !== undefined) hookAvailable = nextOptions.hookAvailable;
+        if (nextOptions.directModel !== undefined) directModel = nextOptions.directModel;
         visible = nextOptions.visible ?? visible;
         tray.setContextMenu(Menu.buildFromTemplate(toMenuItems(
-            buildTrayTemplate(nextSettings, { packaged, visible, statusPort }),
+            buildTrayTemplate(nextSettings, { packaged, visible, statusPort, hookStatuses, hookAvailable, directModel }),
             onAction
         )));
     };

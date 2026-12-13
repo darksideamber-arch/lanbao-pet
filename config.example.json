@@ -1,4 +1,7 @@
 {
+  "apiBaseUrl": "",
+  "apiKey": "",
+  "apiModel": "",
   "openclawBaseUrl": "http://127.0.0.1:18789",
   "openclawGatewayToken": "YOUR_OPENCLAW_GATEWAY_TOKEN",
   "openclawAgentId": "",

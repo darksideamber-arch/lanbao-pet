@@ -14,6 +14,7 @@ const AGGREGATE_STATES = Object.freeze([IDLE_STATE, ...WORK_STATES]);
 
 // 发事件时自报的名字 → 界面上显示的名字。没登记过的来源按原文显示
 const TOOL_LABELS = Object.freeze({
+    'deepseek-harness': 'DeepSeek Harness',
     'claude-code': 'Claude Code',
     workbuddy: 'WorkBuddy',
     codex: 'Codex'
@@ -55,6 +56,8 @@ const RESULT_TTL_MS = 10 * 60 * 1000;
 const WAITING_REMIND_INTERVAL_MS = 30 * 1000;
 // 几秒就干完的短活不值得庆祝：只有开了头、并且干了这么久以上的活才播报“干完了”
 const QUICK_JOB_MS = 15 * 1000;
+// 单个任务连续跑这么久还在 working，提醒主人瞄一眼是不是卡住了（每件活最多提醒一次）
+const LONG_JOB_REMIND_MS = 5 * 60 * 1000;
 
 // 汇总状态时谁的优先级高：等确认 > 正在干活 > 出错 > 干完（同类里取最近有动静的）
 const STATE_RANK = Object.freeze({ waiting: 0, working: 1, error: 2, done: 3 });
@@ -146,7 +149,16 @@ function firstText(...values) {
 // 正在调用的工具，写成人能看懂的一句话，比如 “Bash：npm test”
 function describeToolUse(toolName, toolInput) {
     const input = isPlainObject(toolInput) ? toolInput : {};
-    const target = firstText(input.description, input.command, input.file_path, input.path, input.pattern, input.query);
+    const target = firstText(
+        input.description,
+        input.command,
+        input.CommandLine,
+        input.file_path,
+        input.path,
+        input.Path,
+        input.pattern,
+        input.query
+    );
     const label = cleanText(toolName, 40) || '工具';
     return target ? `${label}：${truncate(target, 60)}` : label;
 }
@@ -167,9 +179,13 @@ function hookToStatusEvent(tool, rawPayload) {
     if (!isPlainObject(rawPayload)) return null;
 
     const source = normalizeSource(tool);
-    const id = cleanText(rawPayload.session_id || rawPayload.thread_id, MAX_ID_LENGTH) || 'default';
-    const input = isPlainObject(rawPayload.tool_input) ? rawPayload.tool_input : {};
-    const name = cleanText(rawPayload.hook_event_name, 40);
+    const id = cleanText(rawPayload.session_id || rawPayload.thread_id || rawPayload.conversationId, MAX_ID_LENGTH) || 'default';
+    const toolCall = isPlainObject(rawPayload.toolCall) ? rawPayload.toolCall : null;
+    const input = isPlainObject(rawPayload.tool_input)
+        ? rawPayload.tool_input
+        : (isPlainObject(toolCall?.args) ? toolCall.args : {});
+    const toolName = rawPayload.tool_name || toolCall?.name;
+    const name = cleanText(rawPayload.hook_event_name || rawPayload.hookEventName, 40);
 
     if (rawPayload.type === 'agent-turn-complete') {
         return createEvent({ state: 'done', source, id, detail: firstText(rawPayload['last-assistant-message']) });
@@ -177,20 +193,32 @@ function hookToStatusEvent(tool, rawPayload) {
 
     switch (name) {
         case 'UserPromptSubmit':
-            return createEvent({ state: 'working', source, id, task: firstText(rawPayload.prompt) });
+        case 'PreInvocation':
+            return createEvent({ state: 'working', source, id, task: firstText(rawPayload.prompt, rawPayload.lastUserInput) });
         case 'PreToolUse':
         case 'PostToolUse':
-            return createEvent({ state: 'working', source, id, detail: describeToolUse(rawPayload.tool_name, input) });
+            return createEvent({ state: 'working', source, id, detail: describeToolUse(toolName, input) });
         case 'PermissionRequest':
             // 工作牌上写出是哪个工具在等批准，比如 “Bash：npm test”
-            return createEvent({ state: 'waiting', source, id, detail: describeToolUse(rawPayload.tool_name, input) });
+            return createEvent({ state: 'waiting', source, id, detail: describeToolUse(toolName, input) });
         case 'Notification': {
             // 只认“等你批准 / 等你回答”；空闲提醒、登录成功等通知不算
             if (!WAITING_NOTIFICATION_TYPES.includes(rawPayload.notification_type)) return null;
             return createEvent({ state: 'waiting', source, id, detail: firstText(rawPayload.message) });
         }
-        case 'Stop':
+        case 'Stop': {
+            const reason = cleanText(rawPayload.terminationReason, 40);
+            if (reason === 'USER_CANCELED') {
+                return createEvent({ state: CLEAR_STATE, source, id });
+            }
+            const errorText = typeof rawPayload.error === 'string'
+                ? firstText(rawPayload.error)
+                : firstText(rawPayload.error?.message);
+            if (reason === 'ERROR' || errorText) {
+                return createEvent({ state: 'error', source, id, detail: errorText || reason });
+            }
             return createEvent({ state: 'done', source, id, detail: firstText(rawPayload.last_assistant_message) });
+        }
         case 'StopFailure':
             return createEvent({ state: 'error', source, id, detail: firstText(rawPayload.error?.message, rawPayload.message) });
         case 'Interrupt':
@@ -291,7 +319,9 @@ function createWorkTracker({ now = Date.now } = {}) {
             finishedAt: isActive ? null : time,
             updatedAt: time,
             // 最近一次提醒“等确认”的时间；null 表示这一轮还没提醒过
-            waitingAnnouncedAt: sameTurn ? previous.waitingAnnouncedAt : null
+            waitingAnnouncedAt: sameTurn ? previous.waitingAnnouncedAt : null,
+            // 连续运行超过 LONG_JOB_REMIND_MS 的关怀提醒时间；每轮最多提醒一次
+            longRunAnnouncedAt: sameTurn ? previous.longRunAnnouncedAt : null
         };
 
         // 第一件活开工时说一声；已经有别的活在干时不再重复
@@ -322,6 +352,23 @@ function createWorkTracker({ now = Date.now } = {}) {
         return prune(now());
     }
 
+    // 巡检是否有连续运行超过 LONG_JOB_REMIND_MS 的任务需要关怀提醒
+    function checkLongRunning() {
+        const time = now();
+        const announcements = [];
+
+        jobs.forEach((job) => {
+            if (job.state !== 'working') return;
+            if (!Number.isFinite(job.startedAt) || job.longRunAnnouncedAt !== null) return;
+            if (time - job.startedAt < LONG_JOB_REMIND_MS) return;
+
+            job.longRunAnnouncedAt = time;
+            announcements.push({ kind: 'long', job: toPublicJob(job, () => time), at: time });
+        });
+
+        return announcements;
+    }
+
     function snapshot() {
         const time = now();
         prune(time);
@@ -340,7 +387,7 @@ function createWorkTracker({ now = Date.now } = {}) {
         return { state, activeCount: active.length, jobs: list, updatedAt: time };
     }
 
-    return { apply, snapshot, tick };
+    return { apply, checkLongRunning, snapshot, tick };
 }
 
 // 没有任何活时的状态。updatedAt 是这份状态的时间戳
@@ -392,6 +439,11 @@ function describeWorkSnapshot(snapshot, now = Date.now()) {
 //   configFile  这段 hooks 写到哪里
 //   events      事件名；带 matcher 的只在匹配时触发（Notification 的 matcher 就是通知类型）
 const HOOK_RECIPES = Object.freeze({
+    'deepseek-harness': Object.freeze({
+        configPath: '~/.dsh/hooks.json',
+        wholeFile: false,
+        events: Object.freeze(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'Stop', 'SessionEnd'])
+    }),
     codex: Object.freeze({
         configPath: '~/.codex/hooks.json',
         wholeFile: true,
@@ -500,7 +552,9 @@ module.exports = {
     AGGREGATE_STATES,
     CLEAR_STATE,
     DEFAULT_STATUS_PORT,
+    HOOK_RECIPES,
     IDLE_STATE,
+    LONG_JOB_REMIND_MS,
     MAX_ACTIVE_JOBS,
     MAX_BODY_BYTES,
     QUICK_JOB_MS,

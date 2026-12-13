@@ -579,17 +579,68 @@ function forgetMemory(query) {
     return matches.map((item) => item.entry);
 }
 
+function listMemories() {
+    const memory = pruneMemoryEntries(getMemoryEntries());
+    return [...memory]
+        .sort((a, b) => {
+            if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+            return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+        })
+        .map((entry) => ({
+            id: entry.id,
+            category: entry.category,
+            content: entry.content,
+            pinned: Boolean(entry.isPinned),
+            updatedAt: entry.updatedAt || entry.createdAt
+        }));
+}
+
+function deleteMemoryById(id) {
+    const targetId = String(id || '').trim();
+    if (!targetId) return false;
+
+    const memory = pruneMemoryEntries(getMemoryEntries());
+    const nextMemory = memory.filter((entry) => entry.id !== targetId);
+    if (nextMemory.length === memory.length) return false;
+
+    persistMemoryEntries(nextMemory);
+    return true;
+}
+
+function toggleMemoryPinById(id) {
+    const targetId = String(id || '').trim();
+    if (!targetId) return null;
+
+    const memory = pruneMemoryEntries(getMemoryEntries());
+    const target = memory.find((entry) => entry.id === targetId);
+    if (!target) return null;
+
+    target.isPinned = !target.isPinned;
+    target.updatedAt = new Date().toISOString();
+    persistMemoryEntries(memory);
+    return {
+        id: target.id,
+        category: target.category,
+        content: target.content,
+        pinned: Boolean(target.isPinned),
+        updatedAt: target.updatedAt
+    };
+}
+
 module.exports = {
     MEMORY_CLEANUP_INTERVAL_MS,
     addMemory,
     cleanupMemory,
+    deleteMemoryById,
     disposeMemoryForTests,
     extractForgetMemoryTarget,
     extractPinMemoryTarget,
     forgetMemory,
+    listMemories,
     pinMemory,
     searchMemory,
     shouldForgetUserText,
     shouldPinUserText,
-    shouldRememberUserText
+    shouldRememberUserText,
+    toggleMemoryPinById
 };

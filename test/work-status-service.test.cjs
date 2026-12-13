@@ -232,6 +232,30 @@ test('the forwarding script finds 蓝宝 through the status file and leaves the 
     assert.equal(quiet.stderr, '');
 });
 
+test('runDemo plays working, waiting, done and clear in sequence', async (t) => {
+    const dataDir = createTempDataDir(t);
+    const states = [];
+    const announced = [];
+    const service = createWorkStatusService({
+        dataDir,
+        onUpdate: (snapshot) => states.push(snapshot.state),
+        onAnnouncement: (announcement) => announced.push(announcement.kind),
+        log: () => {}
+    });
+    t.after(() => service.stop());
+
+    assert.equal(service.runDemo(), false, '服务没启动时不跑演示');
+    await service.start({ port: 0 });
+    assert.equal(service.runDemo({ delaysMs: [0, 15, 30, 50] }), true);
+
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    assert.ok(states.includes('working'));
+    assert.ok(states.includes('waiting'));
+    assert.ok(states.includes('done'));
+    assert.equal(states.at(-1), 'idle', '演示结束后自动清回空闲');
+    assert.deepEqual(announced, ['start', 'waiting', 'done']);
+});
+
 // 找一个当前没人监听的端口：先占用再放开
 async function freePort() {
     const probe = http.createServer();

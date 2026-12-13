@@ -77,7 +77,6 @@ export const state = {
     lockedWasSleeping: false,
     // 主进程下发的设置里，渲染层用得到的部分（见 settings.mjs）
     settings: {
-        voiceBlips: false,
         doNotDisturb: false
     },
     chatHistory: [],

@@ -484,12 +484,41 @@ test('the copied snippet contains runnable test commands and configs that parse 
     assert.equal(snippet.includes('Authorization'), false, '没配令牌时不提令牌');
     assert.ok(buildStatusSnippet({ port: 47931, hookPath: HOOK_SCRIPT, hasToken: true }).includes('Authorization: Bearer'), '配了令牌要提醒');
 
-    // 说明里嵌着的三段配置抽出来必须能原样解析
+    // 说明里嵌着的四段配置抽出来必须能原样解析
     const blocks = [...snippet.matchAll(/^  (\{\n[\s\S]*?\n  \})$/gm)].map((match) => JSON.parse(match[1]));
-    assert.equal(blocks.length, 3);
+    assert.equal(blocks.length, 4);
     blocks.forEach((block) => assert.ok(block.hooks && typeof block.hooks === 'object'));
 
     const withoutScript = buildStatusSnippet({ port: 40000 });
     assert.ok(withoutScript.includes('127.0.0.1:40000'));
     assert.equal(withoutScript.includes('自动上报'), false, '不知道脚本在哪时，不给接入配置');
+});
+
+test('checkLongRunning announces once after 5 minutes of continuous working', () => {
+    const { LONG_JOB_REMIND_MS } = require('../work-status');
+    const clock = createClock(1000);
+    const tracker = createWorkTracker({ now: () => clock.value });
+
+    tracker.apply(working());
+    clock.advance(LONG_JOB_REMIND_MS - 1);
+    assert.deepEqual(tracker.checkLongRunning(), []);
+
+    clock.advance(1);
+    const reminders = tracker.checkLongRunning();
+    assert.equal(reminders.length, 1);
+    assert.equal(reminders[0].kind, 'long');
+
+    clock.advance(60 * 1000);
+    assert.deepEqual(tracker.checkLongRunning(), [], '同一件活只关怀提醒一次，不刷屏');
+});
+
+test('DeepSeek Harness hook events are translated properly', () => {
+    const dsh = hookToStatusEvent('deepseek-harness', {
+        session_id: 'dsh-1',
+        hook_event_name: 'UserPromptSubmit',
+        prompt: '排查内存泄漏'
+    });
+    assert.equal(dsh.source.label, 'DeepSeek Harness');
+    assert.equal(dsh.state, 'working');
+    assert.equal(dsh.task, '排查内存泄漏');
 });

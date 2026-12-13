@@ -1,5 +1,7 @@
 import {
     bubble,
+    bubbleClearButton,
+    bubbleCopyButton,
     eatButton,
     formButton,
     goButton,
@@ -9,7 +11,10 @@ import {
     ipcRenderer,
     petFace,
     sidePanel,
-    sleepButton
+    sleepButton,
+    workBadge,
+    workBadgeClose,
+    workButton
 } from './dom.mjs';
 import { setBubbleLock, setUiExpanded } from './ui.mjs';
 
@@ -90,6 +95,20 @@ export function bindUiShellEvents(handlers) {
     inputWrap.addEventListener('mouseenter', handlers.onInputMouseEnter);
 
     bubble.addEventListener('mousedown', handleBubbleMouseDown);
+    if (bubbleCopyButton) {
+        bubbleCopyButton.addEventListener('mousedown', (event) => event.stopPropagation());
+        bubbleCopyButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            handlers.onCopyReply?.();
+        });
+    }
+    if (bubbleClearButton) {
+        bubbleClearButton.addEventListener('mousedown', (event) => event.stopPropagation());
+        bubbleClearButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            handlers.onClearChat?.();
+        });
+    }
 
     heartIcon.addEventListener('click', handlers.onHeartClick);
 
@@ -105,6 +124,24 @@ export function bindUiShellEvents(handlers) {
     eatButton.addEventListener('click', handlers.onEatAction);
     goButton.addEventListener('click', handlers.onGoAction);
     formButton.addEventListener('click', handlers.onCycleForm);
+    workButton.addEventListener('click', handlers.onWorkButtonClick);
+    workButton.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        handlers.onToggleWorkDisplay();
+    });
+    if (workBadgeClose) {
+        workBadgeClose.addEventListener('click', (event) => {
+            event.stopPropagation();
+            handlers.onHideWorkDisplay();
+        });
+    }
+    if (workBadge) {
+        workBadge.addEventListener('click', (event) => {
+            if (event.target.closest('#work-badge-close')) return;
+            handlers.onWorkBadgeClick?.();
+        });
+    }
 }
 
 export function blurInitialInput() {

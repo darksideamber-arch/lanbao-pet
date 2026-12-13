@@ -13,11 +13,15 @@ import { isTyping } from './chat-actions.mjs';
 import {
     bubble,
     input,
+    ipcRenderer,
     workBadge,
     workBadgeDetail,
+    workBadgeElapsed,
     workBadgeIcon,
+    workBadgeList,
     workBadgeSource,
-    workBadgeStatus
+    workBadgeStatus,
+    workButton
 } from './dom.mjs';
 import { playMotion } from './motion.mjs';
 import { getActiveForm, state } from './state.mjs';
@@ -27,7 +31,10 @@ import {
     WORK_KINDS,
     buildWorkLine,
     canAnnounceWork,
+    leadWorkJob,
+    latestWorkResult,
     nextWorkAnnouncement,
+    workBadgeJobList,
     workBadgeModel,
     workBadgeTtl
 } from './work-lines.mjs';
@@ -42,6 +49,8 @@ const RETRY_MS = 1000;
 const RETRY_WHEN_AWAY_MS = 5000;
 // 工作牌到点收起时多等的一点点余量
 const BADGE_TTL_SLACK_MS = 50;
+// 有进行中的活时，每隔这么久刷新一次工作牌上的耗时标签
+const ELAPSED_REFRESH_MS = 15000;
 
 // 主进程送来的最新状态
 let latest = null;
@@ -51,10 +60,28 @@ const pending = new Set();
 let justReturned = false;
 let retryTimer = null;
 let badgeTimer = null;
+let elapsedTimer = null;
 // 上一句干活播报是什么时候、说了哪一种（它有自己的停留时间，说完了才轮到下一句）
 let lastBubble = { at: 0, kind: '' };
 // 工作牌上一次画的内容。没变就不重画，也不重新量窗口高度
 let badgeSignature = '';
+// 侧栏按钮控制是否显示工作牌和干活播报（持久化到本地，默认开启）
+const WORK_DISPLAY_STORAGE_KEY = 'lanbao_work_display';
+let workDisplayEnabled = localStorage.getItem(WORK_DISPLAY_STORAGE_KEY) !== 'false';
+
+function syncWorkDisplayButton() {
+    if (!workButton) return;
+
+    workButton.classList.toggle('is-off', !workDisplayEnabled);
+    workButton.setAttribute('aria-pressed', String(workDisplayEnabled));
+    workButton.title = workDisplayEnabled
+        ? 'AI 干活状态：点击播报进度，右键隐藏'
+        : 'AI 干活状态：已隐藏（点击显示并播报）';
+}
+
+export function initWorkDisplayButton() {
+    syncWorkDisplayButton();
+}
 
 function isAwayOrDisturbed() {
     return state.presence !== 'active' || state.settings.doNotDisturb;
@@ -102,6 +129,7 @@ function retryLater() {
 // 把攒下的播报挑一句说出来；现在不方便说就先等着。返回这次有没有开口
 function flushWorkAnnouncements(now = Date.now()) {
     clearRetryTimer();
+    if (!workDisplayEnabled) return false;
 
     // 还没收到过状态（比如页面刚重新加载）：等主进程把当前状态送过来再说。
     // 没有攒着的事时不要重试，否则这里会一直空转
@@ -138,9 +166,20 @@ function flushWorkAnnouncements(now = Date.now()) {
     return true;
 }
 
+function stopElapsedTimer() {
+    clearInterval(elapsedTimer);
+    elapsedTimer = null;
+}
+
+function ensureElapsedTimer() {
+    if (elapsedTimer !== null) return;
+    elapsedTimer = setInterval(() => renderWorkBadge(), ELAPSED_REFRESH_MS);
+}
+
 function hideWorkBadge() {
     clearTimeout(badgeTimer);
     badgeTimer = null;
+    stopElapsedTimer();
 
     if (workBadge.hidden) return;
     workBadge.hidden = true;
@@ -150,31 +189,65 @@ function hideWorkBadge() {
 
 // 把最新的状态画到工作牌上。没有活可显示时收起工作牌
 function renderWorkBadge(now = Date.now()) {
+    if (!workDisplayEnabled) {
+        hideWorkBadge();
+        return;
+    }
+
     const model = latest ? workBadgeModel(latest, now) : null;
     if (!model) {
         hideWorkBadge();
         return;
     }
 
-    // 结果只显示一小会儿：到点收起
+    // 结果只显示一小会儿：到点收起；进行中的活定时刷新耗时
     clearTimeout(badgeTimer);
     badgeTimer = null;
     const ttl = workBadgeTtl(latest, now);
     if (ttl !== null) {
+        stopElapsedTimer();
         badgeTimer = setTimeout(() => renderWorkBadge(), ttl + BADGE_TTL_SLACK_MS);
+    } else if (model.elapsed) {
+        ensureElapsedTimer();
+    } else {
+        stopElapsedTimer();
     }
 
-    const signature = [model.state, model.icon, model.title, model.status, model.detail].join('\u0001');
+    const listItems = workBadgeJobList(latest, now);
+    const listSig = listItems.map((item) => `${item.icon}|${item.source}|${item.status}|${item.elapsed}`).join('\u0002');
+    const signature = [model.state, model.icon, model.title, model.status, model.elapsed, model.detail, listSig].join('\u0001');
     if (signature === badgeSignature) return;
     badgeSignature = signature;
 
     // 上报上来的文字一律按原文显示，不当成 HTML 解析
     workBadge.dataset.state = model.state;
+    workBadge.classList.toggle('has-list', listItems.length > 0);
     workBadgeIcon.textContent = model.icon;
     workBadgeSource.textContent = model.title;
     workBadgeStatus.textContent = model.status;
+    if (workBadgeElapsed) {
+        workBadgeElapsed.textContent = model.elapsed;
+        workBadgeElapsed.hidden = !model.elapsed;
+    }
     workBadgeDetail.textContent = model.detail;
     workBadgeDetail.hidden = !model.detail;
+    if (workBadgeList) {
+        workBadgeList.innerHTML = '';
+        listItems.forEach((item) => {
+            const row = document.createElement('div');
+            row.className = 'work-badge-list-row';
+            const left = document.createElement('span');
+            left.textContent = `${item.icon} ${item.source} · ${item.status}`;
+            row.appendChild(left);
+            if (item.elapsed) {
+                const right = document.createElement('span');
+                right.className = 'work-badge-list-elapsed';
+                right.textContent = item.elapsed;
+                row.appendChild(right);
+            }
+            workBadgeList.appendChild(row);
+        });
+    }
     workBadge.hidden = false;
     syncWindowHeight();
 }
@@ -204,8 +277,68 @@ export function notePresenceForWork(presence) {
     flushWorkAnnouncements();
 }
 
-// 轻点蓝宝时汇报进度；没有活在进行（也没有刚结束的活）时返回空字符串，由调用方照常说撒娇的话
+// 轻点蓝宝时汇报进度；关闭展示或没有活时返回空字符串，由调用方照常说撒娇的话
 export function workTapLine(now = Date.now()) {
-    if (!latest || !workBadgeModel(latest, now)) return '';
+    if (!workDisplayEnabled || !latest || !workBadgeModel(latest, now)) return '';
     return buildWorkLine(getActiveForm(), 'tap', latest, { now });
+}
+
+function announceCurrentWork(now = Date.now()) {
+    if (state.isSleeping) return;
+
+    const hasVisibleWork = Boolean(latest && workBadgeModel(latest, now));
+    const kind = hasVisibleWork ? 'tap' : 'idle';
+    const line = buildWorkLine(getActiveForm(), kind, latest, { now });
+    if (line) {
+        pending.clear();
+        justReturned = false;
+        lastBubble = { at: now, kind };
+        showBubble(line, WORK_BUBBLE_MS[kind], { source: 'work' });
+    }
+}
+
+function setWorkDisplayEnabled(enabled, now = Date.now()) {
+    workDisplayEnabled = Boolean(enabled);
+    localStorage.setItem(WORK_DISPLAY_STORAGE_KEY, String(workDisplayEnabled));
+    syncWorkDisplayButton();
+
+    if (!workDisplayEnabled) {
+        clearRetryTimer();
+        hideWorkBadge();
+        return false;
+    }
+
+    renderWorkBadge(now);
+    return true;
+}
+
+// 侧栏按钮左键：已隐藏时恢复显示并播报；已在显示时直接播报当前进度（不再需要点两下）
+export function handleWorkButtonClick(now = Date.now()) {
+    if (!workDisplayEnabled) {
+        setWorkDisplayEnabled(true, now);
+    } else {
+        renderWorkBadge(now);
+    }
+    announceCurrentWork(now);
+}
+
+// 工作牌右上角 ×：直接隐藏工作牌与播报
+export function hideWorkDisplay() {
+    setWorkDisplayEnabled(false);
+}
+
+// 点击工作牌：尝试切回对应的 IDE / 终端窗口，同时播报当前进度
+export function handleWorkBadgeClick(now = Date.now()) {
+    const job = latest ? (leadWorkJob(latest) || latestWorkResult(latest)) : null;
+    if (job) {
+        ipcRenderer?.send('focus-work-tool', { source: job.source, state: job.state });
+    }
+    announceCurrentWork(now);
+}
+
+// 侧栏按钮右键：切换显示/隐藏；切到显示时立刻展示并播报
+export function toggleWorkDisplay(now = Date.now()) {
+    const enabled = setWorkDisplayEnabled(!workDisplayEnabled, now);
+    if (enabled) announceCurrentWork(now);
+    return enabled;
 }

@@ -1,5 +1,7 @@
 import { ipcRenderer } from './dom.mjs';
 import {
+    clearChatHistory,
+    copyLastReply,
     handleChatResponseChunk,
     handleChatInputKeydown,
     skipTypewriter
@@ -26,10 +28,20 @@ import { getActiveForm } from './state.mjs';
 import { blurInitialInput, bindUiShellEvents } from './ui-shell-events.mjs';
 import { captureWindowBaseline, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
 import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
-import { applyWorkAnnouncement, applyWorkStatus, notePresenceForWork } from './work-status.mjs';
+import {
+    applyWorkAnnouncement,
+    applyWorkStatus,
+    handleWorkBadgeClick,
+    handleWorkButtonClick,
+    hideWorkDisplay,
+    initWorkDisplayButton,
+    notePresenceForWork,
+    toggleWorkDisplay
+} from './work-status.mjs';
 
 // 右键菜单里的操作（菜单本身由主进程画，见 menus.js）
 const CONTEXT_ACTION_CYCLE_FORM = 'cycle-form';
+const CONTEXT_ACTION_CLEAR_CHAT = 'clear-chat';
 
 function bindGlobalEvents() {
     document.body.addEventListener('contextmenu', (event) => {
@@ -50,6 +62,12 @@ function bindElementEvents() {
         onEatAction: eatAction,
         onGoAction: goAction,
         onCycleForm: cycleForm,
+        onWorkButtonClick: handleWorkButtonClick,
+        onToggleWorkDisplay: toggleWorkDisplay,
+        onHideWorkDisplay: hideWorkDisplay,
+        onWorkBadgeClick: handleWorkBadgeClick,
+        onCopyReply: copyLastReply,
+        onClearChat: clearChatHistory,
         onBubblePress: skipTypewriter
     });
     bindWindowDrag({ onPetTap: handlePetTap });
@@ -69,6 +87,7 @@ function bindIpcEvents() {
     ipcRenderer.on('work-announcement', applyWorkAnnouncement);
     ipcRenderer.on('context-action', ({ action } = {}) => {
         if (action === CONTEXT_ACTION_CYCLE_FORM) cycleForm();
+        else if (action === CONTEXT_ACTION_CLEAR_CHAT) clearChatHistory();
     });
 }
 
@@ -103,6 +122,7 @@ function initializeStatefulUi() {
 export function initializeRenderer() {
     bindGlobalEvents();
     bindElementEvents();
+    initWorkDisplayButton();
     bindIpcEvents();
     loadInitialState();
     captureWindowBaseline();

@@ -21,6 +21,7 @@ function createWindowMotion({
     getWindow,
     screen,
     notify = () => {},
+    onSettled = () => {},
     setTimer = setInterval,
     clearTimer = clearInterval,
     now = Date.now
@@ -100,6 +101,7 @@ function createWindowMotion({
         const { rect, snapped } = settleRect(win.getBounds(), resolveBounds(workAreas()));
         moveTo(win, rect);
         if (snapped.length) notify({ phase: 'snap', side: snapped[0] });
+        onSettled({ x: Math.round(rect.x), y: Math.round(rect.y) });
         return { snapped };
     }
 

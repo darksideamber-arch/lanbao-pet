@@ -8,10 +8,19 @@ const sendChannels = new Set([
     'drag-end',
     'focus-input',
     'blur-input',
-    'open-context-menu'
+    'open-context-menu',
+    'copy-text',
+    'focus-work-tool'
 ]);
 // 渲染层 → 主进程（等结果）
-const invokeChannels = new Set(['get-response', 'get-settings', 'get-work-status']);
+const invokeChannels = new Set([
+    'get-response',
+    'get-settings',
+    'get-work-status',
+    'list-memories',
+    'delete-memory-by-id',
+    'toggle-memory-pin'
+]);
 // 主进程 → 渲染层
 const onChannels = new Set([
     'chat-response-chunk',

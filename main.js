@@ -1,18 +1,22 @@
-const { app, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, powerMonitor, screen } = require('electron');
+const { app, BrowserWindow, Menu, Notification, clipboard, globalShortcut, ipcMain, powerMonitor, screen, shell } = require('electron');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const {
     MEMORY_CLEANUP_INTERVAL_MS,
     addMemory,
     cleanupMemory,
+    deleteMemoryById,
     extractForgetMemoryTarget,
     extractPinMemoryTarget,
     forgetMemory,
+    listMemories,
     pinMemory,
     searchMemory,
     shouldForgetUserText,
     shouldPinUserText,
-    shouldRememberUserText
+    shouldRememberUserText,
+    toggleMemoryPinById
 } = require('./memory');
 const {
     DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
@@ -36,10 +40,12 @@ const {
     normalizeStatusToken
 } = require('./work-status');
 const { createWorkStatusService } = require('./work-status-service');
+const { inspectAllHookStatuses, inspectHookStatus, installHook, uninstallHook } = require('./hook-installer');
 const { ACTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
 const { createTray, toMenuItems } = require('./tray');
 
 let win;
+let memoryWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -70,12 +76,158 @@ function sendToRenderer(channel, payload) {
 
 // 渲染层只关心和它有关的几项
 function publicSettings(nextSettings) {
-    const { scale, voiceBlips, doNotDisturb } = nextSettings;
-    return { scale, voiceBlips, doNotDisturb };
+    const { scale, doNotDisturb } = nextSettings;
+    return { scale, doNotDisturb };
+}
+
+function showSystemNotification(title, body, { onClick } = {}) {
+    if (!Notification.isSupported()) return;
+    const notice = new Notification({ title, body, silent: false });
+    if (typeof onClick === 'function') notice.on('click', onClick);
+    notice.show();
+}
+
+function maybeNotifyWorkAnnouncement(announcement) {
+    if (!settings.workNotify || settings.doNotDisturb) return;
+    if (announcement?.kind !== 'waiting' && announcement?.kind !== 'error') return;
+
+    const job = announcement.job || {};
+    const source = job.source || 'AI';
+    const title = announcement.kind === 'waiting' ? `${source} 在等你确认` : `${source} 出错了`;
+    const body = job.detail || job.task || (announcement.kind === 'waiting' ? '请切回工具查看并确认' : '请切回工具排查问题');
+    showSystemNotification(title, body, { onClick: () => showPet() });
+}
+
+function currentDirectModel() {
+    const cfg = getOpenClawConfig();
+    return cfg.mode === 'direct' ? String(cfg.model || '').trim() : '';
+}
+
+function getMenuOptions() {
+    const hookPath = resolveHookScriptPath();
+    return {
+        visible: isPetVisible(),
+        statusPort: workStatusService?.info().port ?? null,
+        hookStatuses: inspectAllHookStatuses(),
+        hookAvailable: Boolean(hookPath),
+        directModel: currentDirectModel()
+    };
 }
 
 function refreshTray() {
-    tray?.update(settings, { visible: isPetVisible(), statusPort: workStatusService?.info().port ?? null });
+    tray?.update(settings, getMenuOptions());
+}
+
+function applyFollowSpaces(target = activeWindow()) {
+    if (!target || typeof target.setVisibleOnAllWorkspaces !== 'function') return;
+    target.setVisibleOnAllWorkspaces(settings.followSpaces !== false, {
+        visibleOnFullScreen: settings.followSpaces !== false
+    });
+}
+
+function restoreWindowPosition(target) {
+    const pos = settings.windowPosition;
+    if (!target || !pos) return;
+
+    const bounds = target.getBounds();
+    const display = screen.getDisplayNearestPoint(pos);
+    const area = display.workArea;
+    const x = Math.min(Math.max(pos.x, area.x), Math.max(area.x, area.x + area.width - bounds.width));
+    const y = Math.min(Math.max(pos.y, area.y), Math.max(area.y, area.y + area.height - bounds.height));
+    target.setPosition(Math.round(x), Math.round(y));
+}
+
+function saveWindowPosition(pos) {
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+    const prev = settings.windowPosition;
+    if (prev && prev.x === pos.x && prev.y === pos.y) return;
+    settings = saveSettings({ windowPosition: { x: pos.x, y: pos.y } });
+}
+
+function resolveEditableConfigPath() {
+    const userDataConfig = path.join(app.getPath('userData'), 'config.local.json');
+    const sourceConfig = path.join(__dirname, 'config.local.json');
+    if (fs.existsSync(userDataConfig)) return userDataConfig;
+    if (!app.isPackaged && fs.existsSync(sourceConfig)) return sourceConfig;
+    return app.isPackaged ? userDataConfig : sourceConfig;
+}
+
+function openConfigFile() {
+    const targetPath = resolveEditableConfigPath();
+    if (!fs.existsSync(targetPath)) {
+        const examplePath = path.join(__dirname, 'config.example.json');
+        fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+        if (fs.existsSync(examplePath)) {
+            fs.copyFileSync(examplePath, targetPath);
+        } else {
+            fs.writeFileSync(targetPath, '{}\n', 'utf8');
+        }
+    }
+    shell.openPath(targetPath);
+}
+
+function updateDirectModel(model) {
+    const targetPath = resolveEditableConfigPath();
+    if (!fs.existsSync(targetPath)) return;
+
+    try {
+        const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
+        parsed.apiModel = String(model || '').trim();
+        fs.writeFileSync(targetPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+        showSystemNotification('已切换模型', `当前对话模型已切换为 ${parsed.apiModel}`);
+        refreshTray();
+    } catch (error) {
+        console.error('切换模型失败:', error);
+        showSystemNotification('切换模型失败', error?.message || String(error));
+    }
+}
+
+function openMemoryWindow() {
+    if (memoryWin && !memoryWin.isDestroyed()) {
+        memoryWin.show();
+        memoryWin.focus();
+        return;
+    }
+
+    memoryWin = new BrowserWindow({
+        width: 460,
+        height: 520,
+        title: '蓝宝记忆管理',
+        resizable: true,
+        minimizable: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    memoryWin.loadFile('memory-manager.html');
+    memoryWin.on('closed', () => {
+        memoryWin = null;
+    });
+}
+
+function focusWorkTool({ source = '' } = {}) {
+    if (process.platform !== 'darwin') return;
+
+    const normalized = String(source || '').toLowerCase();
+    const candidates = [];
+    if (normalized.includes('workbuddy')) candidates.push('WorkBuddy');
+    if (normalized.includes('deepseek') || normalized.includes('terminal')) candidates.push('iTerm', 'Warp', 'Terminal');
+    if (normalized.includes('codex') || normalized.includes('claude')) {
+        candidates.push('Cursor', 'Visual Studio Code', 'iTerm', 'Warp', 'Terminal');
+    } else {
+        candidates.push('Cursor', 'Visual Studio Code', 'Terminal');
+    }
+
+    const unique = [...new Set(candidates)];
+    const tryNext = (index) => {
+        if (index >= unique.length) return;
+        execFile('open', ['-a', unique[index]], (error) => {
+            if (error) tryNext(index + 1);
+        });
+    };
+    tryNext(0);
 }
 
 function notifySettingsChanged() {
@@ -152,8 +304,9 @@ function handleMenuAction(action, value) {
             settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
             notifySettingsChanged();
             break;
-        case ACTIONS.toggleVoiceBlips:
-            settings = saveSettings({ voiceBlips: !settings.voiceBlips });
+        case ACTIONS.toggleFollowSpaces:
+            settings = saveSettings({ followSpaces: !settings.followSpaces });
+            applyFollowSpaces();
             notifySettingsChanged();
             break;
         case ACTIONS.setIdleSleep:
@@ -175,8 +328,47 @@ function handleMenuAction(action, value) {
                 console.error('AI 干活状态联动启动失败:', error);
             });
             break;
+        case ACTIONS.toggleWorkNotify:
+            settings = saveSettings({ workNotify: !settings.workNotify });
+            notifySettingsChanged();
+            break;
+        case ACTIONS.toggleHookInstall: {
+            const hookPath = resolveHookScriptPath();
+            try {
+                const status = inspectHookStatus(value);
+                if (status.installed) {
+                    const result = uninstallHook(value);
+                    showSystemNotification('蓝宝已移除接入', `已从 ${result.label} 移除蓝宝 Hook`);
+                } else {
+                    const result = installHook(value, { hookPath });
+                    const backupHint = result.backupPath ? '（已自动备份原配置）' : '';
+                    showSystemNotification('蓝宝已一键接入', `${result.label} 配置已更新${backupHint}`);
+                }
+            } catch (error) {
+                console.error('一键接入工具失败:', error);
+                showSystemNotification('蓝宝接入失败', error?.message || String(error));
+            }
+            refreshTray();
+            break;
+        }
+        case ACTIONS.runWorkDemo:
+            if (!isPetVisible()) showPet();
+            workStatusService?.runDemo();
+            break;
         case ACTIONS.copyWorkStatusSetup:
             clipboard.writeText(workStatusService?.buildSetupText() || '');
+            break;
+        case ACTIONS.clearChat:
+            sendToRenderer('context-action', { action });
+            break;
+        case ACTIONS.openMemory:
+            openMemoryWindow();
+            break;
+        case ACTIONS.openConfig:
+            openConfigFile();
+            break;
+        case ACTIONS.setDirectModel:
+            updateDirectModel(value);
             break;
         case ACTIONS.quit:
             app.quit();
@@ -251,6 +443,45 @@ function getNumberConfigValue(key, envKeys, defaultValue, localConfig = loadLoca
 
 function getOpenClawConfig() {
     const localConfig = loadLocalConfig();
+    const maxTokens = getNumberConfigValue(
+        'apiMaxTokens',
+        ['API_MAX_TOKENS', 'OPENCLAW_MAX_TOKENS'],
+        getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig),
+        localConfig
+    );
+    const requestTimeoutMs = getNumberConfigValue(
+        'apiRequestTimeoutMs',
+        ['API_REQUEST_TIMEOUT_MS', 'OPENCLAW_REQUEST_TIMEOUT_MS'],
+        getNumberConfigValue(
+            'openclawRequestTimeoutMs',
+            'OPENCLAW_REQUEST_TIMEOUT_MS',
+            DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
+            localConfig
+        ),
+        localConfig
+    );
+
+    const directApiBaseUrl = normalizeBaseUrl(
+        getConfigValue('apiBaseUrl', ['API_BASE_URL', 'DEEPSEEK_BASE_URL'], localConfig)
+    );
+    const directApiKey = getConfigValue('apiKey', ['API_KEY', 'DEEPSEEK_API_KEY'], localConfig);
+    const directApiModel = getConfigValue('apiModel', ['API_MODEL', 'DEEPSEEK_MODEL'], localConfig);
+
+    if (directApiBaseUrl || directApiKey) {
+        const resolvedBaseUrl = directApiBaseUrl || (process.env.DEEPSEEK_API_KEY ? 'https://api.deepseek.com' : '');
+        const resolvedModel = directApiModel || (resolvedBaseUrl.includes('deepseek') ? 'deepseek-chat' : '');
+
+        return {
+            mode: 'direct',
+            baseUrl: resolvedBaseUrl,
+            gatewayToken: directApiKey,
+            model: resolvedModel,
+            user: getConfigValue('openclawUser', 'OPENCLAW_USER', localConfig),
+            maxTokens,
+            requestTimeoutMs
+        };
+    }
+
     const gatewayToken =
         getConfigValueWithLegacy(
             'openclawGatewayToken',
@@ -265,6 +496,7 @@ function getOpenClawConfig() {
     const routing = resolveOpenClawRouting(target, agentId, backendModel);
 
     return {
+        mode: 'openclaw',
         baseUrl: normalizeBaseUrl(getConfigValue('openclawBaseUrl', 'OPENCLAW_BASE_URL', localConfig)),
         gatewayToken,
         target: routing.target,
@@ -273,13 +505,8 @@ function getOpenClawConfig() {
         sessionKey: getConfigValue('openclawSessionKey', 'OPENCLAW_SESSION_KEY', localConfig),
         messageChannel: getConfigValue('openclawMessageChannel', 'OPENCLAW_MESSAGE_CHANNEL', localConfig),
         user: getConfigValue('openclawUser', 'OPENCLAW_USER', localConfig),
-        maxTokens: getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig),
-        requestTimeoutMs: getNumberConfigValue(
-            'openclawRequestTimeoutMs',
-            'OPENCLAW_REQUEST_TIMEOUT_MS',
-            DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
-            localConfig
-        )
+        maxTokens,
+        requestTimeoutMs
     };
 }
 
@@ -495,10 +722,23 @@ ipcMain.on('open-context-menu', () => {
     if (!target) return;
 
     Menu.buildFromTemplate(toMenuItems(
-        buildContextMenuTemplate(settings, { visible: isPetVisible() }),
+        buildContextMenuTemplate(settings, getMenuOptions()),
         handleMenuAction
     )).popup({ window: target });
 });
+
+ipcMain.on('copy-text', (_event, text) => {
+    if (typeof text !== 'string' || !text) return;
+    clipboard.writeText(text);
+});
+
+ipcMain.on('focus-work-tool', (_event, payload) => {
+    focusWorkTool(payload || {});
+});
+
+ipcMain.handle('list-memories', () => listMemories());
+ipcMain.handle('delete-memory-by-id', (_event, id) => deleteMemoryById(id));
+ipcMain.handle('toggle-memory-pin', (_event, id) => toggleMemoryPinById(id));
 
 // 渲染层量出来的高度是页面里的 CSS 像素，要乘上缩放才是真实的窗口高度
 ipcMain.on('set-window-height', (_event, cssHeight) => {
@@ -560,6 +800,8 @@ function createWindow() {
     // 不可聚焦 = 不抢键盘焦点；要打字时渲染层会通过 focus-input 临时拿焦点
     created.setFocusable(false);
     created.setIgnoreMouseEvents(false);
+    applyFollowSpaces(created);
+    restoreWindowPosition(created);
     created.loadFile('index.html');
     // Chromium 会按来源记住缩放，所以每次加载完都以设置为准
     created.webContents.on('did-finish-load', () => {
@@ -591,7 +833,8 @@ function startApp() {
     windowMotion = createWindowMotion({
         getWindow: () => win,
         screen,
-        notify: (payload) => sendToRenderer('drag-motion', payload)
+        notify: (payload) => sendToRenderer('drag-motion', payload),
+        onSettled: (pos) => saveWindowPosition(pos)
     });
 
     presenceMonitor = createPresenceMonitor({
@@ -603,14 +846,26 @@ function startApp() {
     });
     presenceMonitor.start();
 
-    tray = createTray({ settings, packaged: app.isPackaged, visible: true, onAction: handleMenuAction });
+    const hookPath = resolveHookScriptPath();
+    tray = createTray({
+        settings,
+        packaged: app.isPackaged,
+        visible: true,
+        hookStatuses: inspectAllHookStatuses(),
+        hookAvailable: Boolean(hookPath),
+        directModel: currentDirectModel(),
+        onAction: handleMenuAction
+    });
 
     // AI 干活状态联动：接收器只监听本机回环地址，状态变化和播报都转给渲染层去表演
     workStatusService = createWorkStatusService({
         dataDir: app.getPath('userData'),
-        hookPath: resolveHookScriptPath(),
+        hookPath,
         onUpdate: (snapshot) => sendToRenderer('work-status', snapshot),
-        onAnnouncement: (announcement) => sendToRenderer('work-announcement', announcement),
+        onAnnouncement: (announcement) => {
+            sendToRenderer('work-announcement', announcement);
+            maybeNotifyWorkAnnouncement(announcement);
+        },
         log: (message) => console.error(message)
     });
     syncWorkStatus().catch((error) => {
