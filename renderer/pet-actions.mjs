@@ -172,18 +172,38 @@ export function handleInputMouseEnter() {
     setMouseInteractivity(false);
 }
 
-export function handlePetMouseEnter() {
-    setMouseInteractivity(false);
+// 悬停该不该冒头打招呼：纯函数在 guards.mjs 里，pointerOnChatUi 由下面的坐标反查得出
+import { shouldGreetOnHover } from './guards.mjs';
+export { shouldGreetOnHover };
 
-    if (state.isSleeping) return;
-    if (document.activeElement === input) return;
+// 指针是不是落在聊天界面上。mouseenter 的 target 永远是 #pet-face 本身，
+// 靠坐标反查元素才分得清“落在气泡上”和“落在蓝宝身上”。
+function isPointerOnChatUi(event) {
+    const x = event?.clientX;
+    const y = event?.clientY;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (typeof document.elementFromPoint !== 'function') return false;
+
+    const hit = document.elementFromPoint(x, y);
+    return Boolean(hit && typeof hit.closest === 'function' && hit.closest('#chat-bubble-container, .input-box-wrap'));
+}
+
+export function handlePetMouseEnter(event) {
+    setMouseInteractivity(false);
 
     if (state.leaveTimer) {
         clearTimeout(state.leaveTimer);
         state.leaveTimer = null;
     }
 
-    if (state.isEating || state.isGoing || state.isThinking) return;
+    if (!shouldGreetOnHover({
+        pointerOnChatUi: isPointerOnChatUi(event),
+        isSleeping: state.isSleeping,
+        inputFocused: document.activeElement === input,
+        isEating: state.isEating,
+        isGoing: state.isGoing,
+        isThinking: state.isThinking
+    })) return;
 
     state.isHovered = true;
     switchImg('serve');

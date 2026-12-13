@@ -131,7 +131,10 @@ function installHook(tool, { homeDir = os.homedir(), hookPath = '' } = {}) {
     const desired = buildHookConfig(tool, hookPath);
 
     let backupPath = '';
-    if (exists && raw.trim()) {
+    // 只有“还没被蓝宝写过的文件”才配当原始备份。重装时读到的文件里已经带着上一次写入的
+    // lanbao 条目，把它当备份写下去，就等于把回滚目标也污染了，所以这时保留旧备份不动。
+    const alreadyInstalled = hasLanbaoHook(data);
+    if (exists && raw.trim() && !alreadyInstalled) {
         backupPath = `${configPath}.lanbao.bak`;
         fs.writeFileSync(backupPath, raw, 'utf8');
     }

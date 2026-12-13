@@ -125,6 +125,9 @@ export function clearChatHistory() {
     showBubble('对话上下文已清空，我们重新聊吧～', 2800);
 }
 
+// 回车该做什么：纯函数在 guards.mjs 里（thinking 时不能清空输入框，否则等于吞掉用户打的话）
+import { decideChatSubmit } from './guards.mjs';
+
 export function handleChatInputKeydown(event) {
     if (event.isComposing) return;
     if (event.key !== 'Enter' || event.shiftKey) return;
@@ -132,14 +135,26 @@ export function handleChatInputKeydown(event) {
     event.preventDefault();
 
     const value = input.value.trim();
-    if (!value) return;
+    const decision = decideChatSubmit({
+        value,
+        isSleeping: state.isSleeping,
+        isThinking: state.isThinking
+    });
+    if (decision === 'ignore') return;
+
+    // 还在等上一条回复：留着输入框里的字，只提示一句
+    if (decision === 'busy') {
+        showBubble(getActiveForm().lines.refuse.busy, 1600);
+        return;
+    }
 
     input.value = '';
 
-    if (!state.isSleeping && !state.isThinking) {
-        fetchAI(value);
-    } else if (state.isSleeping) {
+    if (decision === 'sleeping') {
         showUserBubble(value);
         showBubble(getActiveForm().lines.refuse.chat, 2000, { keepUserBubble: true });
+        return;
     }
+
+    fetchAI(value);
 }

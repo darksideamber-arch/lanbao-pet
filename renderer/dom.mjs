@@ -15,6 +15,7 @@ export const petStage = document.querySelector('.pet-stage');
 export const workBadge = document.getElementById('work-badge');
 export const workBadgeIcon = document.getElementById('work-badge-icon');
 export const workBadgeSource = document.getElementById('work-badge-source');
+export const workBadgeAgentsEl = document.getElementById('work-badge-agents');
 export const workBadgeStatus = document.getElementById('work-badge-status');
 export const workBadgeElapsed = document.getElementById('work-badge-elapsed');
 export const workBadgeDetail = document.getElementById('work-badge-detail');

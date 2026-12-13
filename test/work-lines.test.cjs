@@ -319,12 +319,122 @@ test('workBadgeModel formats compact elapsed labels for active jobs and leaves f
     assert.equal(workBadgeModel(snapshotWith(job({ state: 'done', finishedAt: T0 + 2000 })), T0 + 3000).elapsed, '');
 
     const { workBadgeJobList } = await workLines;
-    assert.deepEqual(workBadgeJobList(snapshotWith(job()), T0 + MINUTE), [], '单个任务不需要悬停清单');
+    assert.deepEqual(workBadgeJobList(snapshotWith(job()), T0 + MINUTE), [], '单个任务不需要分栏');
+
+    // 两个平台同时干活：一人一栏，等人确认的排最前面，各带自己的详情
     const multi = workBadgeJobList(
-        snapshotWith(job(), job({ key: 'claude-code\u0000s2', source: 'Claude Code', id: 's2', state: 'waiting' })),
+        snapshotWith(job(), job({ key: 'claude-code\u0000s2', source: 'Claude Code', id: 's2', state: 'waiting', detail: '批准命令', updatedAt: T0 + MINUTE })),
         T0 + 2 * MINUTE
     );
     assert.equal(multi.length, 2);
-    assert.equal(multi[0].elapsed, '2m');
-    assert.equal(multi[1].source, 'Claude Code');
+    assert.equal(multi[0].source, 'Claude Code', '等人确认的排最前');
+    assert.equal(multi[0].detail, '批准命令');
+    assert.equal(multi[1].source, 'Codex');
+    assert.equal(multi[1].elapsed, '2m');
+});
+
+test('分栏每栏都带详情，且顺序不随上报顺序抖动', async () => {
+    const { workBadgeJobList } = await workLines;
+
+    const codex = job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', task: '改登录页', updatedAt: T0 });
+    const dsh = job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', task: '跑测试', updatedAt: T0 + 2 * MINUTE });
+
+    const forward = workBadgeJobList(snapshotWith(codex, dsh), T0 + 3 * MINUTE);
+    const reversed = workBadgeJobList(snapshotWith(dsh, codex), T0 + 3 * MINUTE);
+
+    assert.deepEqual(forward.map((item) => item.source), ['DeepSeek Harness', 'Codex'], '最近有动静的排前面');
+    assert.deepEqual(reversed.map((item) => item.source), forward.map((item) => item.source), '上报顺序不影响分栏顺序');
+    assert.ok(forward.every((item) => item.detail), '每栏都要有自己的详情');
+});
+
+test('三个以上平台同时干活时，分栏一栏一个，不合并成“等 N 个工具”', async () => {
+    const { workBadgeJobList, workBadgeModel } = await workLines;
+
+    const snapshot = snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1' }),
+        job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2' }),
+        job({ key: 'workbuddy\u0000s3', source: 'WorkBuddy', id: 's3', state: 'waiting', detail: '等你批准' })
+    );
+
+    const columns = workBadgeJobList(snapshot, T0 + MINUTE);
+    assert.equal(columns.length, 3);
+    assert.equal(columns[0].state, 'waiting');
+    assert.equal(new Set(columns.map((item) => item.source)).size, 3, '三个平台各占一栏');
+
+    // 牌头仍然给出总览说法
+    assert.equal(workBadgeModel(snapshot, T0 + MINUTE).title, 'Codex 等 3 个工具');
+});
+
+test('状态灯：干活绿灯、卡住红灯、没活不亮', async () => {
+    const { lampOf, workBadgeAgents } = await workLines;
+
+    assert.equal(lampOf('working'), 'on');
+    assert.equal(lampOf('waiting'), 'alert', '等人确认也算停下来等你');
+    assert.equal(lampOf('error'), 'alert');
+    assert.equal(lampOf('done'), 'off');
+
+    const agents = workBadgeAgents(snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1' }),
+        job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', state: 'waiting', detail: '批准命令' }),
+        job({ key: 'workbuddy\u0000s3', source: 'WorkBuddy', id: 's3', state: 'done', finishedAt: T0 + 1000 })
+    ), T0 + 2 * MINUTE);
+
+    assert.deepEqual(agents.map((agent) => agent.source), ['DeepSeek Harness', 'Codex', 'WorkBuddy'], '要盯的先排前面，没活的排最后');
+    assert.deepEqual(agents.map((agent) => agent.lamp), ['alert', 'on', 'off']);
+    assert.equal(agents.find((agent) => agent.source === 'Codex').logo, 'assets/agents/codex.png');
+    assert.equal(agents.find((agent) => agent.source === 'DeepSeek Harness').logo, 'assets/agents/deepseek-harness.png');
+    assert.equal(agents.find((agent) => agent.source === 'WorkBuddy').logo, 'assets/agents/workbuddy.png');
+});
+
+test('同一个平台有多条活时，状态灯取最要紧的那条，一个平台只占一个图标', async () => {
+    const { workBadgeAgents } = await workLines;
+
+    const agents = workBadgeAgents(snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'working' }),
+        job({ key: 'codex\u0000s2', source: 'Codex', id: 's2', state: 'waiting', detail: '等你批准' })
+    ), T0 + MINUTE);
+
+    assert.equal(agents.length, 1, '同一个平台只出一个图标');
+    assert.equal(agents[0].lamp, 'alert', '一条在等人确认，灯就该是红的');
+});
+
+test('不认识的平台也有兜底图标，且最多只显示四个', async () => {
+    const { sourceIcon, sourceLogo, workBadgeAgents } = await workLines;
+
+    assert.equal(sourceIcon('某个新工具'), '🤖', '没有自带图标的工具退回字形');
+    assert.equal(sourceLogo('某个新工具'), '', '不认识就没有资源路径');
+    const many = workBadgeAgents(snapshotWith(
+        job({ key: 'a\u0000s1', source: 'A 工具', id: 's1' }),
+        job({ key: 'b\u0000s2', source: 'B 工具', id: 's2' }),
+        job({ key: 'c\u0000s3', source: 'C 工具', id: 's3' }),
+        job({ key: 'd\u0000s4', source: 'D 工具', id: 's4' }),
+        job({ key: 'e\u0000s5', source: 'E 工具', id: 's5' })
+    ), T0 + MINUTE);
+
+    assert.equal(many.length, 4);
+    assert.ok(many.every((agent) => agent.icon === '🤖' && agent.logo === ''));
+});
+
+test('同一个平台开了多个会话时，分栏里只占一栏', async () => {
+    const { workBadgeJobList } = await workLines;
+
+    const columns = workBadgeJobList(snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'working', updatedAt: T0 }),
+        job({ key: 'codex\u0000s2', source: 'Codex', id: 's2', state: 'waiting', detail: '等你批准', updatedAt: T0 + MINUTE }),
+        job({ key: 'deepseek-harness\u0000s3', source: 'DeepSeek Harness', id: 's3', updatedAt: T0 + 2 * MINUTE })
+    ), T0 + 3 * MINUTE);
+
+    assert.equal(columns.length, 2, 'Codex 两个会话合并成一栏');
+    assert.equal(columns[0].source, 'Codex', '有会话在等人确认，就该排最前');
+    assert.equal(columns[0].state, 'waiting');
+    assert.equal(columns[1].source, 'DeepSeek Harness');
+    assert.equal(columns[0].platformLogo, 'assets/agents/codex.png');
+});
+
+test('时间对不上时宁可不显示时长，也不显示 NaN', async () => {
+    const { formatShortElapsed } = await workLines;
+
+    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, Number.NaN), '', '时间坏掉就别显示');
+    assert.equal(formatShortElapsed({ state: 'working', startedAt: null }, T0), '');
+    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + MINUTE), '1m');
 });

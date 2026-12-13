@@ -22,7 +22,10 @@
   - **Windows**：`蓝宝桌宠-*-x64.exe`（绿色便携版，双击即跑）
 
 首次使用两步搞定：
-1. **macOS 首次打开**：安装包采用开源自签名，若系统提示无法验证开发者，请在「应用程序」中**右键蓝宝桌宠 → 打开**放行。
+1. **放行安装包**（开源项目没有付费签名证书，系统会先拦一下，这是正常的）：
+   - **macOS**：把蓝宝拖进「应用程序」，然后在应用程序里**右键蓝宝桌宠 → 打开 → 再点一次「打开」**。提示「无法验证开发者」是预期行为；如果拖进去后提示「已损坏」，在终端跑一次
+     `xattr -dr com.apple.quarantine /Applications/蓝宝桌宠.app` 再打开。
+   - **Windows**：便携版 `.exe` 双击即可；SmartScreen 提示「已保护你的电脑」时点**更多信息 → 仍要运行**。
 2. **配置 AI 对话**：启动后**右键点击蓝宝 →「打开配置文件」**，填入你的 DeepSeek API Key（或其他 OpenAI 兼容 API）保存即可直接聊天，无需重启。
 
 ## 目录说明
@@ -42,6 +45,7 @@
 渲染层：
 
 - `index.html`: 页面结构和样式
+- `renderer/guards.mjs`: 悬停问候、回车发送这类判断的纯函数（不碰 DOM，方便单测）
 - `renderer.js` / `renderer/app.mjs`: 渲染层入口
 - `renderer/`: 渲染层模块
   - 状态与界面：`state.mjs`、`dom.mjs`、`ui.mjs`、`events.mjs`、`ui-shell-events.mjs`
@@ -332,7 +336,40 @@ npm run dist:linux
 - 已提供 `npm run icons`，默认会用 `assets/source/pet_idle.png`（蓝宝本体）生成打包图标资源
 - 当前 mac 打包是本地 ad-hoc 签名，未接入 notarization
 - `config.local.json` 不会被带进打包产物
-- `assets/source/` 也不会被打进安装包，只有 `assets/sprites/` 和 `assets/tray/` 会
+- `assets/source/` 也不会被打进安装包，只有 `assets/sprites/`、`assets/tray/` 和 `assets/agents/` 会
+- `hooks/` 目录通过 `extraResources` 原样放进 `Contents/Resources/hooks/`，打包后的「一键接入工具」才能找到转发脚本
+
+### 发布新版本到 GitHub Releases（维护者）
+
+仓库已带 `.github/workflows/release.yml`：**推一个 `v*` 标签就会自动构建三份安装包并发布 Release**。
+
+```bash
+# 1. 改版本号（package.json 的 version），提交
+git commit -am "release: 2.3.1"
+# 2. 打标签并推送，剩下的交给 GitHub Actions
+git tag v2.3.1
+git push origin main --tags
+```
+
+流水线会并行构建 `macOS arm64`、`macOS x64`、`Windows x64`，产物挂到 Release：
+
+- `蓝宝桌宠-<版本>-arm64.dmg` / `-x64.dmg`
+- `蓝宝桌宠-<版本>-arm64.zip` / `-x64.zip`（自动更新用）
+- `蓝宝桌宠-<版本>-x64.exe`（Windows 便携版）
+
+不想用 CI 也可以本机打完手动传：
+
+```bash
+npm run dist:mac     # 只出当前机器的架构
+npm run dist:win     # 在 Windows 上打 portable exe
+```
+
+然后到仓库的 Releases 页新建一个 Release，把这几个文件拖进去即可。
+
+**关于签名**：现在是 ad-hoc 签名 + 不公证，朋友首次打开需要右键放行（见上面的下载说明）。
+如果以后想让用户双击无提示，需要 Apple Developer 账号（$99/年），然后在仓库 Secrets 里配置
+`CSC_LINK`（.p12 的 base64）、`CSC_KEY_PASSWORD`，以及公证用的 `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`，
+electron-builder 会自动接管签名与公证。
 
 如果要手动测试 OpenClaw：
 

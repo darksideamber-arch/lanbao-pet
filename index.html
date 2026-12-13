@@ -197,7 +197,8 @@ body {
     font-size: 11px;
     line-height: 1.35;
     color: var(--text-dark);
-    pointer-events: none;
+    /* 工作牌本身是可点的：点它播报进度并切回对应的工具，× 按钮和悬停清单也靠它命中 */
+    pointer-events: auto;
     -webkit-app-region: no-drag;
     animation: work-badge-in 0.22s ease-out;
 }
@@ -288,14 +289,104 @@ body {
     display: flex;
 }
 
+/* 多个平台同时干活：分栏，每个平台一栏，常驻显示，不用悬停 */
+.work-badge.is-multi {
+    width: 236px;
+}
+
+.work-badge.is-multi .work-badge-list {
+    display: flex;
+    margin-top: 5px;
+    padding-top: 4px;
+    gap: 0;
+}
+
 .work-badge-list-row {
     display: flex;
     align-items: baseline;
     gap: 4px;
+    padding: 3px 0;
     color: rgba(29, 29, 31, 0.82);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.work-badge-list-row + .work-badge-list-row {
+    border-top: 1px dashed rgba(29, 29, 31, 0.1);
+}
+
+.work-badge-list-left {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.work-badge-list-row[data-state="waiting"] .work-badge-list-left {
+    color: #c26a00;
+}
+
+/* 顶部那排平台图标 + 状态灯：绿=在干活，红=卡住了，不亮=这会儿没它的活 */
+.work-badge-agents {
+    display: none;
+    align-items: center;
+    gap: 5px;
+}
+
+.work-badge.has-agents .work-badge-agents {
+    display: inline-flex;
+}
+
+.work-badge.has-agents #work-badge-source {
+    display: none;
+}
+
+.work-badge-agent {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    line-height: 1;
+}
+
+/* 平台图标：直接用各应用在 Dock 上的那枚图标，比 emoji 好认。
+   描一圈极淡的边，白底图标（比如 DeepSeek）放到白色工作牌上才不会糊成一片 */
+.work-badge-agent-logo {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    object-fit: contain;
+    vertical-align: -2px;
+    box-shadow: 0 0 0 0.5px rgba(29, 29, 31, 0.12);
+}
+
+.work-badge-list-left .work-badge-agent-logo {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    margin-right: 3px;
+    vertical-align: -1px;
+}
+
+.work-badge-list-left {
+    display: inline-flex;
+    align-items: center;
+}
+
+.work-badge-lamp {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(29, 29, 31, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.work-badge-lamp[data-lamp="on"] {
+    background: #34c759;
+    box-shadow: 0 0 4px rgba(52, 199, 89, 0.55);
+}
+
+.work-badge-lamp[data-lamp="alert"] {
+    background: #ff3b30;
+    box-shadow: 0 0 4px rgba(255, 59, 48, 0.55);
 }
 
 .work-badge-list-elapsed {
@@ -750,7 +841,7 @@ body.dragging-window .pet-stage {
             <div class="work-badge" id="work-badge" data-state="idle" hidden>
                 <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
                 <span class="work-badge-text">
-                    <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
+                    <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-agents" id="work-badge-agents"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
                     <span class="work-badge-detail" id="work-badge-detail"></span>
                 </span>
                 <button class="work-badge-close" id="work-badge-close" title="隐藏工作牌与播报" aria-label="隐藏工作牌与播报">×</button>

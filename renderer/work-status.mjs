@@ -15,6 +15,7 @@ import {
     input,
     ipcRenderer,
     workBadge,
+    workBadgeAgentsEl,
     workBadgeDetail,
     workBadgeElapsed,
     workBadgeIcon,
@@ -34,6 +35,7 @@ import {
     leadWorkJob,
     latestWorkResult,
     nextWorkAnnouncement,
+    workBadgeAgents,
     workBadgeJobList,
     workBadgeModel,
     workBadgeTtl
@@ -187,6 +189,23 @@ function hideWorkBadge() {
     syncWindowHeight();
 }
 
+// 平台那枚小图标：有真实 logo 就用图片，没有就退回字形
+function appendSourceMark(container, logo, fallback) {
+    if (logo) {
+        const img = document.createElement('img');
+        img.className = 'work-badge-agent-logo';
+        img.src = logo;
+        img.alt = '';
+        container.appendChild(img);
+        return;
+    }
+    if (fallback) {
+        const glyph = document.createElement('span');
+        glyph.textContent = fallback;
+        container.appendChild(glyph);
+    }
+}
+
 // 把最新的状态画到工作牌上。没有活可显示时收起工作牌
 function renderWorkBadge(now = Date.now()) {
     if (!workDisplayEnabled) {
@@ -214,31 +233,63 @@ function renderWorkBadge(now = Date.now()) {
     }
 
     const listItems = workBadgeJobList(latest, now);
-    const listSig = listItems.map((item) => `${item.icon}|${item.source}|${item.status}|${item.elapsed}`).join('\u0002');
-    const signature = [model.state, model.icon, model.title, model.status, model.elapsed, model.detail, listSig].join('\u0001');
+    // 两个以上平台同时干活时，工作牌分栏显示：每个平台一栏
+    const isMulti = listItems.length > 0;
+    const listSig = listItems
+        .map((item) => `${item.platformLogo}|${item.icon}|${item.source}|${item.status}|${item.elapsed}`)
+        .join('\u0002');
+    // 顶部那排平台图标 + 状态灯
+    const agents = workBadgeAgents(latest, now);
+    const agentSig = agents.map((agent) => `${agent.source}|${agent.logo}|${agent.icon}|${agent.lamp}`).join('\u0003');
+    const signature = [model.state, model.icon, model.title, model.status, model.elapsed, model.detail, isMulti, listSig, agentSig].join('\u0001');
     if (signature === badgeSignature) return;
     badgeSignature = signature;
 
     // 上报上来的文字一律按原文显示，不当成 HTML 解析
     workBadge.dataset.state = model.state;
-    workBadge.classList.toggle('has-list', listItems.length > 0);
+    workBadge.classList.toggle('has-list', isMulti);
+    workBadge.classList.toggle('is-multi', isMulti);
     workBadgeIcon.textContent = model.icon;
     workBadgeSource.textContent = model.title;
+    workBadge.classList.toggle('has-agents', agents.length > 0);
+    if (workBadgeAgentsEl) {
+        workBadgeAgentsEl.innerHTML = '';
+        agents.forEach((agent) => {
+            const chip = document.createElement('span');
+            chip.className = 'work-badge-agent';
+            chip.title = `${agent.source}：${{ on: '正在工作', alert: '停下来了，需要你看一眼', off: '没在干活' }[agent.lamp]}`;
+
+            appendSourceMark(chip, agent.logo, agent.icon);
+
+            const lamp = document.createElement('span');
+            lamp.className = 'work-badge-lamp';
+            lamp.dataset.lamp = agent.lamp;
+            chip.appendChild(lamp);
+
+            workBadgeAgentsEl.appendChild(chip);
+        });
+    }
     workBadgeStatus.textContent = model.status;
     if (workBadgeElapsed) {
         workBadgeElapsed.textContent = model.elapsed;
         workBadgeElapsed.hidden = !model.elapsed;
     }
-    workBadgeDetail.textContent = model.detail;
-    workBadgeDetail.hidden = !model.detail;
+    // 分栏时每栏自带详情，顶部那条就不用再重复主任务的说法了
+    workBadgeDetail.textContent = isMulti ? '' : model.detail;
+    workBadgeDetail.hidden = isMulti || !model.detail;
     if (workBadgeList) {
         workBadgeList.innerHTML = '';
         listItems.forEach((item) => {
             const row = document.createElement('div');
             row.className = 'work-badge-list-row';
+            row.dataset.state = item.state;
+
             const left = document.createElement('span');
-            left.textContent = `${item.icon} ${item.source} · ${item.status}`;
+            left.className = 'work-badge-list-left';
+            appendSourceMark(left, item.platformLogo, item.platformIcon || item.icon);
+            left.appendChild(document.createTextNode(`${item.source} · ${item.status}`));
             row.appendChild(left);
+
             if (item.elapsed) {
                 const right = document.createElement('span');
                 right.className = 'work-badge-list-elapsed';

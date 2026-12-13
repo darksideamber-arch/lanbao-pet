@@ -115,3 +115,28 @@ test('installHook and uninstallHook support DeepSeek Harness', () => {
         assert.equal(inspectHookStatus('deepseek-harness', { homeDir }).installed, false);
     });
 });
+
+test('重装不会把带 lanbao 条目的文件写成“原始备份”', () => {
+    withTempHome((homeDir) => {
+        const hookPath = '/tmp/lanbao/hooks/lanbao-hook.sh';
+        const configPath = resolveToolConfigPath('workbuddy', homeDir);
+        fs.mkdirSync(path.dirname(configPath), { recursive: true });
+        fs.writeFileSync(configPath, JSON.stringify({ language: 'zh-CN' }, null, 2), 'utf8');
+
+        const first = installHook('workbuddy', { homeDir, hookPath });
+        assert.equal(first.backupPath, `${configPath}.lanbao.bak`);
+        const pristineBackup = fs.readFileSync(first.backupPath, 'utf8');
+        assert.equal(pristineBackup.includes('lanbao-hook.sh'), false, '首次备份里不该有蓝宝自己');
+
+        // 第二次安装：这时配置文件里已经有蓝宝条目，它不配当备份
+        const second = installHook('workbuddy', { homeDir, hookPath });
+        assert.equal(second.backupPath, '', '没有可备份的原始配置时不该声称备份了');
+        assert.equal(fs.readFileSync(first.backupPath, 'utf8'), pristineBackup, '原有备份必须原样保留');
+
+        // 卸载后配置文件回到原样，此时再装一次，备份仍是干净的原配置
+        uninstallHook('workbuddy', { homeDir });
+        const third = installHook('workbuddy', { homeDir, hookPath });
+        assert.equal(third.backupPath, `${configPath}.lanbao.bak`);
+        assert.equal(fs.readFileSync(first.backupPath, 'utf8').includes('lanbao-hook.sh'), false);
+    });
+});

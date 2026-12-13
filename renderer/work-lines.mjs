@@ -145,7 +145,11 @@ export function workBadgeTtl(snapshot, now = Date.now()) {
 export function formatShortElapsed(job, now = Date.now()) {
     if (!job || !isActive(job) || !Number.isFinite(job.startedAt)) return '';
 
-    const minutes = Math.max(0, Math.floor((now - job.startedAt) / 60000));
+    // 时钟对不上（比如上报里带了很奇怪的时间）时宁可不显示时长，也不要显示 NaNh
+    const elapsedMs = now - job.startedAt;
+    if (!Number.isFinite(elapsedMs)) return '';
+
+    const minutes = Math.max(0, Math.floor(elapsedMs / 60000));
     if (minutes < 1) return '<1m';
     if (minutes < 60) return `${minutes}m`;
     const hours = Math.floor(minutes / 60);
@@ -183,14 +187,88 @@ export function workBadgeModel(snapshot, now = Date.now()) {
     };
 }
 
-// 多任务悬停清单：当同时有 2 个及以上活跃任务时返回列表，单任务或无任务返回空数组
+// 每个平台在电脑上用的那枚图标（从各自的应用包里取出来放在 assets/agents/），
+// 比 emoji 好认：一眼就知道是哪个 agent 在跑。
+const SOURCE_LOGOS = Object.freeze({
+    'DeepSeek Harness': 'assets/agents/deepseek-harness.png',
+    Codex: 'assets/agents/codex.png',
+    WorkBuddy: 'assets/agents/workbuddy.png'
+});
+// 没有自带图标的工具（比如终端里的 Claude Code）退回一个中性的字形
+const FALLBACK_SOURCE_ICON = '🤖';
+
+export function sourceLogo(source) {
+    return SOURCE_LOGOS[String(source || '').trim()] || '';
+}
+
+export function sourceIcon(source) {
+    return sourceLogo(source) ? '' : FALLBACK_SOURCE_ICON;
+}
+
+// 状态灯：绿灯在干活，红灯是遇到问题停了下来（等人确认 / 出错），不亮表示这会儿没它的活
+export function lampOf(state) {
+    if (state === 'working') return 'on';
+    if (state === 'waiting' || state === 'error') return 'alert';
+    return 'off';
+}
+
+const LAMP_ORDER = Object.freeze({ alert: 2, on: 1, off: 0 });
+
+// 顶部那排平台图标 + 状态灯：每个来源一个，同源多条时取最要紧的那条
+export function workBadgeAgents(snapshot, now = Date.now()) {
+    const bySource = new Map();
+
+    jobsOf(snapshot).forEach((job) => {
+        const source = truncate(job.source, 24) || 'AI';
+        const previous = bySource.get(source);
+        // 等人确认 > 正在干活 > 出错 > 已结束：同一个平台同时有多条时露最要紧的那条
+        const rank = (item) => (item.state === 'waiting' ? 3 : item.state === 'working' ? 2 : item.state === 'error' ? 1 : 0);
+        if (!previous || rank(job) > rank(previous)) bySource.set(source, job);
+    });
+
+    return [...bySource.entries()]
+        .map(([source, job]) => ({
+            source,
+            logo: sourceLogo(source),
+            icon: sourceIcon(source),
+            state: job.state,
+            lamp: lampOf(job.state)
+        }))
+        .sort((left, right) => (LAMP_ORDER[right.lamp] - LAMP_ORDER[left.lamp]) || left.source.localeCompare(right.source))
+        .slice(0, 4);
+}
+
+// 多任务分栏：同时有 2 个及以上活跃任务时，给每个平台一栏；单任务或无任务返回空数组
 export function workBadgeJobList(snapshot, now = Date.now()) {
     const active = activeWorkJobs(snapshot);
     if (active.length < 2) return [];
 
-    return active.map((job) => ({
+    // 一个平台一栏：同一个平台的多个会话合并成一条，露最要紧的那条
+    const bySource = new Map();
+    active.forEach((job) => {
+        const source = truncate(job.source, 24) || 'AI';
+        const previous = bySource.get(source);
+        const weight = (item) => (item.state === 'waiting' ? 2 : 1);
+        if (!previous
+            || weight(job) > weight(previous)
+            || (weight(job) === weight(previous) && (job.updatedAt || 0) > (previous.updatedAt || 0))) {
+            bySource.set(source, job);
+        }
+    });
+
+    // 等人确认的排最前面（最需要看一眼），其余按最近有动静排，列表顺序才不会来回跳
+    const ordered = [...bySource.values()].sort((left, right) => {
+        const leftWaiting = left.state === 'waiting' ? 0 : 1;
+        const rightWaiting = right.state === 'waiting' ? 0 : 1;
+        if (leftWaiting !== rightWaiting) return leftWaiting - rightWaiting;
+        return (right.updatedAt || 0) - (left.updatedAt || 0);
+    });
+
+    return ordered.map((job) => ({
         state: job.state,
         icon: BADGE_WORDS[job.state].icon,
+        platformLogo: sourceLogo(job.source),
+        platformIcon: sourceIcon(job.source),
         source: truncate(job.source, 24) || 'AI',
         status: BADGE_WORDS[job.state].status,
         elapsed: formatShortElapsed(job, now),

@@ -1,0 +1,120 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('node:url');
+
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+// guards.mjs 不依赖 DOM，可以直接动态 import（pet-actions / chat-actions 会碰 document，不能直接测）
+const guards = import(pathToFileURL(path.join(PROJECT_ROOT, 'renderer/guards.mjs')).href);
+
+function readProjectFile(relativePath) {
+    return fs.readFileSync(path.join(PROJECT_ROOT, relativePath), 'utf8');
+}
+
+test('指针落在气泡或输入框上时，悬停不打招呼（否则会顶掉正在看的回复）', async () => {
+    const { shouldGreetOnHover } = await guards;
+
+    // 这是回归点：mouseenter 绑在整列容器上，鼠标直接移到气泡上也会触发
+    assert.equal(shouldGreetOnHover({ pointerOnChatUi: true }), false);
+    assert.equal(shouldGreetOnHover({ pointerOnChatUi: false }), true, '落在蓝宝身上时照常打招呼');
+});
+
+test('睡觉 / 打字 / 干饭 / 起飞 / 输入框聚焦时都不打招呼', async () => {
+    const { shouldGreetOnHover } = await guards;
+
+    for (const flag of ['isSleeping', 'inputFocused', 'isEating', 'isGoing', 'isThinking']) {
+        assert.equal(
+            shouldGreetOnHover({ [flag]: true }),
+            false,
+            `${flag} 为真时不该冒头`
+        );
+    }
+
+    assert.equal(shouldGreetOnHover(), true, '什么动作都没有时应该打招呼');
+});
+
+test('思考中按回车是 busy，不是清空输入框', async () => {
+    const { decideChatSubmit } = await guards;
+
+    // 回归点：之前 isThinking 时输入框先被清空，然后什么都发不出去
+    assert.equal(decideChatSubmit({ value: '再问一句', isThinking: true }), 'busy');
+    assert.equal(decideChatSubmit({ value: '再问一句', isSleeping: true }), 'sleeping');
+    assert.equal(decideChatSubmit({ value: '再问一句' }), 'send');
+});
+
+test('空输入和纯空白不触发发送，也不提示', async () => {
+    const { decideChatSubmit } = await guards;
+
+    assert.equal(decideChatSubmit({ value: '' }), 'ignore');
+    assert.equal(decideChatSubmit({ value: '   \n  ' }), 'ignore');
+    assert.equal(decideChatSubmit({}), 'ignore');
+    assert.equal(decideChatSubmit({ value: '  有字  ' }), 'send');
+});
+
+test('busy 分支只提示不清空输入框：接线处真的调用了守卫，并且没有提前吞掉内容', async () => {
+    const source = readProjectFile('renderer/chat-actions.mjs');
+
+    assert.ok(source.includes('decideChatSubmit('), '回车处理要经过 decideChatSubmit');
+    assert.ok(source.includes("if (decision === 'busy')"), 'busy 分支必须存在');
+    // 清空输入框必须发生在 busy 分支之后
+    const busyIndex = source.indexOf("if (decision === 'busy')");
+    const clearIndex = source.indexOf('input.value = \'\'');
+    assert.ok(busyIndex > -1 && clearIndex > busyIndex, '输入框只能在 busy 分支之后清空');
+});
+
+test('工作牌必须可点击：.work-badge 打开了 pointer-events，点击/悬停清单才有命中机会', () => {
+    const html = readProjectFile('index.html');
+    const mainBlock = html.match(/\.work-badge\s*\{[\s\S]*?\}/);
+    assert.ok(mainBlock, '找不到 .work-badge 规则');
+
+    assert.match(mainBlock[0], /pointer-events:\s*auto/, '工作牌规则里应是 pointer-events: auto');
+    assert.doesNotMatch(mainBlock[0], /pointer-events:\s*none/, '工作牌规则里不能是 pointer-events: none');
+});
+
+test('悬停处理接了坐标反查：落在气泡上要能识别出来', () => {
+    const source = readProjectFile('renderer/pet-actions.mjs');
+
+    assert.ok(source.includes('shouldGreetOnHover('), 'handlePetMouseEnter 要经过 shouldGreetOnHover');
+    assert.ok(source.includes('elementFromPoint'), '需要靠坐标反查指针下面是什么元素');
+    assert.ok(source.includes('#chat-bubble-container'), '反查时要认出气泡容器');
+});
+
+test('多个平台同时干活时，工作牌分栏常驻显示，不用悬停', () => {
+    const html = readProjectFile('index.html');
+    const source = readProjectFile('renderer/work-status.mjs');
+
+    assert.match(
+        html,
+        /\.work-badge\.is-multi \.work-badge-list\s*\{[^}]*display:\s*flex/,
+        '分栏状态下列表必须常驻显示'
+    );
+    assert.ok(source.includes("classList.toggle('is-multi'"), '渲染时要打出 is-multi 分栏标记');
+    // 分栏只报“在不在干活”，不把具体任务内容铺出来
+    assert.ok(!source.includes('work-badge-list-detail'), '分栏行里不该再渲染具体工作内容');
+    // 分栏时顶部不再重复主任务的详情
+    assert.ok(source.includes('workBadgeDetail.hidden = isMulti'), '分栏时顶部详情应隐藏');
+});
+
+test('顶部用平台图标 + 状态灯表达状态，不再铺平台名文字', () => {
+    const html = readProjectFile('index.html');
+    const source = readProjectFile('renderer/work-status.mjs');
+
+    assert.match(html, /id="work-badge-agents"/, '顶部要有放图标的容器');
+    assert.match(html, /\.work-badge-lamp\[data-lamp="on"\]/, '绿灯样式');
+    assert.match(html, /\.work-badge-lamp\[data-lamp="alert"\]/, '红灯样式');
+    assert.ok(source.includes("classList.toggle('has-agents'"), '有平台时切到图标模式');
+    assert.ok(source.includes("lamp.dataset.lamp = agent.lamp"), '每个平台要挂自己的灯');
+    assert.match(html, /\.work-badge\.has-agents #work-badge-source\s*\{[^}]*display:\s*none/, '图标模式下平台名文字要由 CSS 隐藏');
+});
+
+test('平台图标用的是各应用的真实 logo 文件，而不是 emoji', () => {
+    const source = readProjectFile('renderer/work-status.mjs');
+
+    for (const file of ['assets/agents/deepseek-harness.png', 'assets/agents/codex.png', 'assets/agents/workbuddy.png']) {
+        assert.ok(fs.existsSync(path.join(PROJECT_ROOT, file)), `缺少图标资源 ${file}`);
+    }
+    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*14px/, '顶部图标尺寸');
+    assert.ok(source.includes('work-badge-agent-logo'), '渲染时要画 <img> 图标');
+    assert.ok(source.includes('item.platformLogo'), '分栏行也要用 logo');
+});
