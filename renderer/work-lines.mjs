@@ -370,7 +370,13 @@ export function nextWorkAnnouncement(pending, snapshot, { returned = false } = {
 function fillWorkTemplate(template, kind, snapshot, now) {
     const job = workJobForKind(snapshot, kind) || {};
     const active = activeWorkJobs(snapshot);
-    const names = active.length > 0 ? active.map((entry) => entry.source) : (job.source ? [job.source] : []);
+    // {tools} 说的是「这次播报涉及的工具」：
+    //   干完 / 出错 → 刚结束的那件活的来源（别的工具还在干也不能张冠李戴）
+    //   其余 → 此刻还在干活的工具
+    const isResult = kind === 'done' || kind === 'error';
+    const names = isResult
+        ? (job.source ? [job.source] : [])
+        : (active.length > 0 ? active.map((entry) => entry.source) : (job.source ? [job.source] : []));
 
     return template
         .replaceAll('{tools}', describeTools(names))

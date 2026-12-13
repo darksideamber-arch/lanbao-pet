@@ -291,6 +291,25 @@ test('lines are filled in with the tool name, what it is doing and for how long'
     assert.ok(buildWorkLine(lanbao, 'waiting', both, { random: () => 0.99 }).includes('快看快看，Codex 和 WorkBuddy 等你点头呢喵。'));
     assert.ok(buildWorkLine(lanbao, 'done', snapshotWith(job({ state: 'done', finishedAt: T0 })), { random: () => 0 }).startsWith('Codex 把活干完了'));
 
+    // 干完 / 出错要说「刚结束的那件活」，不能张冠李戴成还在干活的工具
+    const codexDoneWhileDshWorking = snapshotWith(
+        job({ state: 'done', finishedAt: T0 + 10 * MINUTE }),
+        job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', state: 'working', updatedAt: T0 + 9 * MINUTE })
+    );
+    assert.equal(
+        buildWorkLine(lanbao, 'done', codexDoneWhileDshWorking, { random: () => 0 }),
+        'Codex 把活干完了喵！快去看看。',
+        'Codex 干完时，即使 DeepSeek 还在干，也要说 Codex 干完了'
+    );
+    assert.equal(
+        buildWorkLine(lanbao, 'error', snapshotWith(
+            job({ state: 'error', finishedAt: T0 + 10 * MINUTE, detail: '测试没过' }),
+            job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', state: 'working' })
+        ), { random: () => 0 }),
+        'Codex 那边出错了喵，快去看看。',
+        '出错也要归到出错的那件活'
+    );
+
     // 任务名和补充说明也能放进台词；没有内容时留空，不会留下“undefined”
     const custom = { lines: { work: { tap: ['{source}：{task}（{detail}）'] } } };
     assert.equal(buildWorkLine(custom, 'tap', snapshotWith(job({ state: 'waiting', detail: '批准运行测试' })), { now: T0 }), 'Codex：改登录页（批准运行测试）');
