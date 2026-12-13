@@ -16,7 +16,7 @@
 
 前往 GitHub Releases 页面下载对应系统的安装包：
 
-- **最新正式版下载**：https://github.com/liujinju/Desktop_pet/releases/latest
+- **最新正式版下载**：https://github.com/darksideamber-arch/lanbao-pet/releases/latest
   - **macOS (Apple Silicon / M 芯片)**：`蓝宝桌宠-*-arm64.dmg`
   - **macOS (Intel 芯片)**：`蓝宝桌宠-*-x64.dmg`
   - **Windows**：`蓝宝桌宠-*-x64.exe`（绿色便携版，双击即跑）
