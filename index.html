@@ -27,7 +27,7 @@ img {
             --apple-blue: #007AFF;
             --apple-green: #0bcc0b;
             --apple-gery: #818181;
-            --state-working: #007AFF;
+            --state-working: #34c759;
             --state-waiting: #ff9500;
             --state-error: #ff3b30;
             --state-done: #34c759;
@@ -338,7 +338,8 @@ body {
 
 .work-badge-title {
     display: flex;
-    align-items: baseline;
+    align-items: center;
+    gap: 4px;
     overflow: hidden;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -346,8 +347,10 @@ body {
 }
 
 .work-badge-status {
-    margin-left: 5px;
-    font-weight: 400;
+    margin-left: 2px;
+    font-weight: 600;
+    font-size: 11.5px;
+    line-height: 1;
     color: var(--apple-gery);
 }
 
@@ -451,6 +454,7 @@ body {
     display: none;
     align-items: center;
     gap: 5px;
+    flex-shrink: 0;
 }
 
 .work-badge.has-agents .work-badge-agents {
@@ -535,9 +539,9 @@ body {
 .work-badge[data-state="waiting"] { border-left-color: var(--state-waiting); }
 
 /* 顶部状态词用语义色，一眼能分出"在干活 / 等你 / 出错 / 干完" */
-.work-badge[data-state="working"] .work-badge-status { color: var(--state-working); }
+.work-badge[data-state="working"] .work-badge-status { color: var(--state-working); font-weight: 700; }
 .work-badge[data-state="waiting"] .work-badge-status { color: var(--state-waiting); }
-.work-badge[data-state="done"] .work-badge-status { color: var(--state-done); }
+.work-badge[data-state="done"] .work-badge-status { color: var(--ink-2); }
 .work-badge[data-state="error"] .work-badge-status { color: var(--state-error); }
 .work-badge[data-state="done"] { border-left-color: var(--state-done); }
 .work-badge[data-state="error"] { border-left-color: var(--state-error); }
