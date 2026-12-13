@@ -43,7 +43,8 @@ export const WORK_BUBBLE_MS = Object.freeze({
 
 // 干完 / 出错的结果在头顶的工作牌上留多久。比主进程保留结果的时间短：
 // 晚回来的人由“补报”负责告诉，工作牌只负责让人扫一眼就知道刚刚发生了什么
-export const WORK_RESULT_SHOW_MS = 2 * 60 * 1000;
+// 活干完之后工作牌还留一会儿，让人别错过结果；原来是 2 分钟，常常一转头就没了
+export const WORK_RESULT_SHOW_MS = 5 * 60 * 1000;
 
 // 工作牌上最多显示多少字，其余交给样式里的省略号
 const BADGE_TEXT_LIMIT = 60;

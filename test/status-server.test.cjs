@@ -297,3 +297,19 @@ test('stop closes the server and it can be started again', async (t) => {
     const again = await server.start(0);
     assert.equal((await request(again, { path: '/healthz' })).status, 200);
 });
+
+test('a long silent build is not mistaken for a dead job (30 分钟才算过期)', async (t) => {
+    const { STALE_AFTER_MS } = require('../work-status');
+    assert.ok(STALE_AFTER_MS >= 30 * 60 * 1000, '沉默上限太短会把还在跑的长任务清掉');
+
+    const clock = { value: 0, now: () => clock.value };
+    const tracker = createWorkTracker({ now: () => clock.value });
+    tracker.apply({ key: 'codex\u0000s1', source: { key: 'codex', label: 'Codex' }, id: 's1', state: 'working', task: '跑 20 分钟的构建' });
+
+    clock.value = 20 * 60 * 1000;   // 二十分钟没有任何新事件
+    assert.equal(tracker.tick(), false, '二十分钟没动静也不能清掉');
+    assert.equal(tracker.snapshot().activeCount, 1);
+
+    clock.value = STALE_AFTER_MS + 1;
+    assert.equal(tracker.tick(), true, '超过上限才清');
+});

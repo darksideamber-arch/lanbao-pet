@@ -84,14 +84,14 @@ test('the work badge stays hidden until a job is running or has just finished', 
     assert.equal(workBadgeModel(snapshotWith(job({ state: 'error', finishedAt: T0 })), T0).detail, '改登录页', '没有出错原因时说任务名');
 });
 
-test('a finished job stays on the badge for two minutes and then the badge goes away', async () => {
+test('a finished job stays on the badge for a few minutes and then the badge goes away', async () => {
     const { WORK_RESULT_SHOW_MS, workBadgeModel, workBadgeTtl } = await workLines;
 
-    assert.equal(WORK_RESULT_SHOW_MS, 2 * MINUTE);
+    assert.ok(WORK_RESULT_SHOW_MS >= 2 * MINUTE && WORK_RESULT_SHOW_MS <= 10 * MINUTE, '结果展示时长要在 2~10 分钟之间');
     const finishedAt = T0 + MINUTE;
     const snapshot = snapshotWith(job({ state: 'done', finishedAt }));
 
-    assert.equal(workBadgeTtl(snapshot, finishedAt), WORK_RESULT_SHOW_MS, '刚结束时还能显示整整两分钟');
+    assert.equal(workBadgeTtl(snapshot, finishedAt), WORK_RESULT_SHOW_MS, '刚结束时还能完整显示一段');
     assert.equal(workBadgeTtl(snapshot, finishedAt + WORK_RESULT_SHOW_MS - 1), 1);
     assert.equal(workBadgeModel(snapshot, finishedAt + WORK_RESULT_SHOW_MS - 1)?.state, 'done');
     assert.equal(workBadgeTtl(snapshot, finishedAt + WORK_RESULT_SHOW_MS), 0);
