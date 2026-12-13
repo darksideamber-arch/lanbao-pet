@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SOURCE_IMAGE="${1:-$ROOT_DIR/horse_idle.png}"
+SOURCE_IMAGE="${1:-$ROOT_DIR/assets/source/pet_idle.png}"
 BUILD_DIR="$ROOT_DIR/build"
 ICONSET_DIR="$BUILD_DIR/icon.iconset"
 

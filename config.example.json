@@ -9,5 +9,6 @@
   "openclawUser": "",
   "openclawMaxTokens": 320,
   "openclawRequestTimeoutMs": 20000,
-  "openclawEnableLocalTools": false
+  "workStatusPort": 47931,
+  "workStatusToken": ""
 }

@@ -158,7 +158,7 @@ function buildOpenClawHeaders(openclawConfig, includeJsonContentType = true) {
     return headers;
 }
 
-function buildOpenClawPayload(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
+function buildOpenClawPayload(openclawConfig, messages, options = {}) {
     const payload = {
         model: openclawConfig.target,
         messages
@@ -181,11 +181,6 @@ function buildOpenClawPayload(openclawConfig, messages, tools = null, toolChoice
 
     if (openclawConfig.user) {
         payload.user = openclawConfig.user;
-    }
-
-    if (openclawConfig.enableLocalTools && Array.isArray(tools) && tools.length > 0) {
-        payload.tools = tools;
-        payload.tool_choice = toolChoice;
     }
 
     return payload;
@@ -243,7 +238,7 @@ function assertOpenClawConfig(openclawConfig) {
     }
 }
 
-function buildOpenClawChatRequest(openclawConfig, messages, tools = null, toolChoice = 'auto', options = {}) {
+function buildOpenClawChatRequest(openclawConfig, messages, options = {}) {
     assertOpenClawConfig(openclawConfig);
 
     return {
@@ -251,7 +246,7 @@ function buildOpenClawChatRequest(openclawConfig, messages, tools = null, toolCh
         init: {
             method: 'POST',
             headers: buildOpenClawHeaders(openclawConfig),
-            body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, tools, toolChoice, {
+            body: JSON.stringify(buildOpenClawPayload(openclawConfig, messages, {
                 maxTokens: openclawConfig.maxTokens,
                 ...options
             }))

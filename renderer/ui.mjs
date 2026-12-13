@@ -1,7 +1,5 @@
-import { bubble, bubbleContent, heartIcon, ipcRenderer, layers, petContainer, petFace, spiritFill, userBubble, userBubbleContent } from './dom.mjs';
-import { isCoffeeTimeWindow, state, saveLovePoints } from './state.mjs';
-
-let reminderAudioContext = null;
+import { assistantCard, bubble, bubbleContent, heartIcon, ipcRenderer, layers, petContainer, petFace, petStage, spiritFill, userBubble, userBubbleContent, workBadge } from './dom.mjs';
+import { getActiveForm, isCoffeeTimeWindow, state, saveLovePoints } from './state.mjs';
 
 export function pickRandom(items) {
     return items[Math.floor(Math.random() * items.length)];
@@ -114,10 +112,21 @@ function renderMarkdown(text) {
     return blocks.join('');
 }
 
+// 思考中跟在台词后面的三个跳动小点
+function createThinkingDots() {
+    const dots = document.createElement('span');
+    dots.className = 'thinking-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+    return dots;
+}
+
 function hideBubbleNow() {
     bubble.style.display = 'none';
     clearUserBubble();
-    scheduleWindowResize(state.baseWindowHeight);
+    assistantCard.classList.remove('is-thinking', 'is-typing');
+    // 窗口收回到“刚好装下蓝宝”的高度；头顶还挂着工作牌时要多留出它那一段
+    syncWindowHeight();
 
     if (!state.isSleeping && !state.isEating && !state.isGoing) {
         state.isThinking = false;
@@ -141,59 +150,6 @@ function scheduleBubbleHide(delayMs) {
     }, delayMs);
 }
 
-async function getReminderAudioContext() {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-
-    if (!reminderAudioContext) {
-        reminderAudioContext = new AudioContextClass();
-    }
-
-    if (reminderAudioContext.state === 'suspended') {
-        try {
-            await reminderAudioContext.resume();
-        } catch (_error) {
-            return null;
-        }
-    }
-
-    return reminderAudioContext;
-}
-
-function scheduleReminderTone(audioContext, tone) {
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    const startAt = audioContext.currentTime + tone.offset;
-    const endAt = startAt + tone.duration;
-
-    oscillator.type = tone.type;
-    oscillator.frequency.setValueAtTime(tone.frequency, startAt);
-
-    gainNode.gain.setValueAtTime(0.0001, startAt);
-    gainNode.gain.exponentialRampToValueAtTime(tone.gain, startAt + 0.02);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, endAt);
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    oscillator.start(startAt);
-    oscillator.stop(endAt);
-}
-
-export async function playReminderSound() {
-    const audioContext = await getReminderAudioContext();
-    if (!audioContext) return;
-
-    const tones = [
-        { frequency: 784, offset: 0.00, duration: 0.12, gain: 0.035, type: 'triangle' },
-        { frequency: 988, offset: 0.16, duration: 0.12, gain: 0.03, type: 'triangle' },
-        { frequency: 1175, offset: 0.32, duration: 0.18, gain: 0.025, type: 'sine' }
-    ];
-
-    tones.forEach((tone) => {
-        scheduleReminderTone(audioContext, tone);
-    });
-}
-
 export function setMouseInteractivity(ignore, options) {
     if (!ipcRenderer) return;
 
@@ -201,10 +157,15 @@ export function setMouseInteractivity(ignore, options) {
 }
 
 export function clearActionTimeout() {
-    if (!state.actionTimeout) return;
+    if (state.actionTimeout) {
+        clearTimeout(state.actionTimeout);
+        state.actionTimeout = null;
+    }
 
-    clearTimeout(state.actionTimeout);
-    state.actionTimeout = null;
+    // 吃饭 / 冲刺靠定时器收尾并复位标记；定时器被取消后要同步复位，否则会一直卡在动作中
+    // （表现为之后悬停不再回应、精力不再消耗、摸鱼小剧场不再触发）
+    state.isEating = false;
+    state.isGoing = false;
 }
 
 export function stopSleepRecovery() {
@@ -242,10 +203,20 @@ function scheduleWindowResize(nextHeight) {
     state.windowResizeFrame = window.requestAnimationFrame(flushWindowResize);
 }
 
-function syncWindowHeight() {
-    const currentPetHeight = Math.ceil(petFace.getBoundingClientRect().height);
-    const extraHeight = Math.max(0, currentPetHeight - state.basePetHeight);
-    scheduleWindowResize(state.baseWindowHeight + extraHeight);
+// 窗口要比“刚好装下蓝宝”高出多少：气泡和头顶的工作牌各占多少。
+// 量的是布局高度而不是 getBoundingClientRect：待机小动作会缩放舞台，量视觉高度会让窗口跟着一抖一抖。
+function extraHeight() {
+    const bubbleHeight = bubble.style.display === 'none' ? 0 : Math.ceil(bubble.offsetHeight);
+    if (workBadge.hidden) return bubbleHeight;
+
+    // 工作牌下面留的间距也在布局里占着位置，要一起算进去
+    const badgeMargin = Number.parseFloat(getComputedStyle(workBadge).marginBottom) || 0;
+    return bubbleHeight + Math.ceil(workBadge.offsetHeight + badgeMargin);
+}
+
+// 气泡和工作牌都显示出来之后重新量一次窗口需要的高度（工作牌出现、消失或换内容时由 renderer/work-status.mjs 调用）
+export function syncWindowHeight() {
+    scheduleWindowResize(state.baseWindowHeight + extraHeight());
 }
 
 export function captureWindowBaseline() {
@@ -280,6 +251,8 @@ export function switchImg(target) {
     layers[nextTarget].offsetHeight;
     layers[nextTarget].style.display = 'block';
     state.currentState = nextTarget;
+    // 形态样式按“当前状态”区分动效，比如单图形态的睡觉、吃饭效果
+    petStage.dataset.state = nextTarget;
 }
 
 export function returnToIdle() {
@@ -295,12 +268,24 @@ export function returnToIdle() {
 
 export function showBubble(text, duration = null, options = {}) {
     const keepUserBubble = options.keepUserBubble ?? false;
+    // thinking：想事情中，台词后面跟三个跳动小点；typing：回复正在逐字上屏，末尾带光标
+    const thinking = options.thinking ?? false;
+    const typing = options.typing ?? false;
+
+    // 记下这句话是谁、在什么时候说的：之后干活状态的播报据此决定要不要等一等再开口（见 renderer/work-status.mjs）
+    state.bubbleSource = typeof options.source === 'string' ? options.source : '';
+    state.bubbleShownAt = Date.now();
 
     setMouseInteractivity(false);
     if (!keepUserBubble) {
         clearUserBubble();
     }
     bubbleContent.innerHTML = renderMarkdown(text);
+    if (thinking) {
+        bubbleContent.appendChild(createThinkingDots());
+    }
+    assistantCard.classList.toggle('is-thinking', thinking);
+    assistantCard.classList.toggle('is-typing', typing);
     bubble.style.display = 'flex';
     syncWindowHeight();
 
@@ -321,7 +306,7 @@ export function setLowSpiritHandler(handler) {
 export function updateSpiritUI() {
     const percent = Math.max(0, Math.min(100, state.spirit));
     spiritFill.style.height = `${percent}%`;
-    spiritFill.style.background = state.spirit < 20 ? 'var(--apple-gery)' : 'var(--apple-green)';
+    spiritFill.style.background = state.spirit < 20 ? 'var(--apple-gery)' : 'var(--spirit-color)';
 
     if (state.spirit < 20 && !state.isSleeping) {
         lowSpiritHandler?.();
@@ -329,12 +314,7 @@ export function updateSpiritUI() {
     }
 
     if (state.spirit < 30 && state.spirit >= 20 && !state.lowEnergyCooldown && !state.isSleeping) {
-        const tiredLines = [
-            '快不行了，这班谁爱上谁上。',
-            '电量过低... 感觉随时要当场去世...',
-            '老板，我想申请精神离职...'
-        ];
-        showBubble(pickRandom(tiredLines));
+        showBubble(pickRandom(getActiveForm().lines.tired));
         state.lowEnergyCooldown = true;
         setTimeout(() => {
             state.lowEnergyCooldown = false;

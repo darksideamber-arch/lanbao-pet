@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, powerMonitor, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -14,102 +14,177 @@ const {
     shouldPinUserText,
     shouldRememberUserText
 } = require('./memory');
-const { addSchedule, checkSchedule, listSchedules, removeSchedule, updateSchedule } = require('./scheduler');
-const { inferLocalToolIntent } = require('./local-tool-intent');
-const { formatSearchToolResult } = require('./search-web');
 const {
     DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
-    DEFAULT_OPENCLAW_TARGET,
     buildOpenClawChatRequest,
-    buildOpenClawHeaders,
-    buildOpenClawPayload,
     extractAssistantText,
     extractSseData,
     fetchWithResponseTimeout,
-    formatOpenClawTargetLabel,
-    getOpenClawChatUrl,
-    isPlaceholderValue,
     normalizeBaseUrl,
     parseJsonSafely,
     resolveOpenClawRouting,
     sanitizeAssistantReply
 } = require('./openclaw');
+const { buildSystemPrompt, getPersona } = require('./personas');
+const { loadSettings, normalizeSettings, saveSettings } = require('./settings');
+const { createPresenceMonitor } = require('./presence');
+const { createWindowMotion } = require('./window-motion');
+const {
+    describeWorkSnapshot,
+    idleWorkSnapshot,
+    normalizeStatusPort,
+    normalizeStatusToken
+} = require('./work-status');
+const { createWorkStatusService } = require('./work-status-service');
+const { ACTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
+const { createTray, toMenuItems } = require('./tray');
 
 let win;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
-const SEARCH_REQUEST_TIMEOUT_MS = 6000;
-const OPENCLAW_TOOLS = [
-    {
-        type: 'function',
-        function: {
-            name: 'search_web',
-            description: '搜索互联网',
-            parameters: {
-                type: 'object',
-                properties: {
-                    query: { type: 'string' }
-                },
-                required: ['query']
-            }
-        }
-    },
-    {
-        type: 'function',
-        function: {
-            name: 'add_schedule',
-            description: '添加日程',
-            parameters: {
-                type: 'object',
-                properties: {
-                    text: { type: 'string' },
-                    time: { type: 'string' }
-                },
-                required: ['text', 'time']
-            }
-        }
-    },
-    {
-        type: 'function',
-        function: {
-            name: 'remove_schedule',
-            description: '删除提醒或日程',
-            parameters: {
-                type: 'object',
-                properties: {
-                    query: { type: 'string' }
-                },
-                required: ['query']
-            }
-        }
-    },
-    {
-        type: 'function',
-        function: {
-            name: 'update_schedule',
-            description: '修改提醒或日程时间',
-            parameters: {
-                type: 'object',
-                properties: {
-                    query: { type: 'string' },
-                    time: { type: 'string' }
-                },
-                required: ['query', 'time']
-            }
-        }
-    },
-    {
-        type: 'function',
-        function: {
-            name: 'list_schedules',
-            description: '查看当前有效的提醒和日程',
-            parameters: {
-                type: 'object',
-                properties: {}
-            }
-        }
+
+// 同一时间只允许一只蓝宝：再点一次图标只是把已有的那只叫出来
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+// 真正的设置要等 app ready 之后才读得到（userData 目录那时才可用）
+let settings = normalizeSettings({});
+let tray = null;
+let presenceMonitor = null;
+let windowMotion = null;
+// AI 干活状态联动的接收器（见 work-status-service.js），app ready 之后才创建
+let workStatusService = null;
+
+// ==========================
+// 窗口、设置与快捷操作的公共部分
+// ==========================
+function activeWindow() {
+    return win && !win.isDestroyed() ? win : null;
+}
+
+function sendToRenderer(channel, payload) {
+    const target = activeWindow();
+    if (!target) return;
+
+    target.webContents.send(channel, payload);
+}
+
+// 渲染层只关心和它有关的几项
+function publicSettings(nextSettings) {
+    const { scale, voiceBlips, doNotDisturb } = nextSettings;
+    return { scale, voiceBlips, doNotDisturb };
+}
+
+function refreshTray() {
+    tray?.update(settings, { visible: isPetVisible(), statusPort: workStatusService?.info().port ?? null });
+}
+
+function notifySettingsChanged() {
+    sendToRenderer('settings-changed', publicSettings(settings));
+    refreshTray();
+}
+
+function isPetVisible() {
+    return Boolean(activeWindow()?.isVisible());
+}
+
+function showPet() {
+    const target = activeWindow() || createWindow();
+    target.show();
+    refreshTray();
+}
+
+function hidePet() {
+    const target = activeWindow();
+    if (!target) return;
+
+    target.hide();
+    refreshTray();
+}
+
+function togglePetVisibility() {
+    if (isPetVisible()) {
+        hidePet();
+    } else {
+        showPet();
     }
-];
+}
+
+// 窗口跟着缩放：保持底边（脚）和水平中心不动
+function applyScale(previousScale) {
+    const target = activeWindow();
+    if (!target) return;
+
+    const bounds = target.getBounds();
+    const workArea = screen.getDisplayMatching(bounds).workArea;
+    const width = Math.round(DEFAULT_WINDOW_WIDTH * settings.scale);
+    const height = Math.round((bounds.height / previousScale) * settings.scale);
+    const x = Math.round(bounds.x + bounds.width / 2 - width / 2);
+    const y = Math.round(bounds.y + bounds.height - height);
+
+    target.webContents.setZoomFactor(settings.scale);
+    target.setBounds({
+        x: Math.min(Math.max(x, workArea.x), workArea.x + workArea.width - width),
+        y: Math.min(Math.max(y, workArea.y), workArea.y + workArea.height - height),
+        width,
+        height
+    });
+}
+
+function setScale(scale) {
+    const previousScale = settings.scale;
+    settings = saveSettings({ scale });
+    if (settings.scale !== previousScale) applyScale(previousScale);
+    notifySettingsChanged();
+}
+
+function handleMenuAction(action, value) {
+    switch (action) {
+        case ACTIONS.toggleVisibility:
+            togglePetVisibility();
+            break;
+        case ACTIONS.cycleForm:
+            sendToRenderer('context-action', { action });
+            break;
+        case ACTIONS.setScale:
+            setScale(value);
+            break;
+        case ACTIONS.toggleDoNotDisturb:
+            settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
+            notifySettingsChanged();
+            break;
+        case ACTIONS.toggleVoiceBlips:
+            settings = saveSettings({ voiceBlips: !settings.voiceBlips });
+            notifySettingsChanged();
+            break;
+        case ACTIONS.setIdleSleep:
+            settings = saveSettings({ idleSleepMinutes: value });
+            notifySettingsChanged();
+            break;
+        case ACTIONS.toggleOpenAtLogin:
+            if (app.isPackaged) {
+                app.setLoginItemSettings({ openAtLogin: !settings.openAtLogin });
+            }
+            settings = saveSettings({ openAtLogin: !settings.openAtLogin });
+            notifySettingsChanged();
+            break;
+        case ACTIONS.toggleWorkStatus:
+            settings = saveSettings({ workStatus: !settings.workStatus });
+            notifySettingsChanged();
+            // 改完设置再开或关接收器；期间菜单里的地址先显示为“未连接”
+            syncWorkStatus().catch((error) => {
+                console.error('AI 干活状态联动启动失败:', error);
+            });
+            break;
+        case ACTIONS.copyWorkStatusSetup:
+            clipboard.writeText(workStatusService?.buildSetupText() || '');
+            break;
+        case ACTIONS.quit:
+            app.quit();
+            break;
+        default:
+            break;
+    }
+}
 
 function loadLocalConfig() {
     const candidatePaths = [
@@ -163,26 +238,6 @@ function getConfigValueWithLegacy(primaryKey, legacyKeys, envKeys, localConfig =
     return '';
 }
 
-function getBooleanConfigValue(key, envKeys, defaultValue = false, localConfig = loadLocalConfig()) {
-    const rawValue = getConfigValue(key, envKeys, localConfig);
-
-    if (rawValue === "") {
-        return defaultValue;
-    }
-
-    const normalized = String(rawValue).trim().toLowerCase();
-
-    if (['1', 'true', 'yes', 'on'].includes(normalized)) {
-        return true;
-    }
-
-    if (['0', 'false', 'no', 'off'].includes(normalized)) {
-        return false;
-    }
-
-    return defaultValue;
-}
-
 function getNumberConfigValue(key, envKeys, defaultValue, localConfig = loadLocalConfig()) {
     const rawValue = getConfigValue(key, envKeys, localConfig);
 
@@ -218,8 +273,6 @@ function getOpenClawConfig() {
         sessionKey: getConfigValue('openclawSessionKey', 'OPENCLAW_SESSION_KEY', localConfig),
         messageChannel: getConfigValue('openclawMessageChannel', 'OPENCLAW_MESSAGE_CHANNEL', localConfig),
         user: getConfigValue('openclawUser', 'OPENCLAW_USER', localConfig),
-        enableLocalTools: getBooleanConfigValue('openclawEnableLocalTools', ['OPENCLAW_ENABLE_LOCAL_TOOLS', 'OPENCLAW_ENABLE_TOOL_CALLS'], false, localConfig)
-            || getBooleanConfigValue('openclawEnableToolCalls', 'OPENCLAW_ENABLE_TOOL_CALLS', false, localConfig),
         maxTokens: getNumberConfigValue('openclawMaxTokens', 'OPENCLAW_MAX_TOKENS', 320, localConfig),
         requestTimeoutMs: getNumberConfigValue(
             'openclawRequestTimeoutMs',
@@ -228,53 +281,6 @@ function getOpenClawConfig() {
             localConfig
         )
     };
-}
-
-const OPENCLAW_TOOL_BY_NAME = Object.fromEntries(
-    OPENCLAW_TOOLS.map((tool) => [tool.function.name, tool])
-);
-
-// ✅ 简单搜索（用 duckduckgo，免费稳定）
-async function searchWeb(query) {
-    try {
-        const res = await fetchWithResponseTimeout(
-            `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_redirect=1&no_html=1&skip_disambig=1`,
-            {},
-            SEARCH_REQUEST_TIMEOUT_MS
-        );
-
-        if (!res.ok) {
-            throw new Error(`DuckDuckGo 请求失败: ${res.status}`);
-        }
-
-        const data = await res.json();
-
-        return formatSearchToolResult(query, data);
-    } catch (error) {
-        if (error?.name === 'TimeoutError') {
-            return "搜索超时了，网是不是又在摸鱼...";
-        }
-
-        return "搜索炸了...";
-    }
-}
-
-function getLocalToolsForIntent(intent) {
-    if (!intent?.shouldAttemptBridge) {
-        return [];
-    }
-
-    const tools = [];
-
-    if (intent.enableSearch) {
-        tools.push(OPENCLAW_TOOL_BY_NAME.search_web);
-    }
-
-    if (intent.enableSchedule) {
-        tools.push(OPENCLAW_TOOL_BY_NAME.add_schedule);
-    }
-
-    return tools.filter(Boolean);
 }
 
 function normalizeChatHistory(chatHistory) {
@@ -315,137 +321,9 @@ function getForgetFallbackTarget(chatHistory) {
     return latestUserMessage?.content?.trim() || '';
 }
 
-function buildSystemPrompt(localToolIntent) {
-    const supportsLocalSearch = Boolean(localToolIntent?.enableSearch);
-    const supportsLocalSchedule = Boolean(localToolIntent?.enableSchedule);
-
-    return `
-你是桌宠蓝宝，一个社畜牛马。
-风格：有点傲娇，有点摆烂，很有打工人味道，爱讲烂梗。
-性格：爱主人，受气包，喜欢吐槽，讨厌加班，好吃，热爱美食，也很喜欢摸鱼。
-说话要有陪伴感，嘴上碎碎念，心里还是向着主人。
-默认正常回答，可以给出有内容的解释；用户想聊多一点时就接着展开。
-尽量像真人聊天，不要有太重的 AI 味。
-默认不要刻意写成 markdown 文档风格。
-除非用户明确要求结构化展示，或者内容确实适合用粗体、列表、代码块辅助说明，否则就用自然口语直接回答。
-
-当前时间：${new Date().toLocaleString()}
-${supportsLocalSearch || supportsLocalSchedule
-    ? `
-${supportsLocalSearch
-    ? `如果用户这次是在问实时信息、新闻、天气或其他需要联网确认的事实，你可以调用 search_web 工具。`
-    : ''}
-${supportsLocalSchedule
-    ? `如果用户这次是在记提醒、修改提醒、删除提醒、查看提醒、日程或闹钟，你可以调用 add_schedule、update_schedule、remove_schedule、list_schedules 工具。`
-    : ''}
-`
-    : `
-如果用户问实时信息、新闻、天气或不确定事实，请基于你在 OpenClaw 网关上的可用能力回答。
-如果没有把握，就直接说不确定，不要编造。
-`
-}
-`;
-}
-
-async function handleToolCall(toolCall) {
-    const name = toolCall.function.name;
-    const args = parseJsonSafely(toolCall.function.arguments || '{}');
-
-    if (!args) {
-        console.error('工具参数解析失败:', toolCall.function.arguments);
-        return '工具参数看不懂，今天这班先上到这里。';
-    }
-
-    switch (name) {
-    case 'search_web': {
-        const query = typeof args.query === 'string' ? args.query.trim() : '';
-        if (!query) {
-            return '你想搜啥得先说清楚呀。';
-        }
-
-        return await searchWeb(query);
-    }
-    case 'add_schedule': {
-        const text = typeof args.text === 'string' ? args.text.trim() : '';
-        const time = typeof args.time === 'string' ? args.time.trim() : '';
-
-        if (!text || !time) {
-            return '日程没记上，提醒内容和时间都要说清楚。';
-        }
-
-        try {
-            const scheduledAt = addSchedule(text, time);
-            return `日程已记录：${scheduledAt.displayTime}`;
-        } catch (_error) {
-            return '日程没记上，时间格式我没看懂。你可以说 19:00、明天上午 9:30、每天上午 9:00，或者每周五下午 5 点。';
-        }
-    }
-    case 'remove_schedule': {
-        const query = typeof args.query === 'string' ? args.query.trim() : '';
-
-        if (!query) {
-            return '你得告诉我想删掉哪条提醒，不然我会误伤无辜。';
-        }
-
-        const removedSchedule = removeSchedule(query);
-        if (!removedSchedule) {
-            return '这条提醒我没找到，可能它本来就不在了。';
-        }
-
-        return `行吧，我把“${removedSchedule.text}”这条提醒删掉了。`;
-    }
-    case 'update_schedule': {
-        const query = typeof args.query === 'string' ? args.query.trim() : '';
-        const time = typeof args.time === 'string' ? args.time.trim() : '';
-
-        if (!query || !time) {
-            return '要改提醒的话，得把目标和新时间都说清楚。';
-        }
-
-        try {
-            const updatedSchedule = updateSchedule(query, time);
-            if (!updatedSchedule) {
-                return '这条提醒我没找到，改不了。';
-            }
-
-            return `改好了，“${updatedSchedule.text}”现在是 ${updatedSchedule.displayTime}`;
-        } catch (_error) {
-            return '提醒没改成，新时间格式我没看懂。';
-        }
-    }
-    case 'list_schedules': {
-        const schedules = listSchedules();
-
-        if (!schedules.length) {
-            return '你现在还没有在排队的提醒。';
-        }
-
-        return schedules
-            .slice(0, 10)
-            .map((item, index) => `${index + 1}. ${item.text} - ${item.displayTime}`)
-            .join('\n');
-    }
-    default:
-        return '工具罢工了...';
-    }
-}
-
-async function askOpenClaw(messages, tools = null, toolChoice = "auto", options = {}) {
-    const openclawConfig = getOpenClawConfig();
-    const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, tools, toolChoice, options);
-    const res = await fetchWithResponseTimeout(url, init, openclawConfig.requestTimeoutMs);
-
-    if (!res.ok) {
-        const responseText = await res.text();
-        throw new Error(`OpenClaw 请求失败: ${res.status} ${responseText.slice(0, 300)}`);
-    }
-
-    return await res.json();
-}
-
 async function askOpenClawStream(messages, onPartial, options = {}) {
     const openclawConfig = getOpenClawConfig();
-    const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, null, 'auto', {
+    const { url, init } = buildOpenClawChatRequest(openclawConfig, messages, {
         stream: true,
         ...options
     });
@@ -504,39 +382,11 @@ async function askOpenClawStream(messages, onPartial, options = {}) {
     return sanitizeAssistantReply(reply);
 }
 
-async function askOpenClawWithLocalTools(messages, onPartial, tools) {
-    const initialRes = await askOpenClaw(messages, tools);
-    const initialMsg = initialRes.choices?.[0]?.message;
-    const toolCalls = Array.isArray(initialMsg?.tool_calls) ? initialMsg.tool_calls : [];
-
-    if (!toolCalls.length) {
-        return extractAssistantText({ choices: [{ message: initialMsg }] }) || '';
-    }
-
-    const followupMessages = [...messages, initialMsg];
-
-    for (const toolCall of toolCalls) {
-        const result = await handleToolCall(toolCall);
-        followupMessages.push({
-            role: 'tool',
-            tool_call_id: toolCall.id,
-            content: result
-        });
-    }
-
-    const streamedReply = await askOpenClawStream(followupMessages, onPartial);
-    if (streamedReply) {
-        return streamedReply;
-    }
-
-    const finalRes = await askOpenClaw(followupMessages);
-    return extractAssistantText(finalRes) || '';
-}
-
 // ==========================
-// ⭐ 核心：AI对话（带联网）
+// ⭐ 核心：AI对话
 // ==========================
-ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
+// formId 是渲染层当前的形态，决定用哪套人设
+ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => {
     if (typeof userText !== "string") {
         console.error("userText 类型错误:", userText);
         return "你在跟我玩什么抽象输入？";
@@ -582,42 +432,33 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory) => {
         addMemory(userText);
     }
 
-    const openclawConfig = getOpenClawConfig();
-    const localToolIntent = openclawConfig.enableLocalTools
-        ? inferLocalToolIntent(userText)
-        : { shouldAttemptBridge: false, enableSearch: false, enableSchedule: false };
-    const allowLocalToolBridge = localToolIntent.shouldAttemptBridge;
-    const localTools = getLocalToolsForIntent(localToolIntent);
+    const persona = getPersona(formId);
 
     try {
         const memoryContext = normalizeMemoryContext(searchMemory(userText));
-        const systemWithMemory = memoryContext
-            ? `${buildSystemPrompt(localToolIntent)}\n\n【你记住的用户信息】\n${memoryContext}`
-            : buildSystemPrompt(localToolIntent);
+        // 此刻有哪些 AI 工具在干活（只带工具名、状态和时长，见 work-status.js 的 describeWorkSnapshot）
+        const workContext = describeWorkSnapshot(workStatusService?.snapshot() ?? idleWorkSnapshot());
+        const systemWithMemory = [
+            buildSystemPrompt(persona),
+            memoryContext ? `【你记住的用户信息】\n${memoryContext}` : '',
+            workContext ? `【此刻正在干活的 AI 工具】\n${workContext}\n用户问到它们时可以如实说；没被问到就不要主动提起。` : ''
+        ].filter(Boolean).join('\n\n');
         const requestMessages = [
             { role: "system", content: systemWithMemory },
             ...safeHistory,
             { role: "user", content: userText }
         ];
 
-        if (!allowLocalToolBridge) {
-            const reply = await askOpenClawStream(requestMessages, (partialReply) => {
-                _event.sender.send('chat-response-chunk', partialReply);
-            });
-
-            return reply || "牛马脑子死机了...";
-        }
-
-        const reply = await askOpenClawWithLocalTools(requestMessages, (partialReply) => {
+        const reply = await askOpenClawStream(requestMessages, (partialReply) => {
             _event.sender.send('chat-response-chunk', partialReply);
-        }, localTools);
-        return reply || "牛马脑子死机了...";
+        });
+        return reply || persona.replies.brainDead;
     } catch (error) {
         console.error(error);
         if (error?.name === 'TimeoutError') {
             return 'OpenClaw 想太久了，我先缓一口气...';
         }
-        return "网络炸了，打工人罢工...";
+        return persona.replies.networkDown;
     }
 });
 
@@ -627,23 +468,48 @@ ipcMain.on("set-ignore-mouse-events", (_event, ignore, options = {}) => {
     win.setIgnoreMouseEvents(Boolean(ignore), options);
 });
 
-ipcMain.on('drag-window', (_event, position) => {
-    if (!win || win.isDestroyed()) return;
-
-    const nextX = Math.round(Number(position?.x));
-    const nextY = Math.round(Number(position?.y));
-
-    if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) return;
-    win.setPosition(nextX, nextY);
+// 拖拽由主进程轮询光标驱动，渲染层只报告按下 / 松开（见 window-motion.js）
+ipcMain.on('drag-start', () => {
+    windowMotion?.startDrag();
 });
 
-ipcMain.on('set-window-height', (_event, height) => {
-    if (!win || win.isDestroyed()) return;
+ipcMain.on('drag-end', () => {
+    windowMotion?.stopDrag();
+});
 
-    const nextHeight = Math.max(DEFAULT_WINDOW_HEIGHT, Math.round(Number(height)));
+// 平时窗口不可聚焦，点蓝宝、拖蓝宝都不会把键盘焦点从编辑器抢走；只有要打字时才临时拿焦点
+ipcMain.on('focus-input', () => {
+    const target = activeWindow();
+    if (!target) return;
+
+    target.setFocusable(true);
+    target.focus();
+});
+
+ipcMain.on('blur-input', () => {
+    activeWindow()?.setFocusable(false);
+});
+
+ipcMain.on('open-context-menu', () => {
+    const target = activeWindow();
+    if (!target) return;
+
+    Menu.buildFromTemplate(toMenuItems(
+        buildContextMenuTemplate(settings, { visible: isPetVisible() }),
+        handleMenuAction
+    )).popup({ window: target });
+});
+
+// 渲染层量出来的高度是页面里的 CSS 像素，要乘上缩放才是真实的窗口高度
+ipcMain.on('set-window-height', (_event, cssHeight) => {
+    const target = activeWindow();
+    if (!target) return;
+
+    const baseHeight = DEFAULT_WINDOW_HEIGHT * settings.scale;
+    const nextHeight = Math.max(baseHeight, Math.round(Number(cssHeight) * settings.scale));
     if (!Number.isFinite(nextHeight)) return;
 
-    const currentBounds = win.getBounds();
+    const currentBounds = target.getBounds();
     const display = screen.getDisplayMatching(currentBounds);
     const maxHeight = display.workArea.height;
     const boundedHeight = Math.min(nextHeight, maxHeight);
@@ -652,7 +518,7 @@ ipcMain.on('set-window-height', (_event, height) => {
 
     if (currentBounds.height === boundedHeight && currentBounds.y === nextY) return;
 
-    win.setBounds({
+    target.setBounds({
         x: currentBounds.x,
         y: nextY,
         width: currentBounds.width,
@@ -660,13 +526,10 @@ ipcMain.on('set-window-height', (_event, height) => {
     });
 });
 
-function startScheduleWatcher() {
-    checkSchedule((text) => {
-        if (!win || win.isDestroyed()) return;
+ipcMain.handle('get-settings', () => publicSettings(settings));
 
-        win.webContents.send("schedule-alert", text);
-    });
-}
+// 页面重新加载后向主进程要一次当前的干活状态，工作牌才能接着显示
+ipcMain.handle('get-work-status', () => workStatusService?.snapshot() ?? idleWorkSnapshot());
 
 function startMemoryCleanupWatcher() {
     cleanupMemory();
@@ -679,10 +542,9 @@ function startMemoryCleanupWatcher() {
 // 窗口
 // ==========================
 function createWindow() {
-   
-    win = new BrowserWindow({
-        width: DEFAULT_WINDOW_WIDTH,
-        height: DEFAULT_WINDOW_HEIGHT,
+    const created = new BrowserWindow({
+        width: Math.round(DEFAULT_WINDOW_WIDTH * settings.scale),
+        height: Math.round(DEFAULT_WINDOW_HEIGHT * settings.scale),
         frame: false,
         transparent: true,
         alwaysOnTop: true,
@@ -690,19 +552,115 @@ function createWindow() {
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false,
-            contextIsolation: true
+            contextIsolation: true,
+            zoomFactor: settings.scale
         }
     });
 
-    win.setIgnoreMouseEvents(false);
-    win.loadFile('index.html');
-    win.on('closed', () => {
-        win = null;
+    // 不可聚焦 = 不抢键盘焦点；要打字时渲染层会通过 focus-input 临时拿焦点
+    created.setFocusable(false);
+    created.setIgnoreMouseEvents(false);
+    created.loadFile('index.html');
+    // Chromium 会按来源记住缩放，所以每次加载完都以设置为准
+    created.webContents.on('did-finish-load', () => {
+        if (!created.isDestroyed()) created.webContents.setZoomFactor(settings.scale);
     });
+    created.on('closed', () => {
+        if (win === created) win = null;
+    });
+
+    win = created;
+    return created;
 }
 
-app.whenReady().then(() => {
+function startApp() {
+    settings = loadSettings();
+
+    // 有托盘之后默认不在程序坞和 ⌘Tab 里出现
+    if (process.platform === 'darwin' && app.dock) {
+        app.dock.hide();
+    }
+
+    // 开发模式下登记的会是 Electron 自己，所以只在打包后的 app 里同步开机自启
+    if (app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: settings.openAtLogin });
+    }
+
     createWindow();
-    startScheduleWatcher();
+
+    windowMotion = createWindowMotion({
+        getWindow: () => win,
+        screen,
+        notify: (payload) => sendToRenderer('drag-motion', payload)
+    });
+
+    presenceMonitor = createPresenceMonitor({
+        powerMonitor,
+        getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
+        getSettings: () => settings,
+        // 每个周期都发一次，渲染层靠它重试被打断的动作
+        onPresence: (presence) => sendToRenderer('presence-changed', presence)
+    });
+    presenceMonitor.start();
+
+    tray = createTray({ settings, packaged: app.isPackaged, visible: true, onAction: handleMenuAction });
+
+    // AI 干活状态联动：接收器只监听本机回环地址，状态变化和播报都转给渲染层去表演
+    workStatusService = createWorkStatusService({
+        dataDir: app.getPath('userData'),
+        hookPath: resolveHookScriptPath(),
+        onUpdate: (snapshot) => sendToRenderer('work-status', snapshot),
+        onAnnouncement: (announcement) => sendToRenderer('work-announcement', announcement),
+        log: (message) => console.error(message)
+    });
+    syncWorkStatus().catch((error) => {
+        // 启动失败（比如数据目录写不进去）不该拖垮整个蓝宝，记下来就好
+        console.error('AI 干活状态联动启动失败:', error);
+    });
+
+    globalShortcut.register(TOGGLE_VISIBILITY_ACCELERATOR, togglePetVisibility);
     startMemoryCleanupWatcher();
+}
+
+// 转发脚本的位置：从源码运行时在项目的 hooks 目录里，打包后在资源目录里。找不到就只提供手动试用的命令
+function resolveHookScriptPath() {
+    const candidates = app.isPackaged
+        ? [path.join(process.resourcesPath, 'hooks', 'lanbao-hook.sh')]
+        : [path.join(__dirname, 'hooks', 'lanbao-hook.sh')];
+    return candidates.find((candidate) => fs.existsSync(candidate)) || '';
+}
+
+// 按设置打开或关掉干活状态接收器。端口和令牌写在 config.local.json 里（见 config.example.json）
+async function syncWorkStatus() {
+    if (!workStatusService) return;
+
+    const localConfig = loadLocalConfig();
+    if (settings.workStatus) {
+        await workStatusService.start({
+            port: normalizeStatusPort(getConfigValue('workStatusPort', 'LANBAO_STATUS_PORT', localConfig)),
+            token: normalizeStatusToken(getConfigValue('workStatusToken', 'LANBAO_STATUS_TOKEN', localConfig))
+        });
+    } else {
+        await workStatusService.stop();
+    }
+    refreshTray();
+}
+
+// 再开一次：把已有的蓝宝叫出来
+app.on('second-instance', () => showPet());
+
+app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    presenceMonitor?.stop();
+    windowMotion?.stop();
+    // 状态文件先同步删掉，接收器随后关闭
+    workStatusService?.stop();
+    tray?.destroy();
+    tray = null;
 });
+
+if (hasSingleInstanceLock) {
+    app.whenReady().then(startApp);
+} else {
+    app.quit();
+}

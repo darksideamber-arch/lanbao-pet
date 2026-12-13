@@ -1,0 +1,57 @@
+// 菜单栏托盘：把 menus.js 的纯模板变成真正的菜单，点击后统一交给 onAction。
+const { Menu, Tray, nativeImage } = require('electron');
+const path = require('path');
+const { buildTrayTemplate } = require('./menus');
+
+// 彩色托盘图标（蓝帽兜在明暗菜单栏上都认得出来）。同目录的 trayIcon@2x.png 会在 Retina 下被自动选用。
+const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray', 'trayIcon.png');
+
+// hint 只是文字提示（比如 ⌘⇧9），并进 label 显示
+function labelWithHint(label, hint) {
+    return hint ? `${label}    ${hint}` : label;
+}
+
+// 把纯数据模板转成 Electron 菜单项：action / value / hint 不进菜单，action 换成 click
+function toMenuItems(template, onAction) {
+    return (Array.isArray(template) ? template : []).map((item) => {
+        const { action, value, hint, submenu, ...rest } = item;
+        const menuItem = { ...rest, label: labelWithHint(rest.label, hint) };
+
+        if (Array.isArray(submenu)) {
+            menuItem.submenu = toMenuItems(submenu, onAction);
+        }
+        if (action) {
+            menuItem.click = () => onAction(action, value);
+        }
+
+        return menuItem;
+    });
+}
+
+function loadTrayIcon() {
+    return nativeImage.createFromPath(TRAY_ICON_PATH);
+}
+
+function createTray({ settings, packaged, visible, statusPort = null, onAction }) {
+    const tray = new Tray(loadTrayIcon());
+    tray.setToolTip('蓝宝桌宠');
+
+    // statusPort 是 AI 干活状态接收器此刻真正监听的端口，没在监听时为 null
+    const rebuild = (nextSettings, nextOptions = {}) => {
+        if (nextOptions.statusPort !== undefined) statusPort = nextOptions.statusPort;
+        visible = nextOptions.visible ?? visible;
+        tray.setContextMenu(Menu.buildFromTemplate(toMenuItems(
+            buildTrayTemplate(nextSettings, { packaged, visible, statusPort }),
+            onAction
+        )));
+    };
+
+    rebuild(settings);
+    return {
+        tray,
+        update: rebuild,
+        destroy: () => tray.destroy()
+    };
+}
+
+module.exports = { createTray, toMenuItems };

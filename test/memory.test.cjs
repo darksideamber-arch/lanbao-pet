@@ -12,9 +12,23 @@ function cleanupTempDataDir(dir) {
     fs.rmSync(dir, { recursive: true, force: true });
 }
 
+const loadedMemoryModules = [];
+
 function loadFreshModule(modulePath) {
     delete require.cache[require.resolve(modulePath)];
-    return require(modulePath);
+    const freshModule = require(modulePath);
+    loadedMemoryModules.push(freshModule);
+    return freshModule;
+}
+
+function cleanupWithDataDir(dataDir) {
+    // 顺序不能反：先取消防抖持久化定时器，再撤掉 LANBAO_DATA_DIR。
+    // 否则定时器稍后触发时已没有覆盖目录，storage.js 会退回把测试夹具写进源码目录的 memory.json。
+    loadedMemoryModules.splice(0).forEach((memoryModule) => {
+        memoryModule.disposeMemoryForTests();
+    });
+    delete process.env.LANBAO_DATA_DIR;
+    cleanupTempDataDir(dataDir);
 }
 
 test('memory records preference and habit, then retrieves relevant entries', () => {
@@ -37,8 +51,7 @@ test('memory records preference and habit, then retrieves relevant entries', () 
         assert.match(preferenceResult, /我喜欢吃辣/);
         assert.match(habitResult, /我每天早上都要先喝咖啡/);
     } finally {
-        delete process.env.LANBAO_DATA_DIR;
-        cleanupTempDataDir(dataDir);
+        cleanupWithDataDir(dataDir);
     }
 });
 
@@ -81,8 +94,7 @@ test('memory cleanup removes expired context entries', () => {
         assert.equal(activeMemory.some((entry) => entry.id === 'old-context'), false);
         assert.equal(activeMemory.some((entry) => entry.id === 'identity'), true);
     } finally {
-        delete process.env.LANBAO_DATA_DIR;
-        cleanupTempDataDir(dataDir);
+        cleanupWithDataDir(dataDir);
     }
 });
 
@@ -109,8 +121,7 @@ test('memory supports forgetting remembered content by natural language target',
         assert.equal(preferenceResult.includes('我喜欢吃辣'), false);
         assert.match(habitResult, /我每天早上都要先喝咖啡/);
     } finally {
-        delete process.env.LANBAO_DATA_DIR;
-        cleanupTempDataDir(dataDir);
+        cleanupWithDataDir(dataDir);
     }
 });
 
@@ -150,7 +161,6 @@ test('memory supports pinning important content as long-term memory', () => {
         assert.equal(pinnedEntry.isPinned, true);
         assert.match(pinnedMemory.searchMemory('我老板叫什么'), /我老板叫王总/);
     } finally {
-        delete process.env.LANBAO_DATA_DIR;
-        cleanupTempDataDir(dataDir);
+        cleanupWithDataDir(dataDir);
     }
 });

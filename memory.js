@@ -280,6 +280,14 @@ function persistMemoryEntries(memory, options = {}) {
     saveJson(MEMORY_FILE, memoryCache);
 }
 
+// 仅供测试调用：取消费中的防抖持久化并丢弃缓存。
+// 单测若只删除 LANBAO_DATA_DIR 而不取消定时器，定时器稍后触发时已拿不到覆盖目录，
+// storage.js 在纯 Node 下会退回写到源码目录，把测试夹具泄漏进真实的 memory.json。
+function disposeMemoryForTests() {
+    flushPersistTimer();
+    memoryCache = null;
+}
+
 function pruneMemoryEntries(memory, now = Date.now()) {
     const activeMemory = dedupeMemoryEntries(memory).filter((entry) => !isExpired(entry, now));
 
@@ -575,6 +583,7 @@ module.exports = {
     MEMORY_CLEANUP_INTERVAL_MS,
     addMemory,
     cleanupMemory,
+    disposeMemoryForTests,
     extractForgetMemoryTarget,
     extractPinMemoryTarget,
     forgetMemory,

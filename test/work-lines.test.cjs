@@ -1,0 +1,308 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+
+// work-lines.mjs 和 forms.mjs 都是不依赖 DOM 的纯模块，可以直接动态 import
+const workLines = import(pathToFileURL(path.join(PROJECT_ROOT, 'renderer/work-lines.mjs')).href);
+const forms = import(pathToFileURL(path.join(PROJECT_ROOT, 'renderer/forms.mjs')).href);
+
+const T0 = 1700000000000;
+const MINUTE = 60 * 1000;
+
+// 造一件活，形状和主进程 work-status.js 的 snapshot 里的一样
+function job(overrides = {}) {
+    return {
+        key: 'codex\u0000s1',
+        source: 'Codex',
+        id: 's1',
+        state: 'working',
+        task: '改登录页',
+        detail: '',
+        startedAt: T0,
+        updatedAt: T0,
+        finishedAt: null,
+        durationMs: 0,
+        ...overrides
+    };
+}
+
+function snapshotWith(...jobs) {
+    const active = jobs.filter((entry) => entry.state === 'working' || entry.state === 'waiting');
+    return {
+        state: active.length > 0 ? (active.some((entry) => entry.state === 'waiting') ? 'waiting' : 'working') : (jobs[0]?.state ?? 'idle'),
+        activeCount: active.length,
+        jobs,
+        updatedAt: T0
+    };
+}
+
+test('the work badge stays hidden until a job is running or has just finished', async () => {
+    const { WORK_RESULT_SHOW_MS, workBadgeModel, workBadgeTtl } = await workLines;
+
+    assert.equal(workBadgeModel(null), null, '还没收到过状态');
+    assert.equal(workBadgeModel(snapshotWith()), null, '没有任何活');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'clear' }))), null, '认不出的状态不显示');
+    assert.equal(workBadgeModel(undefined, T0), null);
+
+    // 正在干活：图标、工具名、状态词，第二行说它在做哪件事
+    assert.deepEqual(workBadgeModel(snapshotWith(job()), T0 + 500), {
+        state: 'working',
+        icon: '⏳',
+        title: 'Codex',
+        status: '干活中',
+        detail: '改登录页'
+    });
+
+    // 等人确认：第二行说它具体在等什么；没有补充说明时退回任务名
+    const waiting = job({ state: 'waiting', detail: 'Bash：npm test' });
+    assert.equal(workBadgeModel(snapshotWith(waiting), T0).status, '等你确认');
+    assert.equal(workBadgeModel(snapshotWith(waiting), T0).icon, '🙋');
+    assert.equal(workBadgeModel(snapshotWith(waiting), T0).detail, 'Bash：npm test');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'waiting' })), T0).detail, '改登录页');
+
+    // 正在干活的活没有任务名时，显示它最近在调用的工具
+    assert.equal(workBadgeModel(snapshotWith(job({ task: '', detail: 'Edit：src/app.js' })), T0).detail, 'Edit：src/app.js');
+
+    // 干完了 / 出错了：说出的是哪件事、或者出了什么错；已经结束的活不提时长
+    const finished = job({ state: 'done', finishedAt: T0 + 20 * MINUTE, durationMs: 20 * MINUTE });
+    assert.deepEqual(workBadgeModel(snapshotWith(finished), T0 + 20 * MINUTE + 1000), {
+        state: 'done',
+        icon: '✅',
+        title: 'Codex',
+        status: '干完了',
+        detail: '改登录页'
+    });
+    const failed = job({ state: 'error', detail: '测试没过', finishedAt: T0 + MINUTE, durationMs: MINUTE });
+    assert.equal(workBadgeModel(snapshotWith(failed), T0 + MINUTE).status, '出错了');
+    assert.equal(workBadgeModel(snapshotWith(failed), T0 + MINUTE).icon, '⚠️');
+    assert.equal(workBadgeModel(snapshotWith(failed), T0 + MINUTE).detail, '测试没过', '出错时优先说出错原因');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'error', finishedAt: T0 })), T0).detail, '改登录页', '没有出错原因时说任务名');
+});
+
+test('a finished job stays on the badge for two minutes and then the badge goes away', async () => {
+    const { WORK_RESULT_SHOW_MS, workBadgeModel, workBadgeTtl } = await workLines;
+
+    assert.equal(WORK_RESULT_SHOW_MS, 2 * MINUTE);
+    const finishedAt = T0 + MINUTE;
+    const snapshot = snapshotWith(job({ state: 'done', finishedAt }));
+
+    assert.equal(workBadgeTtl(snapshot, finishedAt), WORK_RESULT_SHOW_MS, '刚结束时还能显示整整两分钟');
+    assert.equal(workBadgeTtl(snapshot, finishedAt + WORK_RESULT_SHOW_MS - 1), 1);
+    assert.equal(workBadgeModel(snapshot, finishedAt + WORK_RESULT_SHOW_MS - 1)?.state, 'done');
+    assert.equal(workBadgeTtl(snapshot, finishedAt + WORK_RESULT_SHOW_MS), 0);
+    assert.equal(workBadgeModel(snapshot, finishedAt + WORK_RESULT_SHOW_MS), null, '到点就收起');
+    assert.equal(workBadgeModel(snapshot, finishedAt + WORK_RESULT_SHOW_MS + 1), null);
+    assert.equal(workBadgeTtl(snapshotWith(), T0), null, '没有可收起的东西');
+    assert.equal(workBadgeTtl(snapshotWith(job()), T0), null, '还有活在干时一直显示');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'done' })), T0), null, '不知道什么时候结束的活不显示');
+});
+
+test('several tools at once are named together, and the one waiting for you leads', async () => {
+    const { describeTools, workBadgeModel } = await workLines;
+
+    assert.equal(describeTools([]), 'AI');
+    assert.equal(describeTools(['Codex']), 'Codex');
+    assert.equal(describeTools(['Codex', 'WorkBuddy']), 'Codex 和 WorkBuddy');
+    assert.equal(describeTools(['Codex', 'WorkBuddy', 'Claude Code']), 'Codex 等 3 个工具');
+    assert.equal(describeTools(['Codex', 'Codex', 'Codex']), 'Codex', '同一个工具的几件活只算一次');
+    assert.equal(describeTools([null, undefined, '']), 'AI');
+    assert.equal(describeTools('Codex'), 'AI', '不是数组时按没有工具处理');
+
+    const codex = job();
+    const buddy = job({ key: 'workbuddy\u0000s2', source: 'WorkBuddy', id: 's2', updatedAt: T0 + 1000 });
+    const both = snapshotWith(codex, buddy);
+    assert.equal(workBadgeModel(both, T0).title, 'Codex 和 WorkBuddy');
+    assert.equal(workBadgeModel(both, T0).state, 'working');
+
+    // 即使它不是最近有动静的那件，等人确认的活也排最前面。工具名按状态里的先后排列
+    const stuck = job({ state: 'waiting', detail: '需要批准', updatedAt: T0 - 1000 });
+    assert.deepEqual(workBadgeModel(snapshotWith(buddy, stuck), T0), {
+        state: 'waiting',
+        icon: '🙋',
+        title: 'WorkBuddy 和 Codex',
+        status: '等你确认',
+        detail: '需要批准'
+    });
+});
+
+test('what other tools report is shown as plain, single-line text that fits on the badge', async () => {
+    const { workBadgeModel } = await workLines;
+
+    const noisy = workBadgeModel(snapshotWith(job({ task: '  改登录页\n\n<script>alert(1)</script>  ' + '很'.repeat(80) })), T0);
+
+    assert.ok(noisy.detail.startsWith('改登录页 <script>alert(1)</script>'), '空白压成一行，其余按原文保留');
+    assert.ok(noisy.detail.endsWith('…'), '太长时用省略号收尾');
+    assert.equal([...noisy.detail].length, 60, '最多 60 个字符');
+    assert.equal(workBadgeModel(snapshotWith(job({ task: '字'.repeat(60) })), T0).detail, '字'.repeat(60), '刚好 60 个字不截断');
+
+    const emoji = workBadgeModel(snapshotWith(job({ task: '🐱'.repeat(59) + '喵叫' })), T0);
+    assert.equal([...emoji.detail].pop(), '…', '按字符截断，不会把 emoji 切成两半');
+    assert.equal([...workBadgeModel(snapshotWith(job({ source: '某'.repeat(30) })), T0).title].length, 24, '工具名最多 24 个字');
+});
+
+test('work is only announced when the pet is free and you are at the computer', async () => {
+    const { canAnnounceWork } = await workLines;
+
+    const free = {
+        presence: 'active',
+        doNotDisturb: false,
+        isSleeping: false,
+        isThinking: false,
+        isTyping: false,
+        isEating: false,
+        isGoing: false,
+        isTransforming: false,
+        isDragging: false,
+        isInputFocused: false,
+        bubbleBusy: false
+    };
+
+    assert.equal(canAnnounceWork(free), true);
+    Object.keys(free).forEach((key) => {
+        const value = key === 'presence' ? 'away' : true;
+        assert.equal(canAnnounceWork({ ...free, [key]: value }), false, `${key} 不满足时不该开口`);
+    });
+    ['away', 'sleep', 'locked'].forEach((presence) => {
+        assert.equal(canAnnounceWork({ ...free, presence }), false);
+    });
+    assert.equal(canAnnounceWork(null), false);
+    assert.equal(canAnnounceWork(undefined), false);
+    assert.equal(canAnnounceWork({}), false);
+});
+
+test('the next announcement follows importance and gives up on work that no longer exists', async () => {
+    const { nextWorkAnnouncement } = await workLines;
+
+    const running = snapshotWith(job());
+    assert.deepEqual(nextWorkAnnouncement(new Set(['start']), running), { kind: 'start', drop: ['start'] });
+    assert.deepEqual(nextWorkAnnouncement(['start'], running), { kind: 'start', drop: ['start'] }, '数组也行');
+    assert.equal(nextWorkAnnouncement(new Set(), running), null, '没有攒下的事就什么都不说');
+    assert.equal(nextWorkAnnouncement(new Set(['start']), snapshotWith()), null, '那件活已经没了（比如被手动打断）');
+
+    // 攒下了“等人确认”时它排在“开工”前面；只攒下“开工”而那件活已经在等人确认了：开工成了旧闻，不再说
+    const waiting = snapshotWith(job({ state: 'waiting' }));
+    assert.equal(nextWorkAnnouncement(new Set(['start']), waiting), null, '活已经进入“等人确认”，不再补说“开工”');
+    assert.deepEqual(nextWorkAnnouncement(new Set(['start', 'waiting']), waiting), { kind: 'waiting', drop: ['waiting'] });
+    assert.deepEqual(nextWorkAnnouncement(new Set(['waiting']), waiting), { kind: 'waiting', drop: ['waiting'] });
+
+    // 没有活在干时，只说最近结束的那一件；攒下的播报和它对不上就不说
+    const finished = snapshotWith(job({ state: 'done', finishedAt: T0 + MINUTE }));
+    assert.deepEqual(nextWorkAnnouncement(new Set(['done', 'start']), finished), { kind: 'done', drop: ['done'] }, '活已经结束，“开工”作废，只说“干完了”');
+    assert.equal(nextWorkAnnouncement(new Set(['error']), finished), null, '攒下的是“出错了”，但最近结束的那件是干完了');
+
+    const failed = snapshotWith(job({ state: 'error', finishedAt: T0 + MINUTE }));
+    assert.deepEqual(nextWorkAnnouncement(new Set(['done', 'error']), failed), { kind: 'error', drop: ['error'] }, '出错排在最前面');
+
+    // 还有一件活在干：先说已经结束的那件，“开工”留到下一句
+    const busy = snapshotWith(job(), job({ key: 'x\u0000s2', source: 'X', id: 's2', state: 'done', finishedAt: T0 + MINUTE }));
+    assert.deepEqual(nextWorkAnnouncement(new Set(['start', 'done']), busy), { kind: 'done', drop: ['done'] });
+    assert.deepEqual(nextWorkAnnouncement(new Set(['start']), busy), { kind: 'start', drop: ['start'] });
+});
+
+test('coming back to the computer is announced once, and covers the job it describes', async () => {
+    const { nextWorkAnnouncement } = await workLines;
+
+    const waiting = snapshotWith(job({ state: 'waiting' }));
+    assert.deepEqual(
+        nextWorkAnnouncement(new Set(['waiting', 'done']), waiting, { returned: true }),
+        { kind: 'back', drop: ['back', 'waiting'] },
+        '“你不在的时候……”已经说了这件活在等人确认，它自己的播报不用再说'
+    );
+    assert.deepEqual(
+        nextWorkAnnouncement(new Set(['start']), snapshotWith(job()), { returned: true }),
+        { kind: 'back', drop: ['back', 'start'] }
+    );
+    assert.deepEqual(
+        nextWorkAnnouncement(new Set(['error']), snapshotWith(job({ state: 'error', finishedAt: T0 })), { returned: true }),
+        { kind: 'back', drop: ['back', 'error'] }
+    );
+    assert.equal(nextWorkAnnouncement(new Set(['start']), snapshotWith(), { returned: true }), null, '没有可说的就不因为“回来了”硬说一句');
+});
+
+test('every form can talk about work in every situation, using only the known placeholders', async () => {
+    const { FORM_ORDER, FORMS } = await forms;
+    const { WORK_LINE_KINDS } = await workLines;
+    const known = ['{tools}', '{source}', '{status}', '{task}', '{detail}'];
+
+    FORM_ORDER.forEach((formId) => {
+        WORK_LINE_KINDS.forEach((kind) => {
+            const pool = FORMS[formId].lines.work[kind];
+            assert.ok(Array.isArray(pool) && pool.length >= 2, `${formId}.lines.work.${kind} 应该是至少两句的数组`);
+            pool.forEach((line) => {
+                assert.equal(typeof line, 'string', `${formId}.lines.work.${kind} 里的每一句都应该是字符串`);
+                assert.ok(line.trim().length > 0, `${formId}.lines.work.${kind} 里有空台词`);
+                const used = line.match(/\{[a-z]+\}/g) || [];
+                used.forEach((placeholder) => {
+                    assert.ok(known.includes(placeholder), `${formId}.lines.work.${kind} 用了不认识的占位符 ${placeholder}`);
+                });
+                assert.ok(line.replace(/\{[a-z]+\}/g, '').trim().length > 0, `${formId}.lines.work.${kind} 的“${line}”除了占位符还应该有点字`);
+            });
+        });
+    });
+});
+
+test('lines are filled in with the tool name, what it is doing and for how long', async () => {
+    const { WORK_BUBBLE_MS, buildWorkLine, describeWorkStatus } = await workLines;
+    const { FORMS } = await forms;
+
+    // 每个形态、每种话都至少能说成一句完整的话，占位符全部被替换掉
+    Object.values(FORMS).forEach((form) => {
+        const running = snapshotWith(job(), job({ key: 'workbuddy\u0000s2', source: 'WorkBuddy', id: 's2' }));
+        Object.keys(form.lines.work).forEach((kind) => {
+            const said = new Set(form.lines.work[kind].map((_template, index) => buildWorkLine(form, kind, running, { now: T0, random: () => (index + 0.5) / form.lines.work[kind].length })));
+            assert.equal(said.size, form.lines.work[kind].length, `${form.id} 的 ${kind} 台词每一句都应该能说到`);
+            said.forEach((line) => {
+                assert.ok(!line.includes('{'), `${form.id} 的 ${kind} 台词还有没替换的占位符：${line}`);
+                assert.ok(line.trim().length > 0);
+            });
+        });
+    });
+
+    const lanbao = FORMS.lanbao;
+    assert.ok(lanbao.lines.work.start.map((template) => template.replaceAll('{tools}', 'Codex')).includes(buildWorkLine(lanbao, 'start', snapshotWith(job()), { now: T0, random: () => 0 })), '随机数为 0 时说第一句');
+    assert.equal(buildWorkLine(lanbao, 'start', snapshotWith(job()), { now: T0, random: () => 1 }), 'Codex 干活去了，要不要本喵顺便盯一下进度喵？', '随机数到 1 也不会越界，说最后一句');
+
+    // 时长：刚开始、几分钟、一个多小时；已经结束的活不提时长
+    assert.equal(describeWorkStatus(snapshotWith(job()), T0), ' 正在干活，刚开始');
+    assert.equal(describeWorkStatus(snapshotWith(job()), T0 + 59000), ' 正在干活，刚开始');
+    assert.equal(describeWorkStatus(snapshotWith(job()), T0 + 3 * MINUTE + 5000), ' 正在干活，已经 3 分钟');
+    assert.equal(describeWorkStatus(snapshotWith(job()), T0 + 63 * MINUTE), ' 正在干活，已经 1 小时 3 分钟');
+    assert.equal(describeWorkStatus(snapshotWith(job()), T0 + 120 * MINUTE), ' 正在干活，已经 2 小时');
+    assert.equal(describeWorkStatus(snapshotWith(job()), 60000), ' 正在干活，刚开始', '开始时间比现在还晚（时钟回拨）时按刚开始算');
+    assert.equal(describeWorkStatus(snapshotWith(job({ startedAt: null })), T0 + 5 * MINUTE), ' 正在干活');
+    assert.equal(describeWorkStatus(snapshotWith(job({ state: 'waiting' })), T0 + 2 * MINUTE), ' 在等你确认，已经 2 分钟');
+    assert.equal(describeWorkStatus(snapshotWith(job({ state: 'done', finishedAt: T0 })), T0 + 2 * MINUTE), ' 把活干完了');
+    assert.equal(describeWorkStatus(snapshotWith(job({ state: 'error', finishedAt: T0 })), T0 + 2 * MINUTE), ' 出了点错');
+    assert.equal(describeWorkStatus(snapshotWith(), T0), '');
+    assert.equal(describeWorkStatus(null, T0), '');
+    assert.equal(describeWorkStatus(snapshotWith(job({ state: 'pause' })), T0), '', '认不出的状态不提');
+
+    assert.equal(buildWorkLine(lanbao, 'tap', snapshotWith(job()), { now: T0 + 3 * MINUTE, random: () => 0.99 }), '本喵看了一眼，Codex 正在干活，已经 3 分钟喵。');
+    assert.equal(buildWorkLine(lanbao, 'back', snapshotWith(job({ state: 'waiting' })), { now: T0, random: () => 0 }), '你不在的这阵子，Codex 在等你确认，刚开始喵。');
+    assert.equal(buildWorkLine(lanbao, 'back', snapshotWith(job({ state: 'done', finishedAt: T0 })), { now: T0, random: () => 0.99 }), '跟你说一声：Codex 把活干完了喵。');
+
+    // 几个工具一起干活时说全；没人干活时退回这句话说的那一件
+    const both = snapshotWith(job(), job({ key: 'workbuddy\u0000s2', source: 'WorkBuddy', id: 's2' }));
+    assert.ok(buildWorkLine(lanbao, 'waiting', both, { random: () => 0.99 }).includes('快看快看，Codex 和 WorkBuddy 等你点头呢喵。'));
+    assert.ok(buildWorkLine(lanbao, 'done', snapshotWith(job({ state: 'done', finishedAt: T0 })), { random: () => 0 }).startsWith('Codex 把活干完了'));
+
+    // 任务名和补充说明也能放进台词；没有内容时留空，不会留下“undefined”
+    const custom = { lines: { work: { tap: ['{source}：{task}（{detail}）'] } } };
+    assert.equal(buildWorkLine(custom, 'tap', snapshotWith(job({ state: 'waiting', detail: '批准运行测试' })), { now: T0 }), 'Codex：改登录页（批准运行测试）');
+    assert.equal(buildWorkLine(custom, 'tap', snapshotWith(job({ task: '', detail: '' })), { now: T0 }), 'Codex：（）');
+    assert.equal(buildWorkLine({ lines: { work: {} } }, 'start', snapshotWith(job())), '', '这个形态没有这类台词');
+    assert.equal(buildWorkLine(null, 'start', snapshotWith(job())), '');
+    assert.equal(buildWorkLine(lanbao, 'unknown-kind', snapshotWith(job())), '');
+    assert.equal(buildWorkLine({ lines: { work: { start: [] } } }, 'start', snapshotWith(job())), '');
+    assert.equal(buildWorkLine(lanbao, 'start', snapshotWith(job({ source: '' })), { random: () => 0 }), 'AI 开工啦，本喵负责监工喵。', '不知道是哪个工具时统称 AI');
+
+    // 每种话的停留时间都是几秒钟；等人确认和出错说得最久
+    Object.entries(WORK_BUBBLE_MS).forEach(([kind, ms]) => {
+        assert.ok(Number.isInteger(ms) && ms >= 3000 && ms <= 8000, `${kind} 的停留时间 ${ms} 不合理`);
+    });
+    assert.ok(WORK_BUBBLE_MS.waiting >= WORK_BUBBLE_MS.start);
+    assert.ok(WORK_BUBBLE_MS.error >= WORK_BUBBLE_MS.start);
+});

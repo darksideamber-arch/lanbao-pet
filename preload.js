@@ -1,8 +1,27 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const sendChannels = new Set(['set-ignore-mouse-events', 'drag-window', 'set-window-height']);
-const invokeChannels = new Set(['get-response']);
-const onChannels = new Set(['schedule-alert', 'chat-response-chunk']);
+// 渲染层 → 主进程（不等结果）
+const sendChannels = new Set([
+    'set-ignore-mouse-events',
+    'set-window-height',
+    'drag-start',
+    'drag-end',
+    'focus-input',
+    'blur-input',
+    'open-context-menu'
+]);
+// 渲染层 → 主进程（等结果）
+const invokeChannels = new Set(['get-response', 'get-settings', 'get-work-status']);
+// 主进程 → 渲染层
+const onChannels = new Set([
+    'chat-response-chunk',
+    'presence-changed',
+    'settings-changed',
+    'context-action',
+    'drag-motion',
+    'work-status',
+    'work-announcement'
+]);
 
 function assertAllowedChannel(channel, allowedChannels, actionLabel) {
     if (!allowedChannels.has(channel)) {

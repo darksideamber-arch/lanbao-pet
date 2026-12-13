@@ -1,0 +1,211 @@
+// AI 干活状态联动在渲染层的落地。主进程每收到一次上报，就送来两样东西：
+//   work-status        最新的干活状态（每次上报之后都会送一次）
+//   work-announcement  一件值得让蓝宝开口的事（开工、等人确认、干完、出错）
+// 这个文件把它们接到界面上，一共做三件事：
+//   1. 把状态画到蓝宝头顶的工作牌上
+//   2. 在合适的时候替别的工具说一句话，并配一个小动作；不方便说的时候先攒着，稍后再补
+//   3. 你轻点蓝宝时，如果有活在进行，这次轻点改为汇报进度
+// 文案和取舍规则都在 work-lines.mjs（纯函数，可以直接测试），这个文件只负责接到界面上。
+//
+// 蓝宝只收不发：这里不会反过来调用任何工具，上报上来的任务内容只在屏幕上给人看，不会进入对话。
+
+import { isTyping } from './chat-actions.mjs';
+import {
+    bubble,
+    input,
+    workBadge,
+    workBadgeDetail,
+    workBadgeIcon,
+    workBadgeSource,
+    workBadgeStatus
+} from './dom.mjs';
+import { playMotion } from './motion.mjs';
+import { getActiveForm, state } from './state.mjs';
+import { showBubble, syncWindowHeight } from './ui.mjs';
+import {
+    WORK_BUBBLE_MS,
+    WORK_KINDS,
+    buildWorkLine,
+    canAnnounceWork,
+    nextWorkAnnouncement,
+    workBadgeModel,
+    workBadgeTtl
+} from './work-lines.mjs';
+import { workMotionName } from './idle-motion.mjs';
+
+// 气泡里别的话说了多久之内不被干活播报打断
+const BUBBLE_GRACE_MS = 6000;
+// 蓝宝自己的回复是你问出来的，多留一会儿再让位
+const REPLY_GRACE_MS = 15000;
+// 现在不方便开口时，每隔这么久再看一次。人不在电脑前或开了勿扰时，这些状态一停就是好一阵，不用盯得那么紧
+const RETRY_MS = 1000;
+const RETRY_WHEN_AWAY_MS = 5000;
+// 工作牌到点收起时多等的一点点余量
+const BADGE_TTL_SLACK_MS = 50;
+
+// 主进程送来的最新状态
+let latest = null;
+// 攒下来还没说的播报（种类见 work-lines.mjs 的 WORK_KINDS）
+const pending = new Set();
+// 你刚回到电脑前：下一句先用“你不在的时候……”的说法
+let justReturned = false;
+let retryTimer = null;
+let badgeTimer = null;
+// 上一句干活播报是什么时候、说了哪一种（它有自己的停留时间，说完了才轮到下一句）
+let lastBubble = { at: 0, kind: '' };
+// 工作牌上一次画的内容。没变就不重画，也不重新量窗口高度
+let badgeSignature = '';
+
+function isAwayOrDisturbed() {
+    return state.presence !== 'active' || state.settings.doNotDisturb;
+}
+
+// 气泡里还显示着不该被打断的话
+function isBubbleBusy(now) {
+    if (bubble.style.display === 'none') return false;
+    if (bubble.dataset.locked === 'true') return true;
+
+    const age = now - state.bubbleShownAt;
+    if (state.bubbleSource === 'chat') return age < REPLY_GRACE_MS;
+    // 上一句干活播报还没到它自己的停留时间
+    if (lastBubble.kind && now - lastBubble.at < WORK_BUBBLE_MS[lastBubble.kind]) return true;
+    return age < BUBBLE_GRACE_MS;
+}
+
+function canSpeak(now) {
+    return canAnnounceWork({
+        presence: state.presence,
+        doNotDisturb: state.settings.doNotDisturb,
+        isSleeping: state.isSleeping,
+        isThinking: state.isThinking,
+        isTyping: isTyping(),
+        isEating: state.isEating,
+        isGoing: state.isGoing,
+        isTransforming: state.isTransforming,
+        isDragging: state.isDragging,
+        isInputFocused: document.activeElement === input,
+        bubbleBusy: isBubbleBusy(now)
+    });
+}
+
+function clearRetryTimer() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+}
+
+// 现在说不了，过一会儿再看
+function retryLater() {
+    clearRetryTimer();
+    retryTimer = setTimeout(flushWorkAnnouncements, isAwayOrDisturbed() ? RETRY_WHEN_AWAY_MS : RETRY_MS);
+}
+
+// 把攒下的播报挑一句说出来；现在不方便说就先等着。返回这次有没有开口
+function flushWorkAnnouncements(now = Date.now()) {
+    clearRetryTimer();
+
+    // 还没收到过状态（比如页面刚重新加载）：等主进程把当前状态送过来再说。
+    // 没有攒着的事时不要重试，否则这里会一直空转
+    if (!latest) {
+        if (pending.size > 0) retryLater();
+        return false;
+    }
+
+    const pick = nextWorkAnnouncement(pending, latest, { returned: justReturned });
+    if (!pick) {
+        // 攒下的播报已经对不上任何一件活（比如那一轮被手动打断、或者早就结束了）：全部作废
+        pending.clear();
+        justReturned = false;
+        return false;
+    }
+
+    if (!canSpeak(now)) {
+        retryLater();
+        return false;
+    }
+
+    pick.drop.forEach((kind) => pending.delete(kind));
+    if (pick.kind === 'back') justReturned = false;
+
+    const line = buildWorkLine(getActiveForm(), pick.kind, latest, { now });
+    if (line) {
+        lastBubble = { at: now, kind: pick.kind };
+        showBubble(line, WORK_BUBBLE_MS[pick.kind], { source: 'work' });
+    }
+    const motion = workMotionName(pick.kind);
+    if (motion) playMotion(motion);
+
+    if (pending.size > 0) retryLater();
+    return true;
+}
+
+function hideWorkBadge() {
+    clearTimeout(badgeTimer);
+    badgeTimer = null;
+
+    if (workBadge.hidden) return;
+    workBadge.hidden = true;
+    badgeSignature = '';
+    syncWindowHeight();
+}
+
+// 把最新的状态画到工作牌上。没有活可显示时收起工作牌
+function renderWorkBadge(now = Date.now()) {
+    const model = latest ? workBadgeModel(latest, now) : null;
+    if (!model) {
+        hideWorkBadge();
+        return;
+    }
+
+    // 结果只显示一小会儿：到点收起
+    clearTimeout(badgeTimer);
+    badgeTimer = null;
+    const ttl = workBadgeTtl(latest, now);
+    if (ttl !== null) {
+        badgeTimer = setTimeout(() => renderWorkBadge(), ttl + BADGE_TTL_SLACK_MS);
+    }
+
+    const signature = [model.state, model.icon, model.title, model.status, model.detail].join('\u0001');
+    if (signature === badgeSignature) return;
+    badgeSignature = signature;
+
+    // 上报上来的文字一律按原文显示，不当成 HTML 解析
+    workBadge.dataset.state = model.state;
+    workBadgeIcon.textContent = model.icon;
+    workBadgeSource.textContent = model.title;
+    workBadgeStatus.textContent = model.status;
+    workBadgeDetail.textContent = model.detail;
+    workBadgeDetail.hidden = !model.detail;
+    workBadge.hidden = false;
+    syncWindowHeight();
+}
+
+// 主进程送来最新的干活状态
+export function applyWorkStatus(snapshot) {
+    latest = snapshot && typeof snapshot === 'object' ? snapshot : null;
+    renderWorkBadge();
+    // 状态变了，攒着的播报可能现在说得上了（比如那件活已经结束，不用再等它）
+    flushWorkAnnouncements();
+}
+
+// 主进程送来一件值得开口的事；现在不方便说就先攒着
+export function applyWorkAnnouncement(announcement) {
+    const kind = announcement && typeof announcement === 'object' ? announcement.kind : null;
+    if (!WORK_KINDS.includes(kind)) return;
+
+    pending.add(kind);
+    flushWorkAnnouncements();
+}
+
+// 你回到电脑前了。不在的时候攒下了要播报的事，就先用“你不在的时候……”补报一句
+export function notePresenceForWork(presence) {
+    if (presence !== 'active' || pending.size === 0) return;
+
+    justReturned = true;
+    flushWorkAnnouncements();
+}
+
+// 轻点蓝宝时汇报进度；没有活在进行（也没有刚结束的活）时返回空字符串，由调用方照常说撒娇的话
+export function workTapLine(now = Date.now()) {
+    if (!latest || !workBadgeModel(latest, now)) return '';
+    return buildWorkLine(getActiveForm(), 'tap', latest, { now });
+}

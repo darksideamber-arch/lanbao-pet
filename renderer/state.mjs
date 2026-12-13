@@ -1,3 +1,5 @@
+import { DEFAULT_FORM_ID, getForm } from './forms.mjs';
+
 function safeParseJSON(raw, fallback) {
     try {
         const parsed = JSON.parse(raw);
@@ -16,10 +18,9 @@ function normalizeCounter(value) {
 function normalizeBehaviorMemory(rawBehavior) {
     const behavior = rawBehavior && typeof rawBehavior === 'object' ? rawBehavior : {};
 
+    // 只记“被摸了几次”（干饭时会用到）。以前还记过聊天、干饭次数，但从来没有被读取过
     return {
-        petCount: normalizeCounter(behavior.petCount),
-        chatCount: normalizeCounter(behavior.chatCount),
-        feedCount: normalizeCounter(behavior.feedCount)
+        petCount: normalizeCounter(behavior.petCount)
     };
 }
 
@@ -30,65 +31,8 @@ export function isCoffeeTimeWindow(date = new Date()) {
 }
 
 export const MAX_HISTORY = 8;
-export const THINKING_TEXTS = [
-    '让我想想怎么回你这个牛马...',
-    '别急别急，在干了！',
-    '我去问下隔壁AI...',
-    '完了有点不会了...',
-    '等我翻一下摸鱼手册...',
-    '有点复杂，等我编一下...'
-];
-export const FISH_LINES = [
-    '我决定先摸鱼三分钟。',
-    '老板的梦想，是我的噩梦。',
-    '我怀疑今天不适合上班。',
-    '先发个呆，等灵感加载。',
-    '刚才那个需求，我决定假装没看到。',
-    '工作使我困倦。',
-    '牛马需要短暂放空。',
-    '我在思考人生，其实是在发呆。',
-    '今天的效率已经用完了。',
-    '摸鱼是为了更好地工作。'
-];
-export const QUOTES = {
-    idle: [
-        '又是新的一天，卷起来吧！',
-        '再干两年就退休…指精神退休。',
-        'KPI又要追着我跑了。'
-    ],
-    serve: [
-        '只要我不干活，Bug就永远追不上我。',
-        '您好，很不高兴为您服务喵。',
-        '别催，牛马也要缓口气。',
-        '这个Bug建议通过离职来解决~'
-    ],
-    eat: [
-        '牛马也得补充点能量。',
-        '先吃两口，再继续卷。',
-        '这顿算工伤餐。',
-        '干饭不积极，思想有问题！'
-    ],
-    sleep: [
-        '先躺会儿，老板来了再叫我。',
-        '充电中…牛马也会没电。',
-        'ZZZ... 别吵，正在做财务自由的白日梦喵...',
-        '让我缓缓，灵魂都加班了。'
-    ],
-    go: [
-        '只要跑得快，需求就追不上我！',
-        'GO! GO! GO! 谁也别想拦着我下班！',
-        '开溜了，老板再见了哈哈哈哈！'
-    ],
-    pet: [
-        '爱上我了嘛？',
-        '打工人也需要被爱🥲',
-        '别摸了，老板在看你屏幕',
-        '你这样我会误会的',
-        '继续摸，我还能再卷一会'
-    ]
-};
 
-const DEFAULT_BEHAVIOR_MEMORY = { petCount: 0, chatCount: 0, feedCount: 0 };
+const DEFAULT_BEHAVIOR_MEMORY = { petCount: 0 };
 
 let initialLovePoints = Number.parseInt(localStorage.getItem('lanbao_love_pts') || '5', 10);
 if (Number.isNaN(initialLovePoints)) {
@@ -110,6 +54,10 @@ export const state = {
     windowResizeFrame: null,
     streamingReply: '',
     hasUserBubble: false,
+    // 气泡里这句话是谁（source：'chat' 是蓝宝的回复，'work' 是干活状态的播报，'' 是其他）在什么时候说的。
+    // 干活状态的播报据此决定要不要等一等再开口（见 renderer/work-status.mjs）
+    bubbleShownAt: 0,
+    bubbleSource: '',
     spirit: 100,
     lowEnergyCooldown: false,
     baseWindowHeight: window.innerHeight,
@@ -118,6 +66,20 @@ export const state = {
     lastAutoTalkTime: 0,
     lastTriggeredMinute: '',
     lastCoffeePromptDate: '',
+    currentForm: DEFAULT_FORM_ID,
+    formPinned: false,
+    isDragging: false,
+    isTransforming: false,
+    // 在场状态：active / away / sleep / locked（见 presence.mjs）
+    presence: 'active',
+    // 这一觉是谁让睡的：'presence'（人不在）或 'locked'（锁屏）；手动小憩、没电强制关机时为 null
+    sleepSource: null,
+    lockedWasSleeping: false,
+    // 主进程下发的设置里，渲染层用得到的部分（见 settings.mjs）
+    settings: {
+        voiceBlips: false,
+        doNotDisturb: false
+    },
     chatHistory: [],
     lovePoints: initialLovePoints,
     behaviorMemory: normalizeBehaviorMemory(safeParseJSON(
@@ -125,6 +87,11 @@ export const state = {
         DEFAULT_BEHAVIOR_MEMORY
     ))
 };
+
+// 当前形态的数据：精灵图、台词、界面文案都在里面
+export function getActiveForm() {
+    return getForm(state.currentForm);
+}
 
 export function saveBehavior() {
     localStorage.setItem('lanbao_behavior', JSON.stringify(state.behaviorMemory));

@@ -1,15 +1,13 @@
 import { input } from './dom.mjs';
 import {
-    FISH_LINES,
-    QUOTES,
     isCoffeeTimeWindow,
     state,
+    getActiveForm,
     saveBehavior
 } from './state.mjs';
 import {
     clearActionTimeout,
     pickRandom,
-    playReminderSound,
     returnToIdle,
     setMouseInteractivity,
     showBubble,
@@ -19,41 +17,25 @@ import {
     updateLove,
     updateSpiritUI
 } from './ui.mjs';
+import { shouldStayQuiet } from './presence.mjs';
+import { playPatMotion } from './window-drag.mjs';
+import { workTapLine } from './work-status.mjs';
 
 export function autoTalk() {
     const now = Date.now();
 
     if (now - state.lastAutoTalkTime < 10000) return;
     if (state.isSleeping || state.isThinking || document.activeElement === input) return;
+    // 人不在电脑前，或开了勿扰：不主动碎碎念
+    if (shouldStayQuiet()) return;
 
-    const idleLines = [
-        '等待～～我随时随地在等待～',
-        '其实退一万步来说的话，退一万有点累…',
-        '一只狗切成三块会变成什么样？gogogo～',
-        '快哉快哉，抱你不乖哦～小生不才未得主人宠爱',
-        '北击匈奴，南极企鹅',
-        '节约用驴人人有责'
-    ];
-    const loveHighLines = [
-        '你今天怎么还不夸我…',
-        '我在等你说话~',
-        '对于你的KPI给到夯！',
-        '爱你老己～'
-    ];
-    const complainLines = [
-        '终于上班了，不然总担心要上班',
-        '我现在比以前更有梗了，你想见我吗',
-        '不回信息的是钙',
-        '老板，我想申请精神离职...',
-        '婉拒了哈',
-        '什么时候内耗也能燃脂 就好了'
-    ];
+    const { autoTalk: autoTalkLines } = getActiveForm().lines;
 
-    let pool = idleLines;
+    let pool = autoTalkLines.idle;
     if (state.lovePoints > 45) {
-        pool = pool.concat(loveHighLines);
+        pool = pool.concat(autoTalkLines.loveHigh);
     } else if (state.lovePoints < 20) {
-        pool = complainLines;
+        pool = autoTalkLines.complain;
     }
 
     showBubble(pickRandom(pool), 3000);
@@ -61,8 +43,10 @@ export function autoTalk() {
 }
 
 export function goAction() {
+    const { lines } = getActiveForm();
+
     if (state.isSleeping) {
-        showBubble('别叫了... 真的动不了了...');
+        showBubble(lines.refuse.go);
         return;
     }
 
@@ -71,7 +55,7 @@ export function goAction() {
     switchImg('go');
     state.spirit -= 10;
     updateSpiritUI();
-    showBubble(pickRandom(QUOTES.go));
+    showBubble(pickRandom(lines.quotes.go));
 
     state.actionTimeout = setTimeout(() => {
         state.isGoing = false;
@@ -80,16 +64,15 @@ export function goAction() {
 }
 
 export function eatAction() {
-    state.behaviorMemory.feedCount += 1;
-    saveBehavior();
+    const { lines } = getActiveForm();
 
     if (state.isSleeping) {
-        showBubble('嘴都张不开了，等我睡醒再吃...');
+        showBubble(lines.refuse.eat);
         return;
     }
 
     if (state.behaviorMemory.petCount > 30) {
-        showBubble('你是不是有点太喜欢摸牛马了。');
+        showBubble(lines.petTooMuch);
     }
 
     clearActionTimeout();
@@ -97,7 +80,7 @@ export function eatAction() {
     switchImg('eat');
     state.spirit += 5;
     updateSpiritUI();
-    showBubble(pickRandom(QUOTES.eat));
+    showBubble(pickRandom(lines.quotes.eat));
 
     state.actionTimeout = setTimeout(() => {
         state.isEating = false;
@@ -106,14 +89,16 @@ export function eatAction() {
 }
 
 export function forceSleep() {
+    const { lines } = getActiveForm();
+
     clearActionTimeout();
     state.isEating = false;
     state.isGoing = false;
     state.isThinking = false;
     state.isSleeping = true;
     switchImg('sleep');
-    showBubble('我不行了... 牛马强制关机...', 5000);
-    startSleepRecovery({ spiritStep: 1, wakeSpirit: 20, wakeMessage: '重启成功... 我又是一条好牛马。' });
+    showBubble(lines.forceSleep, 5000);
+    startSleepRecovery({ spiritStep: 1, wakeSpirit: 20, wakeMessage: lines.reboot });
 }
 
 export function handleManualSleep() {
@@ -121,7 +106,7 @@ export function handleManualSleep() {
     clearActionTimeout();
     state.isSleeping = true;
     switchImg('sleep');
-    showBubble(pickRandom(QUOTES.sleep));
+    showBubble(pickRandom(getActiveForm().lines.quotes.sleep));
     startSleepRecovery({ spiritStep: 1.5, maxTicks: 5 });
 }
 
@@ -131,8 +116,9 @@ function randomFishTime() {
 
 function triggerFishEvent() {
     if (state.isSleeping || state.isEating || state.isGoing || state.isThinking) return;
+    if (shouldStayQuiet()) return;
 
-    showBubble(pickRandom(FISH_LINES), 8000);
+    showBubble(pickRandom(getActiveForm().lines.fish), 8000);
     switchImg('serve');
 }
 
@@ -150,31 +136,35 @@ export function checkOfficeTime() {
     const timeStr = `${hours}:${minutes < 10 ? `0${minutes}` : minutes}`;
     const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     const reminderKey = `${todayKey} ${timeStr}`;
+    const { lines } = getActiveForm();
 
     if (isCoffeeTimeWindow(now)) {
         if (!state.isSleeping && !state.isEating && !state.isGoing && !state.isThinking && !state.isHovered) {
             switchImg('coffee');
         }
-
-        if (state.lastCoffeePromptDate !== todayKey) {
-            state.lastCoffeePromptDate = todayKey;
-            showBubble('一起coffee chat吗？', 10000);
-        }
     } else if (state.currentState === 'coffee' && !state.isSleeping && !state.isEating && !state.isGoing && !state.isThinking) {
         returnToIdle();
+    }
+
+    // 人不在电脑前或开了勿扰：只换图，不弹提醒（回到工位时还在咖啡时段的话，提醒会补上）
+    if (shouldStayQuiet()) return;
+
+    if (isCoffeeTimeWindow(now) && state.lastCoffeePromptDate !== todayKey) {
+        state.lastCoffeePromptDate = todayKey;
+        showBubble(lines.office.coffee, 10000);
     }
 
     if (state.lastTriggeredMinute === reminderKey) return;
 
     if (timeStr === '11:30') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble('快 11:30 了，别卷了，该去食堂抢饭了！', 8000);
+        showBubble(lines.office.lunch, 8000);
     } else if (timeStr === '14:30') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble('下午两点半，是牛马最想辞职的时刻...', 8000);
+        showBubble(lines.office.afternoon, 8000);
     } else if (timeStr === '17:00') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble('五点已到！准备好你的战略性撤退了吗？', 10000);
+        showBubble(lines.office.offWork, 10000);
     }
 }
 
@@ -197,7 +187,7 @@ export function handlePetMouseEnter() {
 
     state.isHovered = true;
     switchImg('serve');
-    showBubble(pickRandom(QUOTES.serve));
+    showBubble(pickRandom(getActiveForm().lines.quotes.serve));
 }
 
 export function handlePetMouseLeave() {
@@ -214,19 +204,28 @@ export function handlePetMouseLeave() {
     }, 60000);
 }
 
-export function handleHeartClick() {
-    if (state.isSleeping) return;
-
+// 摸一下：亲密度 +1，说句撒娇的话。line 用于替换撒娇台词（比如有别的 AI 工具在干活时改为汇报进度）
+function petOnce(line) {
     state.behaviorMemory.petCount += 1;
     saveBehavior();
     updateLove(1);
-    showBubble(pickRandom(QUOTES.pet));
+    showBubble(line || pickRandom(getActiveForm().lines.quotes.pet));
     switchImg('serve');
 }
 
-export function handleScheduleAlert(text) {
-    playReminderSound();
-    showBubble(`⏰ ${text}`, 10000);
+export function handleHeartClick() {
+    if (state.isSleeping) return;
+
+    petOnce();
+}
+
+// 轻点身体 = 摸头：和点爱心是同一件事，另外压一下再弹回来。
+// 有别的 AI 工具在干活时，这次轻点改为汇报进度
+export function handlePetTap() {
+    if (state.isSleeping) return;
+
+    playPatMotion();
+    petOnce(workTapLine());
 }
 
 export function startSpiritLoop() {

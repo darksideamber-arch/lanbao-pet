@@ -18,7 +18,8 @@ config.local.json
 
 # Local runtime data
 memory.json
-schedule.json
+settings.json
+workStatus.json
 
 # Logs
 *.log

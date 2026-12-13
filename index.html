@@ -3,7 +3,7 @@
 <head>
 	    <meta charset="UTF-8">
 	    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; connect-src 'self' http: https:; object-src 'none'; base-uri 'none';">
-	    <title>蓝宝猫：牛马社畜版</title>
+	    <title>蓝宝桌宠</title>
 	    <style>
 
 /* ⭐ 全局禁止拖拽和选择（Mac桌宠必须） */
@@ -25,9 +25,24 @@ img {
             --text-dark: #1d1d1f;
             --apple-green:#0bcc0b;
             --apple-gery: #818181;
+            /* 形态主题：气泡色 / 输入框聚焦色、精力条色，由 body[data-form] 按形态覆盖 */
+            --accent: var(--apple-blue);
+            --spirit-color: var(--apple-green);
             
         }
 
+
+        /* 财神爷：红气泡 + 金精力条 */
+        body[data-form="caishen"] {
+            --accent: #E62E2D;
+            --spirit-color: #FFD700;
+        }
+
+        /* 甄嬛传：宫墙蓝气泡 + 金精力条 */
+        body[data-form="zhenhuan"] {
+            --accent: #2A4494;
+            --spirit-color: #FFD700;
+        }
 
 /* 灰色：完全没感情的牛马 */
 .heart-gray { 
@@ -54,7 +69,6 @@ body {
     background: transparent !important;
     height: 100vh; margin: 0; overflow: hidden; 
     font-family: -apple-system, "SF Pro", "Segoe UI", system-ui, sans-serif;
-    will-change: transform;
 }
 
 #pet-container { 
@@ -70,11 +84,11 @@ body {
     pointer-events: auto !important;
 }
 
+/* 待机时不再是无限循环的浮动，改成每隔几秒做一个 1–2 秒的小动作（见 motion.mjs） */
 .pet-main { 
     position: relative; 
     z-index: 20;
     display: flex; flex-direction: column; align-items: center; 
-    animation: float 4s ease-in-out infinite; 
     -webkit-app-region: no-drag;
 }
 
@@ -82,7 +96,6 @@ body {
     display: flex; flex-direction: column; align-items: center; 
     z-index: 30;
     gap: 7px; margin-left: 5px; 
-    animation: float 4s ease-in-out infinite; animation-delay: 0.2s;
     -webkit-app-region: no-drag;
 }
 
@@ -117,16 +130,151 @@ body {
     -webkit-app-region: no-drag;
 }
 
+/* 气泡底色本身是不透明的，之前的毛玻璃模糊看不出效果，却让透明窗口每一帧都要重算，已去掉 */
 .chat-bubble-card {
     padding: 11px 15px;
     box-sizing: border-box;
     border-radius: 20px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+}
+
+/* ===== 想事情：台词后面的三个跳动小点 ===== */
+.thinking-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    vertical-align: baseline;
+}
+
+.thinking-dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: thinking-dot 1.1s ease-in-out infinite;
+}
+
+.thinking-dots i:nth-child(2) { animation-delay: 0.15s; }
+.thinking-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes thinking-dot {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.55; }
+    30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ===== 回复逐字上屏：末尾的闪烁光标 ===== */
+.chat-bubble-card.is-typing #bubble-content::after {
+    content: '';
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: currentColor;
+    animation: typing-caret 0.9s steps(1) infinite;
+}
+
+@keyframes typing-caret {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+}
+
+/* ===== AI 干活状态联动：别的 AI 工具在干活时，蓝宝头顶挂一块工作牌 =====
+   放在气泡上面，不挡住蓝宝；左侧色条区分状态：干活中蓝、等你确认橙、干完了绿、出错了红 */
+.work-badge {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 210px;
+    margin-bottom: 4px;
+    padding: 5px 10px 5px 8px;
+    border-radius: 14px;
+    border-left: 3px solid var(--apple-blue);
+    background: var(--ui-solid-white);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-dark);
+    pointer-events: none;
+    -webkit-app-region: no-drag;
+    animation: work-badge-in 0.22s ease-out;
+}
+
+.work-badge[hidden],
+.work-badge-detail[hidden] {
+    display: none;
+}
+
+.work-badge-icon {
+    flex: none;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.work-badge-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.work-badge-title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.work-badge-status {
+    margin-left: 5px;
+    font-weight: 400;
+    color: var(--apple-gery);
+}
+
+.work-badge-detail {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--apple-gery);
+    word-break: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.work-badge[data-state="waiting"] { border-left-color: #ff9500; }
+.work-badge[data-state="done"] { border-left-color: #34c759; }
+.work-badge[data-state="error"] { border-left-color: #ff3b30; }
+
+/* 等人确认时外面有一圈一明一暗的橙框，提醒你去看。人不在电脑前时不动 */
+.work-badge[data-state="waiting"]::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    bottom: -3px;
+    left: -3px;
+    border: 2px solid #ff9500;
+    border-radius: 17px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+body[data-presence="active"] .work-badge[data-state="waiting"]::after {
+    animation: work-badge-urge 1.8s ease-in-out infinite;
+}
+
+@keyframes work-badge-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.92); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes work-badge-urge {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 0.6; }
 }
 
 #assistant-bubble-card {
-    background: var(--apple-blue);
+    background: var(--accent);
     color: white;
 }
 
@@ -236,6 +384,54 @@ body {
     font-style: italic;
 }
 
+ /* --- 动效层：待机小动作、拖拽反馈、思考轻摇都作用在这里 --- */
+.motion-layer {
+    width: 220px;
+    height: 220px;
+    position: relative;
+    -webkit-app-region: no-drag;
+    /* 挤压拉伸以脚底为支点，像站在地上被捏 */
+    transform-origin: center 88%;
+    transition: transform 0.12s ease-out, filter 0.12s ease-out;
+}
+
+/* 被抓起来：稍微放大一点，并带一圈影子 */
+.motion-layer.is-grabbed {
+    transform: scale(1.06);
+    filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.22));
+}
+
+/* 想事情：身体轻轻摇（只在思考的那几秒里开着） */
+.motion-layer.is-thinking {
+    animation: motion-think-sway 1.8s ease-in-out infinite;
+}
+
+@keyframes motion-think-sway {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-2deg); }
+    75% { transform: rotate(2deg); }
+}
+
+/* 想事情时头顶的 💭 */
+.thought-balloon {
+    position: absolute;
+    top: -14px;
+    right: 6px;
+    font-size: 22px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+
+body[data-thinking="true"] .thought-balloon {
+    animation: thought-float 1.6s ease-in-out infinite;
+}
+
+@keyframes thought-float {
+    0% { opacity: 0; transform: translateY(4px) scale(0.8); }
+    30%, 100% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+
  /* --- 蓝宝显示舞台：固定大小的关键 --- */
 .pet-stage { 
     width: 220px; 
@@ -257,8 +453,6 @@ body.dragging-window .pet-stage {
     opacity:1;
 
     transition:opacity .18s linear;
-
-    will-change:opacity;
 }
 
 /* --- 边界柔和效果：独立出来，不嵌套 --- */
@@ -269,7 +463,8 @@ body.dragging-window .pet-stage {
     -webkit-mask-size: 100% 100%;
 }
 
-#img-coffee {
+/* 咖啡动画只在“喝咖啡”状态下开着，图层隐藏时不白跑 */
+.pet-stage[data-state="coffee"] #img-coffee {
     animation: coffee-sip 2.8s ease-in-out infinite;
     transform-origin: center 75%;
 }
@@ -304,7 +499,7 @@ body.dragging-window .pet-stage {
             resize: none;
         }
 
-        #pet-input:focus { border-color: var(--apple-blue); }
+        #pet-input:focus { border-color: var(--accent); }
         .input-box-wrap {
             position: absolute;
             top: 98%;
@@ -334,9 +529,11 @@ body.dragging-window .pet-stage {
 }
 
         .life-system { background: var(--ui-solid-white); padding: 6px 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        .heart-vibe { font-size: 16px; margin-bottom: 4px; animation: heart-pulse 1.5s infinite; cursor: pointer; }
+        .heart-vibe { font-size: 16px; margin-bottom: 4px; cursor: pointer; }
+        /* 爱心跳动只在侧栏展开时开着 */
+        #pet-container.ui-active .heart-vibe { animation: heart-pulse 1.5s infinite; }
         .spirit-bar-v { width: 6px; height: 40px; background: #f0f0f0; border-radius: 10px; overflow: hidden; position: relative; }
-        #spirit-fill { width: 100%; height: 100%; background: var(--apple-green); position: absolute; bottom: 0; transition: height 0.5s ease, background 0.3s; }
+        #spirit-fill { width: 100%; height: 100%; background: var(--spirit-color); position: absolute; bottom: 0; transition: height 0.5s ease, background 0.3s; }
 
         .side-panel {
             transform: translateX(-10px) scale(0.96);
@@ -350,7 +547,90 @@ body.dragging-window .pet-stage {
         .btn-apple { width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.1); -webkit-app-region: no-drag;}
         .btn-apple:hover { transform: scale(1.1); background: #f9f9f9; }
 
-        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
+        /* ===== 形态切换动效：先缩小淡出，换图后弹回 ===== */
+        .pet-stage.form-transform-out {
+            animation: form-transform-out 0.22s ease-in forwards;
+        }
+        .pet-stage.form-transform-in {
+            animation: form-transform-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        @keyframes form-transform-out {
+            from { transform: scale(1) rotate(0deg); opacity: 1; filter: brightness(1); }
+            to { transform: scale(0.68) rotate(-8deg); opacity: 0.15; filter: brightness(1.8); }
+        }
+        @keyframes form-transform-in {
+            from { transform: scale(0.68) rotate(8deg); opacity: 0.15; filter: brightness(1.8); }
+            to { transform: scale(1) rotate(0deg); opacity: 1; filter: brightness(1); }
+        }
+
+        /* ===== 单图形态（财神爷 / 甄嬛传）：同一张图，用动效区分状态 ===== */
+        body[data-form="caishen"] .pet-layer {
+            -webkit-mask-image: radial-gradient(circle, black 70%, transparent 90%);
+            mask-image: radial-gradient(circle, black 70%, transparent 90%);
+            mask-size: 100% 100%;
+            -webkit-mask-size: 100% 100%;
+        }
+        body[data-form="zhenhuan"] .pet-layer {
+            -webkit-mask-image: radial-gradient(circle, black 60%, transparent 80%);
+            mask-image: radial-gradient(circle, black 60%, transparent 80%);
+            mask-size: 100% 100%;
+            -webkit-mask-size: 100% 100%;
+        }
+        /* 悬停时轻轻摇。待机时的小动作统一交给 motion.mjs，不再无限循环；:not(.hidden) 保证隐藏的图层不白跑动画 */
+        body[data-form="caishen"] .pet-stage[data-state="serve"] .pet-layer:not(.hidden),
+        body[data-form="zhenhuan"] .pet-stage[data-state="serve"] .pet-layer:not(.hidden) {
+            animation: form-idle-sway 4s ease-in-out infinite;
+            transform-origin: center 85%;
+        }
+        body[data-form="caishen"] .pet-stage[data-state="go"] .pet-layer:not(.hidden),
+        body[data-form="zhenhuan"] .pet-stage[data-state="go"] .pet-layer:not(.hidden) {
+            animation: form-go-dash 0.7s ease-in-out infinite;
+            transform-origin: center 85%;
+        }
+        body[data-form="caishen"] .pet-stage[data-state="eat"] .pet-layer:not(.hidden),
+        body[data-form="zhenhuan"] .pet-stage[data-state="eat"] .pet-layer:not(.hidden) {
+            animation: form-eat-nibble 0.55s ease-in-out infinite;
+            transform-origin: center 70%;
+        }
+        body[data-form="caishen"] .pet-stage[data-state="sleep"] .pet-layer,
+        body[data-form="zhenhuan"] .pet-stage[data-state="sleep"] .pet-layer {
+            filter: brightness(0.8) saturate(0.9);
+        }
+
+        /* 睡觉时所有形态都轻轻呼吸：一个周期 6 秒，其中只有约 2 秒在动 */
+        .pet-stage[data-state="sleep"] .pet-layer:not(.hidden) {
+            animation: form-sleep-breathe 6s ease-in-out infinite;
+            transform-origin: center 90%;
+        }
+        @keyframes form-idle-sway { 0%, 100% { transform: rotate(-1deg) scale(1); } 50% { transform: rotate(1deg) scale(1.012); } }
+        @keyframes form-go-dash { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-10px) scale(1.04); } }
+        @keyframes form-eat-nibble { 0%, 100% { transform: scale(1) rotate(0deg); } 25% { transform: scale(1.02) rotate(-1.2deg); } 75% { transform: scale(0.995) rotate(1.2deg); } }
+        @keyframes form-sleep-breathe { 0%, 42%, 100% { transform: scale(1); } 21% { transform: scale(1.03); } }
+
+        /* 锁屏时连状态动画也停掉（人在不在由 presence.mjs 写到 body 上） */
+        body[data-presence="locked"] .pet-layer,
+        body[data-presence="locked"] .motion-layer,
+        body[data-presence="locked"] .thinking-dots i {
+            animation-play-state: paused !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pet-stage.form-transform-out,
+            .pet-stage.form-transform-in,
+            .motion-layer.is-thinking,
+            body[data-thinking="true"] .thought-balloon,
+            #pet-container.ui-active .heart-vibe,
+            .thinking-dots i,
+            .chat-bubble-card.is-typing #bubble-content::after,
+            .work-badge { animation: none; }
+
+            /* 闪烁的提示框改成常亮的细框，提示作用还在，只是不再动 */
+            body[data-presence="active"] .work-badge[data-state="waiting"]::after {
+                animation: none;
+                opacity: 0.6;
+            }
+        }
+
         @keyframes heart-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
         @keyframes coffee-sip {
             0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
@@ -359,10 +639,18 @@ body.dragging-window .pet-stage {
         }
     </style>
 </head>
-<body>
+<body data-form="lanbao" data-presence="active" data-thinking="false">
 
     <div id="pet-container">
         <div class="pet-main" id="pet-face">
+            <!-- AI 干活状态联动：别的 AI 工具在干活时，头顶挂一块工作牌（见 renderer/work-status.mjs） -->
+            <div class="work-badge" id="work-badge" data-state="idle" hidden>
+                <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
+                <span class="work-badge-text">
+                    <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-status" id="work-badge-status"></span></span>
+                    <span class="work-badge-detail" id="work-badge-detail"></span>
+                </span>
+            </div>
             <div id="chat-bubble-container">
                 <div id="user-bubble-card" class="chat-bubble-card">
                     <div id="user-bubble-content-wrap">
@@ -375,16 +663,19 @@ body.dragging-window .pet-stage {
                     </div>
                 </div>
             </div>
-            <div class="pet-stage">
-                <img src="horse_idle.png" id="img-idle" class="pet-layer">
-<img src="horse_serve.png" id="img-serve" class="pet-layer hidden">
-<img src="pet_coffee.png" id="img-coffee" class="pet-layer hidden">
-<img src="horse_go.png" id="img-go" class="pet-layer hidden">
-<img src="horse_eat.png" id="img-eat" class="pet-layer hidden">
-<img src="horse_sleep.png" id="img-sleep" class="pet-layer hidden">
+            <div class="motion-layer">
+                <div class="thought-balloon" aria-hidden="true">💭</div>
+                <div class="pet-stage" data-state="idle">
+                    <img src="assets/sprites/pet_idle.webp" id="img-idle" class="pet-layer">
+                    <img src="assets/sprites/pet_wait.webp" id="img-serve" class="pet-layer hidden">
+                    <img src="assets/sprites/pet_wait.webp" id="img-coffee" class="pet-layer hidden">
+                    <img src="assets/sprites/pet_fly.webp" id="img-go" class="pet-layer hidden">
+                    <img src="assets/sprites/pet_eat.webp" id="img-eat" class="pet-layer hidden">
+                    <img src="assets/sprites/pet_sleep.webp" id="img-sleep" class="pet-layer hidden">
+                </div>
             </div>
             <div class="input-box-wrap ui-element">
-                <textarea id="pet-input" rows="1" placeholder="输入梦想，牛马帮你删掉～"></textarea>
+                <textarea id="pet-input" rows="1" placeholder="来聊个五毛钱的天吧～"></textarea>
             </div>
         </div>
 
@@ -393,9 +684,10 @@ body.dragging-window .pet-stage {
                 <div class="heart-vibe" id="heart-icon">❤️</div>
                 <div class="spirit-bar-v"><div id="spirit-fill"></div></div>
             </div>
-            <button class="btn-apple" id="sleep-btn" title="强制待机">💤</button>
-            <button class="btn-apple" id="eat-btn" title="投喂草料">🍚</button>
-            <button class="btn-apple" id="go-btn" title="GOGOGO">🚀</button>
+            <button class="btn-apple" id="sleep-btn" title="小憩">💤</button>
+            <button class="btn-apple" id="eat-btn" title="干饭">🍱</button>
+            <button class="btn-apple" id="go-btn" title="起飞">🪁</button>
+            <button class="btn-apple" id="form-btn" title="变身：现在是蓝宝">🎭</button>
         </div>
     </div>
     <script src="renderer.js"></script>

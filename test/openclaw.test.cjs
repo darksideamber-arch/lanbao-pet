@@ -52,7 +52,6 @@ test('openclaw request builder includes headers and payload fields', () => {
         sessionKey: 'session-1',
         messageChannel: 'desktop',
         user: 'lanbao',
-        enableLocalTools: true,
         maxTokens: 320
     };
 
@@ -60,8 +59,6 @@ test('openclaw request builder includes headers and payload fields', () => {
     const payload = buildOpenClawPayload(
         config,
         [{ role: 'user', content: 'ping' }],
-        [{ type: 'function', function: { name: 'search_web' } }],
-        'auto',
         { stream: true, temperature: 0.4 }
     );
     const request = buildOpenClawChatRequest(config, [{ role: 'user', content: 'ping' }]);
@@ -77,7 +74,8 @@ test('openclaw request builder includes headers and payload fields', () => {
     assert.equal(payload.max_tokens, 320);
     assert.equal(payload.stream, true);
     assert.equal(payload.temperature, 0.4);
-    assert.ok(Array.isArray(payload.tools));
+    assert.equal('tools' in payload, false, '桌宠不再向网关声明任何本地工具');
+    assert.equal('tool_choice' in payload, false);
 
     assert.equal(request.url, 'http://127.0.0.1:25926/v1/chat/completions');
     assert.equal(request.init.method, 'POST');

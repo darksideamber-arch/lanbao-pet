@@ -1,0 +1,102 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const {
+    DEFAULT_SETTINGS,
+    IDLE_SLEEP_OPTIONS,
+    SCALE_MAX,
+    SCALE_MIN,
+    SCALE_OPTIONS,
+    loadSettings,
+    normalizeSettings,
+    saveSettings
+} = require('../settings');
+
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+
+// 设置文件写到临时目录，不碰真实数据，也不落进源码目录
+function withTempDataDir(run) {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lanbao-settings-'));
+    const previous = process.env.LANBAO_DATA_DIR;
+    process.env.LANBAO_DATA_DIR = dataDir;
+
+    try {
+        return run(dataDir);
+    } finally {
+        if (previous === undefined) {
+            delete process.env.LANBAO_DATA_DIR;
+        } else {
+            process.env.LANBAO_DATA_DIR = previous;
+        }
+        fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+}
+
+test('settings fall back to defaults when nothing has been saved', () => {
+    withTempDataDir(() => {
+        assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
+    });
+    assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+    assert.deepEqual(normalizeSettings('garbage'), DEFAULT_SETTINGS);
+});
+
+test('scale snaps to the allowed steps and stays inside the range', () => {
+    assert.equal(normalizeSettings({ scale: 1.3 }).scale, 1.25);
+    assert.equal(normalizeSettings({ scale: 0.2 }).scale, SCALE_MIN);
+    assert.equal(normalizeSettings({ scale: 9 }).scale, SCALE_MAX);
+    assert.equal(normalizeSettings({ scale: 'abc' }).scale, DEFAULT_SETTINGS.scale);
+    assert.deepEqual(SCALE_OPTIONS, [0.75, 1, 1.25, 1.5]);
+});
+
+test('idle sleep snaps to the nearest option, and "never" must be chosen explicitly', () => {
+    assert.equal(normalizeSettings({ idleSleepMinutes: 7 }).idleSleepMinutes, 5);
+    assert.equal(normalizeSettings({ idleSleepMinutes: 12 }).idleSleepMinutes, 10);
+    assert.equal(normalizeSettings({ idleSleepMinutes: 0 }).idleSleepMinutes, 0);
+    assert.equal(normalizeSettings({ idleSleepMinutes: -5 }).idleSleepMinutes, 3);
+    assert.equal(normalizeSettings({ idleSleepMinutes: 'soon' }).idleSleepMinutes, DEFAULT_SETTINGS.idleSleepMinutes);
+    assert.deepEqual(IDLE_SLEEP_OPTIONS, [3, 5, 10, 0]);
+});
+
+test('toggles only accept real booleans', () => {
+    const normalized = normalizeSettings({ doNotDisturb: 'yes', voiceBlips: 1, openAtLogin: true });
+
+    assert.equal(normalized.doNotDisturb, false);
+    assert.equal(normalized.voiceBlips, false);
+    assert.equal(normalized.openAtLogin, true);
+});
+
+test('AI work status linking is on by default and can be switched off', () => {
+    assert.equal(DEFAULT_SETTINGS.workStatus, true, '默认开启：装好后接上 hook 就能用');
+    assert.equal(normalizeSettings({}).workStatus, true);
+    assert.equal(normalizeSettings({ workStatus: false }).workStatus, false);
+    assert.equal(normalizeSettings({ workStatus: 'off' }).workStatus, true, '只认真正的布尔值');
+
+    withTempDataDir(() => {
+        saveSettings({ workStatus: false });
+        assert.equal(loadSettings().workStatus, false, '关掉之后重启还是关着的');
+    });
+});
+
+test('saving merges with what is already saved and writes settings.json', () => {
+    withTempDataDir((dataDir) => {
+        saveSettings({ voiceBlips: true });
+        const saved = saveSettings({ idleSleepMinutes: 10 });
+
+        assert.deepEqual(saved, { ...DEFAULT_SETTINGS, voiceBlips: true, idleSleepMinutes: 10 });
+        assert.deepEqual(
+            JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')),
+            saved
+        );
+        assert.deepEqual(loadSettings(), saved);
+    });
+});
+
+test('settings never get written into the source directory', () => {
+    withTempDataDir(() => {
+        saveSettings({ scale: 1.5 });
+    });
+
+    assert.equal(fs.existsSync(path.join(PROJECT_ROOT, 'settings.json')), false);
+});

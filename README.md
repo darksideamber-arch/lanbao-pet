@@ -2,23 +2,51 @@
 
 一个基于 Electron 的桌面宠物助手，支持：
 
-- OpenClaw 聊天接入
+- OpenClaw 聊天接入（流式回复，逐字上屏）
 - 本地记忆
-- 本地日程提醒
 - 桌宠状态和简单互动
+- 四种形态：蓝宝（默认）、财神爷、牛马、甄嬛传，自动或手动切换
+- 拖拽物理（惯性、回弹、贴边）和轻点摸头
+- 在场感知：发呆、睡着回血、锁屏全停、回来问好
+- 菜单栏托盘、快捷键、缩放、勿扰模式、念白音效
 
 如果你想看面向使用者的说明，可以直接看 [使用说明.md](./使用说明.md)。
 
 ## 目录说明
 
-- `main.js`: Electron 主进程，负责 OpenClaw 请求、IPC、日程检查
-- `renderer.js`: 渲染层入口
-- `renderer/`: 渲染层模块，拆分为状态、DOM、UI、聊天动作、桌宠动作、壳层事件和拖拽逻辑
-- `preload.js`: 安全 IPC 桥
-- `index.html`: 页面结构和样式
+主进程：
+
+- `main.js`: Electron 主进程，负责 OpenClaw 请求、窗口、托盘、快捷键和 IPC
+- `personas.js`: 四种形态的 AI 人设，主进程聊天时按当前形态取用
+- `settings.js`: 设置的默认值、校验和读写
+- `presence.js`: 在场判定，只读系统空闲时长和锁屏 / 合盖事件
+- `drag-physics.js` / `window-motion.js`: 拖拽的惯性、回弹、贴边。前者是纯计算，后者在主进程轮询光标驱动窗口
+- `menus.js` / `tray.js`: 托盘菜单与右键菜单。前者是纯数据模板，后者把它变成真正的菜单
 - `memory.js`: 本地记忆读写和检索
-- `scheduler.js`: 本地日程解析和轮询提醒
 - `storage.js`: 本地 JSON 存储封装
+- `preload.js`: 安全 IPC 桥
+
+渲染层：
+
+- `index.html`: 页面结构和样式
+- `renderer.js` / `renderer/app.mjs`: 渲染层入口
+- `renderer/`: 渲染层模块
+  - 状态与界面：`state.mjs`、`dom.mjs`、`ui.mjs`、`events.mjs`、`ui-shell-events.mjs`
+  - 形态：`forms.mjs`（数据）、`form-switcher.mjs`（自动 / 手动切换）
+  - 聊天：`chat-actions.mjs`（动作）、`typewriter.mjs`（逐字上屏的节奏）、`blips.mjs`（念白音效）
+  - 桌宠动作与交互：`pet-actions.mjs`、`window-drag.mjs`（轻点 / 拖拽的区分与视觉反馈）
+  - 动效：`idle-motion.mjs`（待机小动作的数据与规则）、`motion.mjs`（把它们播出来）
+  - 在场与设置：`presence.mjs`、`settings.mjs`
+
+素材与脚本：
+
+- `assets/source/`: 原图留档（PNG），不参与运行，也不会被打进安装包
+- `assets/sprites/`: 运行时用的 WebP（最长边 768px），由 `npm run sprites` 生成
+- `assets/tray/`: 托盘图标，由 `npm run tray-icon` 生成
+- `scripts/`: 素材与图标脚本
+
+配置：
+
 - `config.example.json`: 配置模板
 - `config.local.json`: 本地实际配置
 
@@ -27,6 +55,7 @@
 - Node.js 18+
 - npm
 - Electron 28
+- Python 3 + Pillow + numpy（只在重新生成素材和图标时需要）
 
 ## 安装
 
@@ -55,8 +84,7 @@ cp config.example.json config.local.json
   "openclawBackendModel": "",
   "openclawSessionKey": "",
   "openclawMessageChannel": "",
-  "openclawUser": "",
-  "openclawEnableLocalTools": false
+  "openclawUser": ""
 }
 ```
 
@@ -71,9 +99,8 @@ cp config.example.json config.local.json
 - `openclawTarget` 填 OpenClaw 的 agent target，例如 `openclaw/default` 或 `openclaw/<agentId>`
 - `openclawBackendModel` 才是底层 provider/model 覆盖，例如 `openai/gpt-5.4` 或 `qwen3.5-plus`
 - `openclawGatewayToken` 对应 Gateway 的 bearer token 或 password
-- `openclawEnableLocalTools` 只控制桌宠本地的搜索/记日程桥接，不影响 OpenClaw 网关自身的工具能力
 - 如果你误把底层模型名填进 `openclawTarget`，当前版本会自动按 backend override 处理，但更推荐显式写到 `openclawBackendModel`
-- 旧字段 `openclawAuthToken`、`openclawModel`、`openclawEnableToolCalls` 仍兼容，但更推荐用上面这组新名字
+- 旧字段 `openclawAuthToken`、`openclawModel` 仍兼容，但更推荐用上面这组新名字
 
 ## OpenClaw 要求
 
@@ -92,11 +119,18 @@ cp config.example.json config.local.json
 注意：
 
 - 有些 OpenClaw 部署上，`GET /v1/models` 可能不存在，或者返回控制台页面而不是 JSON
-- 项目当前直接用 `POST /v1/chat/completions` 做启动自检，更适合这类部署
+- 蓝宝只在对话时调用 `POST /v1/chat/completions`，不依赖 `/v1/models`
 
 ## 启动
 
 ```bash
+npm start
+```
+
+如果启动后窗口没出现、进程直接退出，先看终端环境里有没有 `ELECTRON_RUN_AS_NODE`。一些编辑器的内置终端会带上它，Electron 会被当成普通 Node 运行。去掉再启动：
+
+```bash
+unset ELECTRON_RUN_AS_NODE
 npm start
 ```
 
@@ -106,6 +140,111 @@ npm start
 npm run dev
 ```
 
+## 形态说明
+
+蓝宝默认是本体形态，会偶尔变成财神爷、牛马或甄嬛传，过几分钟再变回来。
+
+| 形态 | 图片 | 气泡配色 | AI 人设 |
+|---|---|---|---|
+| 蓝宝（默认） | 5 张状态图 | 蓝 | 傲娇毒舌的蓝宝猫，结尾“喵” |
+| 财神爷 | 1 张 | 红，金精力条 | 喜庆招财的财神猫 |
+| 牛马 | 5 张 + 咖啡 | 蓝 | 社畜牛马 |
+| 甄嬛传 | 1 张 | 宫墙蓝，金精力条 | 宫廷甄嬛风，半文言 |
+
+- 自动切换：本体停留 3-6 分钟后随机变成一个其他形态，保持 2-4 分钟再变回；睡觉、思考、正在输入时不会打断
+- 手动切换：侧栏“变身”按钮或右键菜单的“变身一次”，按 蓝宝 → 财神爷 → 牛马 → 甄嬛传 轮换；手动选中的形态会固定，变回蓝宝后恢复自动切换
+- 财神爷和甄嬛传目前各只有一张图，睡觉、吃饭、冲刺等状态用同一张图加动效区分
+
+要改内容时：
+
+- 台词、按钮文案、精灵图映射、自动切换节奏：`renderer/forms.mjs`
+- AI 人设和兜底回复：`personas.js`
+
+## 交互与日常使用
+
+更细的说明见 [使用说明.md](./使用说明.md)，这里只列实现上的要点。
+
+拖拽与轻点：
+
+- 按住蓝宝主体可以拖动。渲染层只报告“按下 / 松开”，窗口移动和松手后的惯性、回弹、贴边都在主进程（`window-motion.js`）：不受页面节流影响，缩放后坐标也不会错位
+- 松手后有惯性，撞到屏幕边缘会回弹并朝那个方向压扁，甩出去时沿运动方向拉伸；离边缘 10px 内自动贴边；拖动过程中窗口至少露出 60px
+- 按住不到 400ms 且位移不到 6px 算“轻点”，等于摸头：亲密度 +1、说一句撒娇台词、身体压一下再弹回来
+
+等回复与上屏：
+
+- 等回复时头顶出现 💭、气泡里的台词后面跟三个小点、身体轻轻摇；第一个字到达就收起
+- 回复逐字上屏，速度有下限（每秒 45 个字），落后越多显示越快；流结束后剩下的字改成线性放完，一定在 2.5 秒内结束
+- 点一下气泡：剩下的字立刻全部显示，之后 3 秒内不会自动收起
+- 上屏过程中只显示到一半的 Markdown 标记会被补齐，不会露出 `**` 或反引号
+
+在场感知（`presence.js` + `renderer/presence.mjs`）：
+
+- 只读系统的空闲时长和锁屏 / 合盖事件，不装键盘钩子，也不记录按键内容
+- 空闲 90 秒进入发呆（away）：不再主动碎碎念、不做待机小动作
+- 空闲超过“离开后睡着”的设定后睡着回血（sleep），回满也不自己醒，等人回来叫醒
+- 锁屏或合盖（locked）：换成睡姿、动画全停；解锁后先按“人在”处理 30 秒
+- 回到工位后叫醒并说一句“回来问好”
+- 主进程每 10 秒报告一次在场状态，渲染层的处理是幂等的：被打断的动作会在下一个周期补上
+
+待机小动作：
+
+- 每隔 5–12 秒做一个 0.9–1.6 秒的小动作（呼吸、摇摆、小跳、歪头），其余时间完全静止
+- 取代了原来的无限循环浮动动画。隐藏的图层不跑状态动画，气泡的毛玻璃模糊也已去掉
+- 系统开了“减弱动态效果”时不播
+
+托盘、菜单与快捷键：
+
+- 菜单栏托盘：显示 / 隐藏、大小、勿扰模式、念白音效、离开后睡着、开机自启、退出
+- 右键菜单：变身一次、大小、勿扰模式、念白音效、离开后睡着、显示 / 隐藏、退出
+- `⌘⇧9`（Windows / Linux 为 `Ctrl+Shift+9`）显示或隐藏蓝宝
+- 大小有 75% / 100% / 125% / 150% 四档，缩放时保持底边和水平中心不动
+- 开机自启只在打包后的 app 里可改：开发模式下系统登记的会是 Electron 自己
+- 有托盘之后蓝宝不在程序坞和 `⌘Tab` 里出现
+
+其他：
+
+- 只允许运行一个蓝宝：再点一次图标只是把已有的那只叫出来
+- 窗口平时不可聚焦，点蓝宝、拖蓝宝都不会把编辑器的键盘焦点抢走；只在点输入框要打字时临时拿焦点，失焦后归还
+- 勿扰模式：不主动碎碎念、不做时段提醒、人回来也不问好；聊天不受影响
+- 念白音效：回复上屏时每 3 个字响一声很短的音节（不是朗读），四种形态的音高和音色不同，默认关闭
+- 窗口高度跟着气泡走，气泡消失后回到基础高度
+
+## 设置文件
+
+托盘和右键菜单里改的设置，保存在 Electron `userData` 目录下的 `settings.json`：
+
+```json
+{
+  "scale": 1,
+  "openAtLogin": false,
+  "voiceBlips": false,
+  "doNotDisturb": false,
+  "idleSleepMinutes": 5
+}
+```
+
+- `scale`：大小，0.75 / 1 / 1.25 / 1.5 四档
+- `openAtLogin`：开机自启，只在打包后的 app 里生效
+- `voiceBlips`：念白音效
+- `doNotDisturb`：勿扰模式
+- `idleSleepMinutes`：离开多久后睡着，3 / 5 / 10 分钟，`0` 表示从不
+
+也可以手改。不合法的值会被拉回最接近的合法档位（“从不”需要显式写 `0`）。
+
+## 素材
+
+运行时用的是 `assets/sprites/` 下的 WebP：13 张，最长边 768px，共约 1.3MB。`assets/source/` 下的 PNG 原图只作留档。
+
+改了原图之后重新生成：
+
+```bash
+npm run sprites      # 原图 -> assets/sprites/*.webp
+npm run tray-icon    # 从原图裁出托盘图标 -> assets/tray/
+npm run icons        # 打包用的应用图标 -> build/
+```
+
+`optimize-sprites.py` 缩放时按预乘 alpha 处理，透明边缘不会发黑。托盘图标用的是彩色头部：单色模板图在菜单栏上只是一个剪影，认不出是蓝宝。`npm run icons` 用的是 macOS 自带的 `sips` 和 `iconutil`。
+
 ## 检查
 
 语法检查：
@@ -114,11 +253,13 @@ npm run dev
 npm run check
 ```
 
-生成图标资源：
+单元测试：
 
 ```bash
-npm run icons
+npm test
 ```
+
+测试需要用临时数据目录时，设置 `LANBAO_DATA_DIR`，并在撤掉环境变量之前调用 `memory.js` 导出的 `disposeMemoryForTests()`，否则记忆模块的防抖定时器会把测试数据写进源码目录。
 
 ## 打包
 
@@ -149,9 +290,10 @@ npm run dist:linux
 
 说明：
 
-- 已提供 `npm run icons`，默认会用 `horse_idle.png` 生成打包图标资源
+- 已提供 `npm run icons`，默认会用 `assets/source/pet_idle.png`（蓝宝本体）生成打包图标资源
 - 当前 mac 打包是本地 ad-hoc 签名，未接入 notarization
 - `config.local.json` 不会被带进打包产物
+- `assets/source/` 也不会被打进安装包，只有 `assets/sprites/` 和 `assets/tray/` 会
 
 如果要手动测试 OpenClaw：
 
@@ -171,11 +313,16 @@ curl -X POST http://你的服务器IP:18789/v1/chat/completions \
 ## 当前实现说明
 
 - 聊天历史只保留最近几轮，避免上下文无限增长
-- 本地记忆和日程默认写到 Electron `userData` 目录
+- 本地记忆默认写到 Electron `userData` 目录，设置写在同一目录的 `settings.json`
 - 如果检测到旧的源码目录数据文件，会兼容读取
+- 回复的等待时间主要取决于网关的首字延迟，前端能做的是等的时候有表演、来了之后有节奏
+
+## 已知限制
+
+- 蓝宝只显示在它所在的桌面空间（Space），不会跟着你切换到其他空间
+- 目前只在 macOS 上验证过。Linux 上托盘需要 libappindicator，Wayland 下全局快捷键可能不生效，这两点未实测
 
 ## 后续建议
 
-- 补一个真正的测试脚本，而不只是语法检查
-- `renderer/` 还能继续按功能再细拆，比如把聊天和桌宠动作继续分目录
+- 模块之间靠字段名交接（比如上屏控制器和它的调用方），纯 JavaScript 下名字写错只能靠跑起来发现。建议给渲染层补 JSDoc 类型标注并打开 `tsc --checkJs`，放进 `npm run check`
 - 如果准备长期维护，建议补打包脚本和发布流程
