@@ -114,7 +114,7 @@ test('平台图标用的是各应用的真实 logo 文件，而不是 emoji', ()
     for (const file of ['assets/agents/deepseek-harness.png', 'assets/agents/codex.png', 'assets/agents/workbuddy.png']) {
         assert.ok(fs.existsSync(path.join(PROJECT_ROOT, file)), `缺少图标资源 ${file}`);
     }
-    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*14px/, '顶部图标尺寸');
+    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*18px/, '顶部图标尺寸');
     assert.ok(source.includes('work-badge-agent-logo'), '渲染时要画 <img> 图标');
     assert.ok(source.includes('item.platformLogo'), '分栏行也要用 logo');
 });
