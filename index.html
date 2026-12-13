@@ -497,26 +497,32 @@ body {
 .work-badge-pulse {
     position: absolute;
     left: 10px;
+    right: 10px;
     bottom: 0;
-    width: 26px;
     height: 2px;
     border-radius: 2px;
     background: var(--state-working);
     opacity: 0;
+    transform: scaleX(0);
     transform-origin: left center;
     pointer-events: none;
 }
 
-/* 收到上报时闪一下，不整条推进，避免抢注意力 */
+/* 收到一次上报、或者一件活刚结束，整条从左跑到右再淡出 */
 .work-badge-pulse.is-pulsing {
-    animation: work-badge-pulse 900ms var(--ease-out);
+    animation: work-badge-pulse 1.8s var(--ease-out) forwards;
 }
 
 @keyframes work-badge-pulse {
-    0% { opacity: 0; transform: scaleX(0.4); }
-    25% { opacity: 0.85; transform: scaleX(1); }
+    0% { opacity: 0.9; transform: scaleX(0); }
+    80% { opacity: 0.55; transform: scaleX(1); }
     100% { opacity: 0; transform: scaleX(1); }
 }
+
+/* 心跳条颜色跟着整块牌子的状态走 */
+.work-badge[data-state="waiting"] .work-badge-pulse { background: var(--state-waiting); }
+.work-badge[data-state="done"] .work-badge-pulse { background: var(--apple-blue); }
+.work-badge[data-state="error"] .work-badge-pulse { background: var(--state-error); }
 
 /* 等人确认的行：整行可点，右侧给「去确认 ›」 */
 .work-badge-list-row.is-actionable {

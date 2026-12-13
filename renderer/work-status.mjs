@@ -370,7 +370,9 @@ function pulseWorkBadge() {
 
     const jobs = Array.isArray(latest?.jobs) ? latest.jobs : [];
     const busy = jobs.some((job) => job.state === 'working' || job.state === 'waiting');
-    if (!busy) {
+    // 没有任何活，并且也不是刚结束的结果：不跑
+    const justFinished = jobs.some((job) => job.state === 'done' || job.state === 'error');
+    if (!busy && !justFinished) {
         workBadgePulse.classList.remove('is-pulsing');
         return;
     }
@@ -396,6 +398,8 @@ export function applyWorkAnnouncement(announcement) {
 
     pending.add(kind);
     flushWorkAnnouncements();
+    // 开工、等人、干完、出错都提示一下（尤其"干完"这一刻，状态快照里已经没活跃任务了）
+    pulseWorkBadge();
 }
 
 // 你回到电脑前了。不在的时候攒下了要播报的事，就先用“你不在的时候……”补报一句

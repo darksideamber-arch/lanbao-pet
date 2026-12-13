@@ -260,8 +260,11 @@ test('工作牌底部有心跳条：每次上报都重放一次，表示"刚刚�
 
     assert.ok(html.includes('id="work-badge-pulse"'), '要有心跳条元素');
     assert.match(html, /\.work-badge-pulse\.is-pulsing\s*\{[^}]*animation:/, '要有重放动画');
+    assert.match(html, /\.work-badge-pulse\s*\{[^}]*right:\s*10px/, '心跳条要横贯整条牌子');
+    assert.match(html, /@keyframes work-badge-pulse[\s\S]*?scaleX\(1\)/, '要跑到整条');
     assert.match(html, /@keyframes work-badge-pulse/, '要有心跳关键帧');
     assert.ok(source.includes('pulseWorkBadge()'), '每次状态上报要触发心跳');
+    assert.ok(source.includes('justFinished'), '任务完成时也要提示一下');
     assert.ok(source.includes('ELAPSED_REFRESH_MS = 1000'), '耗时按秒刷新');
 });
 
