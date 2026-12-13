@@ -279,7 +279,7 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
 /**
  * 现在能不能为干活状态开口说话。
  * 下面任何一种情况都先不说，等有空了再补：人不在电脑前、开了勿扰、蓝宝自己在忙
- * （想事情、回复还没显示完、吃饭、起飞、正在变身、被拖着）、你正在给蓝宝打字、气泡里还显示着别的话。
+ * （想事情、回复还没显示完、吃饭、正在变身、被拖着）、你正在给蓝宝打字、气泡里还显示着别的话。
  */
 export function canAnnounceWork(view) {
     return Boolean(view)

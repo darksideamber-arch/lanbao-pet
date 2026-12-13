@@ -34,7 +34,6 @@ export const layers = {
     idle: document.getElementById('img-idle'),
     serve: document.getElementById('img-serve'),
     coffee: document.getElementById('img-coffee'),
-    go: document.getElementById('img-go'),
     eat: document.getElementById('img-eat'),
     sleep: document.getElementById('img-sleep')
 };
