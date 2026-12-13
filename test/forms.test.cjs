@@ -11,7 +11,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 // forms.mjs 是不依赖 DOM 的纯数据模块，可以直接动态 import
 const forms = import(pathToFileURL(path.join(PROJECT_ROOT, 'renderer/forms.mjs')).href);
 
-const QUOTE_KEYS = ['idle', 'serve', 'eat', 'sleep', 'go', 'pet'];
+const QUOTE_KEYS = ['idle', 'serve', 'eat', 'sleep', 'pet'];
 const AUTO_TALK_KEYS = ['idle', 'loveHigh', 'complain'];
 const LINE_ARRAYS = ['transformIn', 'back', 'thinking', 'fish', 'tired'];
 const LINE_STRINGS = [
@@ -20,7 +20,6 @@ const LINE_STRINGS = [
     'petTooMuch',
     'forceSleep',
     'reboot',
-    'refuse.go',
     'refuse.eat',
     'refuse.chat',
     'office.coffee',
@@ -82,7 +81,7 @@ test('every form carries the full set of lines and labels the renderer reads', a
         assert.ok(form.heartIcon, `${formId} 缺少爱心图标`);
         assert.ok(form.inputPlaceholder, `${formId} 缺少输入框占位文案`);
 
-        ['sleep', 'eat', 'go'].forEach((action) => {
+        ['sleep', 'eat'].forEach((action) => {
             assert.ok(form.buttons[action]?.icon, `${formId} 缺少 ${action} 按钮图标`);
             assert.ok(form.buttons[action]?.title, `${formId} 缺少 ${action} 按钮提示`);
         });
@@ -126,7 +125,6 @@ test('niuma keeps the original main-line lines verbatim', async () => {
         '电量过低... 感觉随时要当场去世...',
         '老板，我想申请精神离职...'
     ]);
-    assert.equal(lines.refuse.go, '别叫了... 真的动不了了...');
     assert.equal(lines.refuse.eat, '嘴都张不开了，等我睡醒再吃...');
     assert.equal(lines.refuse.chat, '（呼噜中...睡得很死，完全不想理你）');
     assert.equal(lines.petTooMuch, '你是不是有点太喜欢摸牛马了。');
@@ -143,7 +141,6 @@ test('niuma keeps the original main-line lines verbatim', async () => {
         idle: 'assets/sprites/horse_idle.webp',
         serve: 'assets/sprites/horse_serve.webp',
         coffee: 'assets/sprites/pet_coffee.webp',
-        go: 'assets/sprites/horse_go.webp',
         eat: 'assets/sprites/horse_eat.webp',
         sleep: 'assets/sprites/horse_sleep.webp'
     });

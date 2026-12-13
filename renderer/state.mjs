@@ -43,7 +43,6 @@ export const state = {
     isSleeping: false,
     isThinking: false,
     isEating: false,
-    isGoing: false,
     isHovered: false,
     leaveTimer: null,
     currentState: 'idle',

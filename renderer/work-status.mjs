@@ -109,7 +109,6 @@ function canSpeak(now) {
         isThinking: state.isThinking,
         isTyping: isTyping(),
         isEating: state.isEating,
-        isGoing: state.isGoing,
         isTransforming: state.isTransforming,
         isDragging: state.isDragging,
         isInputFocused: document.activeElement === input,

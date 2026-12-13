@@ -1,7 +1,6 @@
 import {
     eatButton,
     formButton,
-    goButton,
     heartIcon,
     input,
     layers,
@@ -89,7 +88,6 @@ function applyForm(formId) {
     input.placeholder = form.inputPlaceholder;
     setButtonLabel(sleepButton, form.buttons.sleep);
     setButtonLabel(eatButton, form.buttons.eat);
-    setButtonLabel(goButton, form.buttons.go);
     formButton.title = `变身：现在是${form.name}`;
 }
 

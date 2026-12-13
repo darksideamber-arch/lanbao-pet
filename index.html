@@ -619,14 +619,6 @@ body.dragging-window .pet-stage {
     transition:opacity .18s linear;
 }
 
-/* --- 边界柔和效果：独立出来，不嵌套 --- */
- #img-go {
-    -webkit-mask-image: radial-gradient(circle, black 60%, transparent 80%);
-    mask-image: radial-gradient(circle, black 60%, transparent 80%);
-    mask-size: 100% 100%;
-    -webkit-mask-size: 100% 100%;
-}
-
 /* 咖啡动画只在“喝咖啡”状态下开着，图层隐藏时不白跑 */
 .pet-stage[data-state="coffee"] #img-coffee {
     animation: coffee-sip 2.8s ease-in-out infinite;
@@ -776,11 +768,6 @@ body.dragging-window .pet-stage {
             animation: form-idle-sway 4s ease-in-out infinite;
             transform-origin: center 85%;
         }
-        body[data-form="caishen"] .pet-stage[data-state="go"] .pet-layer:not(.hidden),
-        body[data-form="zhenhuan"] .pet-stage[data-state="go"] .pet-layer:not(.hidden) {
-            animation: form-go-dash 0.7s ease-in-out infinite;
-            transform-origin: center 85%;
-        }
         body[data-form="caishen"] .pet-stage[data-state="eat"] .pet-layer:not(.hidden),
         body[data-form="zhenhuan"] .pet-stage[data-state="eat"] .pet-layer:not(.hidden) {
             animation: form-eat-nibble 0.55s ease-in-out infinite;
@@ -797,7 +784,6 @@ body.dragging-window .pet-stage {
             transform-origin: center 90%;
         }
         @keyframes form-idle-sway { 0%, 100% { transform: rotate(-1deg) scale(1); } 50% { transform: rotate(1deg) scale(1.012); } }
-        @keyframes form-go-dash { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-10px) scale(1.04); } }
         @keyframes form-eat-nibble { 0%, 100% { transform: scale(1) rotate(0deg); } 25% { transform: scale(1.02) rotate(-1.2deg); } 75% { transform: scale(0.995) rotate(1.2deg); } }
         @keyframes form-sleep-breathe { 0%, 42%, 100% { transform: scale(1); } 21% { transform: scale(1.03); } }
 
@@ -869,7 +855,6 @@ body.dragging-window .pet-stage {
                     <img src="assets/sprites/pet_idle.webp" id="img-idle" class="pet-layer">
                     <img src="assets/sprites/pet_wait.webp" id="img-serve" class="pet-layer hidden">
                     <img src="assets/sprites/pet_wait.webp" id="img-coffee" class="pet-layer hidden">
-                    <img src="assets/sprites/pet_fly.webp" id="img-go" class="pet-layer hidden">
                     <img src="assets/sprites/pet_eat.webp" id="img-eat" class="pet-layer hidden">
                     <img src="assets/sprites/pet_sleep.webp" id="img-sleep" class="pet-layer hidden">
                 </div>
@@ -886,7 +871,6 @@ body.dragging-window .pet-stage {
             </div>
             <button class="btn-apple" id="sleep-btn" title="小憩">💤</button>
             <button class="btn-apple" id="eat-btn" title="干饭">🍱</button>
-            <button class="btn-apple" id="go-btn" title="起飞">🪁</button>
             <button class="btn-apple" id="form-btn" title="变身：现在是蓝宝">🎭</button>
             <button class="btn-apple" id="work-btn" title="AI 干活状态：点击播报进度，右键隐藏" aria-pressed="true">📋</button>
         </div>

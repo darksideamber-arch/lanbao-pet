@@ -10,13 +10,12 @@ export function shouldGreetOnHover({
     isSleeping = false,
     inputFocused = false,
     isEating = false,
-    isGoing = false,
     isThinking = false
 } = {}) {
     if (pointerOnChatUi) return false;
     if (isSleeping) return false;
     if (inputFocused) return false;
-    if (isEating || isGoing || isThinking) return false;
+    if (isEating || isThinking) return false;
     return true;
 }
 

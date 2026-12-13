@@ -128,7 +128,7 @@ function hideBubbleNow() {
     // 窗口收回到“刚好装下蓝宝”的高度；头顶还挂着工作牌时要多留出它那一段
     syncWindowHeight();
 
-    if (!state.isSleeping && !state.isEating && !state.isGoing) {
+    if (!state.isSleeping && !state.isEating) {
         state.isThinking = false;
         returnToIdle();
     }
@@ -165,7 +165,6 @@ export function clearActionTimeout() {
     // 吃饭 / 冲刺靠定时器收尾并复位标记；定时器被取消后要同步复位，否则会一直卡在动作中
     // （表现为之后悬停不再回应、精力不再消耗、摸鱼小剧场不再触发）
     state.isEating = false;
-    state.isGoing = false;
 }
 
 export function stopSleepRecovery() {

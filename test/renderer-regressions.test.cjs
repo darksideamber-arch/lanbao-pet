@@ -23,7 +23,7 @@ test('指针落在气泡或输入框上时，悬停不打招呼（否则会顶�
 test('睡觉 / 打字 / 干饭 / 起飞 / 输入框聚焦时都不打招呼', async () => {
     const { shouldGreetOnHover } = await guards;
 
-    for (const flag of ['isSleeping', 'inputFocused', 'isEating', 'isGoing', 'isThinking']) {
+    for (const flag of ['isSleeping', 'inputFocused', 'isEating', 'isThinking']) {
         assert.equal(
             shouldGreetOnHover({ [flag]: true }),
             false,

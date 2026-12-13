@@ -85,7 +85,7 @@ export function applyPresence(presence) {
     }
 
     // 思考、吃饭、起飞这几种几秒钟就结束的动作先让它们自己收尾
-    const isBusy = state.isThinking || state.isEating || state.isGoing;
+    const isBusy = state.isThinking || state.isEating;
     if (presence === 'sleep' && !state.isSleeping && !isBusy) {
         enterSleep();
     }

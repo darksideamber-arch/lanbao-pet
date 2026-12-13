@@ -311,7 +311,7 @@ npm run install:mac
 
 ## 素材
 
-运行时用的是 `assets/sprites/` 下的 WebP：13 张，最长边 768px，共约 1.3MB。`assets/source/` 下的 PNG 原图只作留档。
+运行时用的是 `assets/sprites/` 下的 WebP：11 张，最长边 768px，共约 808K。`assets/source/` 下的 PNG 原图只作留档。
 
 改了原图之后重新生成：
 

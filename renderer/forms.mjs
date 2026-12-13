@@ -8,7 +8,7 @@ export const DEFAULT_FORM_ID = 'lanbao';
 export const FORM_ORDER = ['lanbao', 'caishen', 'niuma', 'zhenhuan'];
 
 // 每个形态都要给这六个状态各指定一张图；单图形态可以全部指向同一张
-export const SPRITE_STATES = ['idle', 'serve', 'coffee', 'go', 'eat', 'sleep'];
+export const SPRITE_STATES = ['idle', 'serve', 'coffee', 'eat', 'sleep'];
 
 // 自动切换节奏：蓝宝本体停留 3-6 分钟后变成随机形态，保持 2-4 分钟再变回
 export const AUTO_FORM_SWITCH = {
@@ -38,13 +38,11 @@ export const FORMS = {
         buttons: {
             sleep: { icon: '💤', title: '小憩' },
             eat: { icon: '🍱', title: '干饭' },
-            go: { icon: '🪁', title: '起飞' }
         },
         sprites: {
             idle: sprite('pet_idle.webp'),
             serve: sprite('pet_wait.webp'),
             coffee: sprite('pet_wait.webp'),
-            go: sprite('pet_fly.webp'),
             eat: sprite('pet_eat.webp'),
             sleep: sprite('pet_sleep.webp')
         },
@@ -102,11 +100,6 @@ export const FORMS = {
                     '充电中…猫也会没电的喵。',
                     '让我缓缓，毛都熬分叉了喵。'
                 ],
-                go: [
-                    '本喵出门遛个弯，马上回来喵！',
-                    '跑起来！Bug就追不上了喵！',
-                    '溜了溜了，剩下的明天再说喵～'
-                ],
                 pet: [
                     '大胆！…算了，再摸一下喵。',
                     '哼，摸够了没有喵？',
@@ -145,7 +138,6 @@ export const FORMS = {
                 '铲屎官，本喵需要充个电喵…'
             ],
             refuse: {
-                go: '别叫了... 本喵真的动不了了喵...',
                 eat: '嘴都张不开了，等我睡醒再吃喵...',
                 chat: '（呼噜中...睡得很死，完全不想理你喵）',
                 busy: '等本喵把上一句说完，别催喵...'
@@ -206,13 +198,11 @@ export const FORMS = {
         buttons: {
             sleep: { icon: '💤', title: '财神小憩' },
             eat: { icon: '🍱', title: '吃福气饭' },
-            go: { icon: '🪁', title: '起飞招财' }
         },
         sprites: {
             idle: sprite('pet_caishen.webp'),
             serve: sprite('pet_caishen.webp'),
             coffee: sprite('pet_caishen.webp'),
-            go: sprite('pet_caishen.webp'),
             eat: sprite('pet_caishen.webp'),
             sleep: sprite('pet_caishen.webp')
         },
@@ -265,11 +255,6 @@ export const FORMS = {
                     '梦里金币哗啦啦，醒来记得看余额喵～',
                     '财神也是要午休的喵...'
                 ],
-                go: [
-                    '带你飞向福布斯排行榜喵！',
-                    '起飞！去抓路过的财气喵！',
-                    '这一波，财气直接拉满喵！'
-                ],
                 pet: [
                     '投币成功！好运+1喵！',
                     '再投一枚？本财神记下了喵！',
@@ -305,7 +290,6 @@ export const FORMS = {
                 '主人，本财神需要一点香火喵…'
             ],
             refuse: {
-                go: '本财神乏了，飞不动了喵...',
                 eat: '嘴都张不开了，等我睡醒再吃喵...',
                 chat: '（财神打盹中...许愿暂时听不见喵）',
                 busy: '财神爷正在算上一笔，排队喵...'
@@ -364,13 +348,11 @@ export const FORMS = {
         buttons: {
             sleep: { icon: '💤', title: '强制待机' },
             eat: { icon: '🍚', title: '投喂草料' },
-            go: { icon: '🚀', title: 'GOGOGO' }
         },
         sprites: {
             idle: sprite('horse_idle.webp'),
             serve: sprite('horse_serve.webp'),
             coffee: sprite('pet_coffee.webp'),
-            go: sprite('horse_go.webp'),
             eat: sprite('horse_eat.webp'),
             sleep: sprite('horse_sleep.webp')
         },
@@ -427,11 +409,6 @@ export const FORMS = {
                     'ZZZ... 别吵，正在做财务自由的白日梦喵...',
                     '让我缓缓，灵魂都加班了。'
                 ],
-                go: [
-                    '只要跑得快，需求就追不上我！',
-                    'GO! GO! GO! 谁也别想拦着我下班！',
-                    '开溜了，老板再见了哈哈哈哈！'
-                ],
                 pet: [
                     '爱上我了嘛？',
                     '打工人也需要被爱🥲',
@@ -470,7 +447,6 @@ export const FORMS = {
                 '老板，我想申请精神离职...'
             ],
             refuse: {
-                go: '别叫了... 真的动不了了...',
                 eat: '嘴都张不开了，等我睡醒再吃...',
                 chat: '（呼噜中...睡得很死，完全不想理你）',
                 busy: '一次只能干一件事，等着...'
@@ -529,13 +505,11 @@ export const FORMS = {
         buttons: {
             sleep: { icon: '💤', title: '小憩' },
             eat: { icon: '🍱', title: '进膳' },
-            go: { icon: '🪁', title: '出巡' }
         },
         sprites: {
             idle: sprite('pet_zhenhuan.webp'),
             serve: sprite('pet_zhenhuan.webp'),
             coffee: sprite('pet_zhenhuan.webp'),
-            go: sprite('pet_zhenhuan.webp'),
             eat: sprite('pet_zhenhuan.webp'),
             sleep: sprite('pet_zhenhuan.webp')
         },
@@ -588,11 +562,6 @@ export const FORMS = {
                     '这安神香的味道真真好闻喵～',
                     '倦了，这宫里的日子总是一成不变喵...'
                 ],
-                go: [
-                    '本宫要离了这深宫，去外面瞧瞧喵！',
-                    '扶摇直上九万里，这便是自由喵？',
-                    '本宫出巡，闲杂人等回避喵～'
-                ],
                 pet: [
                     '大胆！本宫也是你能摸的喵？',
                     '放肆…再摸一下喵。',
@@ -629,7 +598,6 @@ export const FORMS = {
                 '本宫需要安神香提提神喵…'
             ],
             refuse: {
-                go: '本宫乏了，实在动弹不得喵...',
                 eat: '臣妾嘴里没味，等歇够了再吃喵...',
                 chat: '（本宫小憩中...什么都没听见喵）',
                 busy: '本宫话还没说完，急什么喵...'

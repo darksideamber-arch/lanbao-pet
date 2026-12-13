@@ -42,27 +42,6 @@ export function autoTalk() {
     state.lastAutoTalkTime = now;
 }
 
-export function goAction() {
-    const { lines } = getActiveForm();
-
-    if (state.isSleeping) {
-        showBubble(lines.refuse.go);
-        return;
-    }
-
-    clearActionTimeout();
-    state.isGoing = true;
-    switchImg('go');
-    state.spirit -= 10;
-    updateSpiritUI();
-    showBubble(pickRandom(lines.quotes.go));
-
-    state.actionTimeout = setTimeout(() => {
-        state.isGoing = false;
-        returnToIdle();
-    }, 4000);
-}
-
 export function eatAction() {
     const { lines } = getActiveForm();
 
@@ -93,7 +72,6 @@ export function forceSleep() {
 
     clearActionTimeout();
     state.isEating = false;
-    state.isGoing = false;
     state.isThinking = false;
     state.isSleeping = true;
     switchImg('sleep');
@@ -115,7 +93,7 @@ function randomFishTime() {
 }
 
 function triggerFishEvent() {
-    if (state.isSleeping || state.isEating || state.isGoing || state.isThinking) return;
+    if (state.isSleeping || state.isEating || state.isThinking) return;
     if (shouldStayQuiet()) return;
 
     showBubble(pickRandom(getActiveForm().lines.fish), 8000);
@@ -139,10 +117,10 @@ export function checkOfficeTime() {
     const { lines } = getActiveForm();
 
     if (isCoffeeTimeWindow(now)) {
-        if (!state.isSleeping && !state.isEating && !state.isGoing && !state.isThinking && !state.isHovered) {
+        if (!state.isSleeping && !state.isEating && !state.isThinking && !state.isHovered) {
             switchImg('coffee');
         }
-    } else if (state.currentState === 'coffee' && !state.isSleeping && !state.isEating && !state.isGoing && !state.isThinking) {
+    } else if (state.currentState === 'coffee' && !state.isSleeping && !state.isEating && !state.isThinking) {
         returnToIdle();
     }
 
@@ -201,7 +179,6 @@ export function handlePetMouseEnter(event) {
         isSleeping: state.isSleeping,
         inputFocused: document.activeElement === input,
         isEating: state.isEating,
-        isGoing: state.isGoing,
         isThinking: state.isThinking
     })) return;
 
@@ -218,7 +195,7 @@ export function handlePetMouseLeave() {
     }
 
     state.leaveTimer = setTimeout(() => {
-        if (!state.isHovered && !state.isSleeping && !state.isEating && !state.isGoing && !state.isThinking) {
+        if (!state.isHovered && !state.isSleeping && !state.isEating && !state.isThinking) {
             setMouseInteractivity(true, { forward: true });
         }
     }, 60000);

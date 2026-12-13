@@ -4,7 +4,6 @@ import {
     bubbleCopyButton,
     eatButton,
     formButton,
-    goButton,
     heartIcon,
     input,
     inputWrap,
@@ -122,7 +121,6 @@ export function bindUiShellEvents(handlers) {
 
     sleepButton.addEventListener('click', handlers.onManualSleep);
     eatButton.addEventListener('click', handlers.onEatAction);
-    goButton.addEventListener('click', handlers.onGoAction);
     formButton.addEventListener('click', handlers.onCycleForm);
     workButton.addEventListener('click', handlers.onWorkButtonClick);
     workButton.addEventListener('contextmenu', (event) => {

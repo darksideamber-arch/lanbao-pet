@@ -289,7 +289,6 @@ export function canAnnounceWork(view) {
         && !view.isThinking
         && !view.isTyping
         && !view.isEating
-        && !view.isGoing
         && !view.isTransforming
         && !view.isDragging
         && !view.isInputFocused
