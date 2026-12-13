@@ -329,8 +329,9 @@ npm run install:mac
 - **动效**：`--dur-fast/base/slow` + `--ease-out`
 - **描边阴影**：`--hairline`、`--shadow-card`
 
-深色模式用 `@media (prefers-color-scheme: dark)` 覆盖表面与文字：卡片变成半透明深色材质、文字转浅色。
-系统切到深色，蓝宝会跟着变，不用重启。
+深色模式**按本机时间自动切换**：每天 **19:00 进入深色、07:00 回到浅色**（颜色由 `:root[data-theme="dark"]` 覆盖，
+`renderer/theme.mjs` 每分钟检查一次，跨过时间点就切，不用重启）。深色下卡片是半透明深色材质、投影收敛，
+避免在浅色壁纸上糊出一圈脏边。
 
 ## 素材
 

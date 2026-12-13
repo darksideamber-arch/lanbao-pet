@@ -159,9 +159,9 @@ test('设计 token 与深色模式：颜色/圆角/动效都走变量，且有 p
     }
 
     // 深色模式覆盖表面与文字
-    assert.match(html, /@media \(prefers-color-scheme: dark\)/, '要有深色模式');
-    assert.match(html, /@media \(prefers-color-scheme: dark\)[\s\S]*?--surface-1:/, '深色要覆盖表面色');
-    assert.match(html, /@media \(prefers-color-scheme: dark\)[\s\S]*?--ink-1:/, '深色要覆盖文字色');
+    assert.match(html, /:root\[data-theme="dark"\]/, '要有深色模式');
+    assert.match(html, /:root\[data-theme="dark"\][\s\S]*?--surface-1:/, '深色要覆盖表面色');
+    assert.match(html, /:root\[data-theme="dark"\][\s\S]*?--ink-1:/, '深色要覆盖文字色');
 
     // 主要表面使用 token，而不是写死的浅色值
     assert.ok(html.includes('--ui-solid-white: var(--surface-1)'), '旧变量名要指向新 token');
@@ -223,8 +223,8 @@ test('状态灯在深色模式下也要看得见：灭灯提亮、亮灯加描�
         assert.ok(html.includes(`${token}:`), `缺少 ${token}`);
     }
     // 深色模式要覆盖灭灯与描边
-    assert.match(html, /prefers-color-scheme: dark\)[\s\S]*?--lamp-off:/, '深色要覆盖灭灯颜色');
-    assert.match(html, /prefers-color-scheme: dark\)[\s\S]*?--lamp-ring:/, '深色要覆盖描边');
+    assert.match(html, /\[data-theme="dark"\][\s\S]*?--lamp-off:/, '深色要覆盖灭灯颜色');
+    assert.match(html, /\[data-theme="dark"\][\s\S]*?--lamp-ring:/, '深色要覆盖描边');
 
     // 灯本体要有描边环，亮灯要有光晕
     assert.match(html, /\.work-badge-lamp\s*\{[^}]*box-shadow:\s*0 0 0 1px var\(--lamp-ring\)/, '灯要有描边环');
@@ -238,6 +238,6 @@ test('主题色气泡上的文字永远是白色，不跟着深浅色反转', ()
     assert.match(html, /--on-accent:\s*#ffffff/, '要有独立的 on-accent token');
     assert.match(html, /#user-bubble-card\s*\{[^}]*color:\s*var\(--on-accent\)/, '用户气泡用 on-accent');
     // 深色块里不能把 on-accent 改掉
-    const darkBlock = html.match(/@media \(prefers-color-scheme: dark\)[\s\S]*?\n        \}/)[0];
+    const darkBlock = html.match(/:root\[data-theme="dark"\]\s*\{[\s\S]*?\n        \}/)[0];
     assert.ok(!/--on-accent:/.test(darkBlock), '深色模式不能覆盖 on-accent');
 });
