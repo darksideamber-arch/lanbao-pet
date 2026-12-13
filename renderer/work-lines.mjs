@@ -311,6 +311,10 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
         elapsed: formatShortElapsed(job, now),
         // 行里主推「在做什么」：等人确认时说在等什么，干活时说任务名
         summary: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 36),
+        // 等你确认的行可以点：一键切到对应工具窗口
+        waiting: job.state === 'waiting',
+        // 等超过 30 秒就轻微脉动，提醒别再拖了
+        urgent: job.state === 'waiting' && (now - (job.updatedAt || now)) >= 30 * 1000,
         detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 40)
     }));
 }

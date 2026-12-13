@@ -282,3 +282,16 @@ test('秒数只在任务开始 5 分钟内显示，长任务改按分钟刷新',
     assert.match(source, /needsSecondTicks\(\)\s*\?\s*ELAPSED_REFRESH_MS\s*:\s*15000/, '长任务退回 15 秒刷新');
     assert.match(source, /5 \* 60 \* 1000/, '5 分钟是分界');
 });
+
+test('等待行可点击：点了发 focus-work-tool 切到对应工具，并支持键盘', () => {
+    const source = readProjectFile('renderer/work-status.mjs');
+    const html = readProjectFile('index.html');
+
+    assert.ok(source.includes('is-actionable'), '等待行要标成可操作');
+    assert.ok(source.includes('work-badge-list-hint'), '要有「去确认 ›」提示');
+    assert.ok(source.includes("send('focus-work-tool'"), '点击要发跳转 IPC');
+    assert.ok(source.includes("role', 'button'"), '要有按钮语义');
+    assert.ok(source.includes("event.key !== 'Enter'"), '要支持键盘回车');
+    assert.match(html, /\.work-badge-list-row\.is-actionable\s*\{[^}]*cursor:\s*pointer/, '可点行要有手型');
+    assert.match(html, /is-urgent[^}]*animation/, '等太久要有脉动');
+});

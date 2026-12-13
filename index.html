@@ -518,6 +518,39 @@ body {
     100% { opacity: 0; transform: scaleX(1); }
 }
 
+/* 等人确认的行：整行可点，右侧给「去确认 ›」 */
+.work-badge-list-row.is-actionable {
+    cursor: pointer;
+    border-radius: 8px;
+    margin: 0 -4px;
+    padding-left: 4px;
+    padding-right: 4px;
+    transition: background var(--dur-fast) var(--ease-out);
+}
+
+.work-badge-list-row.is-actionable:hover,
+.work-badge-list-row.is-actionable:focus-visible {
+    background: rgba(255, 149, 0, 0.14);
+    outline: none;
+}
+
+.work-badge-list-hint {
+    color: var(--state-waiting);
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+/* 等超过 30 秒：提示轻微呼吸 */
+.work-badge-list-row.is-urgent .work-badge-list-hint {
+    animation: work-hint-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes work-hint-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+}
+
 .work-badge-list-summary {
     flex-basis: 100%;
     color: var(--ink-3);

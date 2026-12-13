@@ -477,3 +477,18 @@ test('暂时收起：原来那批活不再冒头，出现新任务才重新显�
     );
     assert.equal(shouldShowSnoozedBadge(snoozed, finishedAll), false, '原来那批活干完了也不弹');
 });
+
+test('等人确认的行标成可点击，等超过 30 秒才算“该催了”', async () => {
+    const { workBadgeJobList } = await workLines;
+
+    const waiting = job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'waiting', detail: '要批准', updatedAt: T0 });
+    const working = job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', updatedAt: T0 });
+
+    const early = workBadgeJobList(snapshotWith(waiting, working), T0 + 10 * 1000);
+    assert.equal(early[0].waiting, true, '等待行要可点');
+    assert.equal(early[0].urgent, false, '刚等 10 秒还不催');
+    assert.equal(early[1].waiting, false, '干活的行不需要点');
+
+    const late = workBadgeJobList(snapshotWith(waiting, working), T0 + 31 * 1000);
+    assert.equal(late[0].urgent, true, '超过 30 秒要提醒');
+});

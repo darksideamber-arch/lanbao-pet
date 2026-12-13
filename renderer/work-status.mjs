@@ -318,6 +318,31 @@ function renderWorkBadge(now = Date.now()) {
             left.appendChild(document.createTextNode(item.source));
             row.appendChild(left);
 
+            // 等人确认的行：给它一个明确的「去确认 ›」出口，点一下就切到那个工具
+            if (item.waiting) {
+                row.classList.add('is-actionable');
+                row.classList.toggle('is-urgent', Boolean(item.urgent));
+                row.tabIndex = 0;
+                row.setAttribute('role', 'button');
+                row.title = `切到 ${item.source} 去确认`;
+
+                const hint = document.createElement('span');
+                hint.className = 'work-badge-list-hint';
+                hint.textContent = '去确认 ›';
+                row.appendChild(hint);
+
+                const jump = (event) => {
+                    event.stopPropagation();
+                    ipcRenderer?.send('focus-work-tool', { source: item.source, state: item.state });
+                };
+                row.addEventListener('click', jump);
+                row.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    jump(event);
+                });
+            }
+
             if (item.elapsed) {
                 const right = document.createElement('span');
                 right.className = 'work-badge-list-elapsed';
