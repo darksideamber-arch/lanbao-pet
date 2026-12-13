@@ -53,7 +53,7 @@ test('the work badge stays hidden until a job is running or has just finished', 
         icon: '⏳',
         title: 'Codex',
         status: '干活中',
-        elapsed: '<1m',
+        elapsed: '刚刚',
         detail: '改登录页'
     });
 
@@ -67,14 +67,14 @@ test('the work badge stays hidden until a job is running or has just finished', 
     // 正在干活的活没有任务名时，显示它最近在调用的工具
     assert.equal(workBadgeModel(snapshotWith(job({ task: '', detail: 'Edit：src/app.js' })), T0).detail, 'Edit：src/app.js');
 
-    // 干完了 / 出错了：说出的是哪件事、或者出了什么错；已经结束的活不提时长
+    // 干完了 / 出错了：说出的是哪件事、或者出了什么错；结束的活显示总用时
     const finished = job({ state: 'done', finishedAt: T0 + 20 * MINUTE, durationMs: 20 * MINUTE });
     assert.deepEqual(workBadgeModel(snapshotWith(finished), T0 + 20 * MINUTE + 1000), {
         state: 'done',
         icon: '✅',
         title: 'Codex',
         status: '干完了',
-        elapsed: '',
+        elapsed: '用时 20m',
         detail: '改登录页'
     });
     const failed = job({ state: 'error', detail: '测试没过', finishedAt: T0 + MINUTE, durationMs: MINUTE });
@@ -126,7 +126,7 @@ test('several tools at once are named together, and the one waiting for you lead
         icon: '🙋',
         title: 'WorkBuddy 和 Codex',
         status: '等你确认',
-        elapsed: '<1m',
+        elapsed: '刚刚',
         detail: '需要批准'
     });
 });
@@ -309,13 +309,13 @@ test('lines are filled in with the tool name, what it is doing and for how long'
     assert.ok(WORK_BUBBLE_MS.error >= WORK_BUBBLE_MS.start);
 });
 
-test('workBadgeModel formats compact elapsed labels for active jobs and leaves finished jobs blank', async () => {
+test('workBadgeModel formats compact elapsed labels for active jobs and total duration for finished ones', async () => {
     const { workBadgeModel } = await workLines;
 
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 1000).elapsed, '<1m');
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 3 * MINUTE).elapsed, '3m');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 1000).elapsed, '1s');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 3 * MINUTE).elapsed, '3m00s');
     assert.equal(workBadgeModel(snapshotWith(job({ state: 'waiting', detail: '批准命令' })), T0 + 65 * MINUTE).elapsed, '1h 5m');
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'done', finishedAt: T0 + 2000 })), T0 + 3000).elapsed, '');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'done', finishedAt: T0 + 2000 })), T0 + 3000).elapsed, '用时 2s');
 
     const { workBadgeJobList } = await workLines;
     assert.deepEqual(workBadgeJobList(snapshotWith(job()), T0 + MINUTE), [], '单个任务不需要分栏');
@@ -329,7 +329,7 @@ test('workBadgeModel formats compact elapsed labels for active jobs and leaves f
     assert.equal(multi[0].source, 'Claude Code', '等人确认的排最前');
     assert.equal(multi[0].detail, '批准命令');
     assert.equal(multi[1].source, 'Codex');
-    assert.equal(multi[1].elapsed, '2m');
+    assert.equal(multi[1].elapsed, '2m00s');
 });
 
 test('分栏每栏都带详情，且顺序不随上报顺序抖动', async () => {
@@ -436,5 +436,22 @@ test('时间对不上时宁可不显示时长，也不显示 NaN', async () => {
 
     assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, Number.NaN), '', '时间坏掉就别显示');
     assert.equal(formatShortElapsed({ state: 'working', startedAt: null }, T0), '');
-    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + MINUTE), '1m');
+    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + MINUTE), '1m00s');
+});
+
+test('耗时按粒度分档：秒、分秒、分钟、小时', async () => {
+    const { formatShortElapsed, formatDoneDuration } = await workLines;
+
+    const at = (seconds) => formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + seconds * 1000);
+
+    assert.equal(at(12), '12s');
+    assert.equal(at(60), '1m00s');
+    assert.equal(at(3 * 60 + 12), '3m12s');
+    assert.equal(at(4 * 60 + 59), '4m59s');
+    assert.equal(at(5 * 60), '5m', '5 分钟之后不再显示秒');
+    assert.equal(at(65 * 60), '1h 5m');
+
+    assert.equal(formatDoneDuration({ startedAt: T0, finishedAt: T0 + (3 * 60 + 12) * 1000 }), '用时 3m12s');
+    assert.equal(formatDoneDuration({ startedAt: T0, finishedAt: T0 + 500 }), '', '不足 1 秒就不显示用时');
+    assert.equal(formatDoneDuration({ startedAt: null, finishedAt: T0 }), '');
 });

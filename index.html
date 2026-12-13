@@ -494,6 +494,30 @@ body {
     vertical-align: -2px;
 }
 
+.work-badge-pulse {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--state-working));
+    transform: scaleX(0);
+    transform-origin: left center;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.work-badge-pulse.is-pulsing {
+    animation: work-badge-pulse 2.4s ease-out;
+}
+
+@keyframes work-badge-pulse {
+    0% { transform: scaleX(0); opacity: 0.9; }
+    65% { transform: scaleX(1); opacity: 0.45; }
+    100% { transform: scaleX(1); opacity: 0; }
+}
+
 .work-badge-list-summary {
     flex-basis: 100%;
     color: var(--ink-3);
@@ -1093,6 +1117,7 @@ body.dragging-window .pet-stage {
                 </span>
                 <button class="work-badge-close" id="work-badge-close" title="隐藏工作牌与播报" aria-label="隐藏工作牌与播报">×</button>
                 <div class="work-badge-list" id="work-badge-list"></div>
+                <span class="work-badge-pulse" id="work-badge-pulse" aria-hidden="true"></span>
             </div>
             <div id="chat-bubble-container">
                 <div id="user-bubble-card" class="chat-bubble-card">

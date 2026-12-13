@@ -21,6 +21,7 @@ export const workBadgeElapsed = document.getElementById('work-badge-elapsed');
 export const workBadgeDetail = document.getElementById('work-badge-detail');
 export const workBadgeClose = document.getElementById('work-badge-close');
 export const workBadgeList = document.getElementById('work-badge-list');
+export const workBadgePulse = document.getElementById('work-badge-pulse');
 export const sidePanel = document.getElementById('side-panel');
 export const spiritFill = document.getElementById('spirit-fill');
 export const bubbleContent = document.getElementById('bubble-content');

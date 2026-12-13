@@ -253,3 +253,14 @@ test('工作牌分栏行不再重复状态词：身份 + 任务摘要 + 耗时',
     assert.match(html, /\.work-badge-list-row\s*\{[^}]*flex-wrap:\s*wrap/, '行要能折成两行');
     assert.match(html, /\.work-badge-list-summary\s*\{[^}]*flex-basis:\s*100%/, '摘要要独占第二行');
 });
+
+test('工作牌底部有心跳条：每次上报都重放一次，表示"刚刚有动静"', () => {
+    const html = readProjectFile('index.html');
+    const source = readProjectFile('renderer/work-status.mjs');
+
+    assert.ok(html.includes('id="work-badge-pulse"'), '要有心跳条元素');
+    assert.match(html, /\.work-badge-pulse\.is-pulsing\s*\{[^}]*animation:/, '要有重放动画');
+    assert.match(html, /@keyframes work-badge-pulse/, '要有心跳关键帧');
+    assert.ok(source.includes('pulseWorkBadge()'), '每次状态上报要触发心跳');
+    assert.ok(source.includes('ELAPSED_REFRESH_MS = 1000'), '耗时按秒刷新');
+});

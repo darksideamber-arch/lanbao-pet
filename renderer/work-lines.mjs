@@ -143,6 +143,23 @@ export function workBadgeTtl(snapshot, now = Date.now()) {
 }
 
 // 工作牌上的简短耗时标签：“<1m”“3m”“1h 5m”；已结束或未知开始时间返回空字符串
+// 把秒数写成人看的样子：
+//   <1 分钟 → "12s"；<5 分钟 → "3m12s"（短任务的秒数变化有反馈感）；
+//   <1 小时 → "6m"；再长 → "1h 5m"
+function formatDuration(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const totalMinutes = Math.floor(seconds / 60);
+
+    if (seconds < 1) return '刚刚';
+    if (totalMinutes < 1) return `${seconds}s`;
+    if (totalMinutes < 5) return `${totalMinutes}m${String(seconds % 60).padStart(2, '0')}s`;
+    if (totalMinutes < 60) return `${totalMinutes}m`;
+
+    const hours = Math.floor(totalMinutes / 60);
+    const rest = totalMinutes % 60;
+    return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
 export function formatShortElapsed(job, now = Date.now()) {
     if (!job || !isActive(job) || !Number.isFinite(job.startedAt)) return '';
 
@@ -150,12 +167,17 @@ export function formatShortElapsed(job, now = Date.now()) {
     const elapsedMs = now - job.startedAt;
     if (!Number.isFinite(elapsedMs)) return '';
 
-    const minutes = Math.max(0, Math.floor(elapsedMs / 60000));
-    if (minutes < 1) return '<1m';
-    if (minutes < 60) return `${minutes}m`;
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest ? `${hours}h ${rest}m` : `${hours}h`;
+    return formatDuration(elapsedMs / 1000);
+}
+
+// 已经结束的活：显示「用时 3m12s」，比空着更有信息量
+export function formatDoneDuration(job) {
+    if (!job || !Number.isFinite(job.startedAt) || !Number.isFinite(job.finishedAt)) return '';
+
+    const seconds = (job.finishedAt - job.startedAt) / 1000;
+    if (!Number.isFinite(seconds) || seconds < 1) return '';
+
+    return `用时 ${formatDuration(seconds)}`;
 }
 
 // 工作牌上显示的内容；没有活（也没有刚结束的活）时返回 null
@@ -182,7 +204,7 @@ export function workBadgeModel(snapshot, now = Date.now()) {
         icon: BADGE_WORDS[result.state].icon,
         title: truncate(result.source, BADGE_TEXT_LIMIT),
         status: BADGE_WORDS[result.state].status,
-        elapsed: '',
+        elapsed: formatDoneDuration(result),
         // 干完了说它做的是哪件事；出错了说出的是什么错
         detail: truncate(result.state === 'error' ? (result.detail || result.task) : (result.task || result.detail), BADGE_TEXT_LIMIT)
     };

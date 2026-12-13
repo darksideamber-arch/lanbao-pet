@@ -20,6 +20,7 @@ import {
     workBadgeElapsed,
     workBadgeIcon,
     workBadgeList,
+    workBadgePulse,
     workBadgeSource,
     workBadgeStatus,
     workButton
@@ -52,7 +53,7 @@ const RETRY_WHEN_AWAY_MS = 5000;
 // 工作牌到点收起时多等的一点点余量
 const BADGE_TTL_SLACK_MS = 50;
 // 有进行中的活时，每隔这么久刷新一次工作牌上的耗时标签
-const ELAPSED_REFRESH_MS = 15000;
+const ELAPSED_REFRESH_MS = 1000;
 
 // 主进程送来的最新状态
 let latest = null;
@@ -311,10 +312,27 @@ function renderWorkBadge(now = Date.now()) {
     syncWindowHeight();
 }
 
+// 每收到一次上报，让牌底的细线跑一遍：有活的时候能看出"刚刚有动静"
+function pulseWorkBadge() {
+    if (!workBadgePulse) return;
+
+    const jobs = Array.isArray(latest?.jobs) ? latest.jobs : [];
+    const busy = jobs.some((job) => job.state === 'working' || job.state === 'waiting');
+    if (!busy) {
+        workBadgePulse.classList.remove('is-pulsing');
+        return;
+    }
+
+    workBadgePulse.classList.remove('is-pulsing');
+    void workBadgePulse.offsetWidth; // 强制回流，动画才能重头放
+    workBadgePulse.classList.add('is-pulsing');
+}
+
 // 主进程送来最新的干活状态
 export function applyWorkStatus(snapshot) {
     latest = snapshot && typeof snapshot === 'object' ? snapshot : null;
     renderWorkBadge();
+    pulseWorkBadge();
     // 状态变了，攒着的播报可能现在说得上了（比如那件活已经结束，不用再等它）
     flushWorkAnnouncements();
 }
