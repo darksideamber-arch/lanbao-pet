@@ -39,6 +39,7 @@ import {
     workBadgeAgents,
     workBadgeJobList,
     workBadgeModel,
+    shouldShowSnoozedBadge,
     workBadgeTtl
 } from './work-lines.mjs';
 import { workMotionName } from './idle-motion.mjs';
@@ -64,10 +65,14 @@ let justReturned = false;
 let retryTimer = null;
 let badgeTimer = null;
 let elapsedTimer = null;
+let elapsedTimerInterval = 0;
 // 上一句干活播报是什么时候、说了哪一种（它有自己的停留时间，说完了才轮到下一句）
 let lastBubble = { at: 0, kind: '' };
 // 工作牌上一次画的内容。没变就不重画，也不重新量窗口高度
 let badgeSignature = '';
+// 点过 ×「暂时收起」之后，记下当时有哪些活；出现新任务才重新露头
+let snoozedKeys = null;
+let snoozeHintShown = false;
 // 侧栏按钮控制是否显示工作牌和干活播报（持久化到本地，默认开启）
 const WORK_DISPLAY_STORAGE_KEY = 'lanbao_work_display';
 let workDisplayEnabled = localStorage.getItem(WORK_DISPLAY_STORAGE_KEY) !== 'false';
@@ -171,11 +176,24 @@ function flushWorkAnnouncements(now = Date.now()) {
 function stopElapsedTimer() {
     clearInterval(elapsedTimer);
     elapsedTimer = null;
+    elapsedTimerInterval = 0;
+}
+
+// 还在显示"秒"的活才需要每秒刷新；都超过 5 分钟后改用 15 秒
+function needsSecondTicks(now = Date.now()) {
+    const jobs = Array.isArray(latest?.jobs) ? latest.jobs : [];
+    return jobs.some((job) => (job.state === 'working' || job.state === 'waiting')
+        && Number.isFinite(job.startedAt)
+        && (now - job.startedAt) < 5 * 60 * 1000);
 }
 
 function ensureElapsedTimer() {
-    if (elapsedTimer !== null) return;
-    elapsedTimer = setInterval(() => renderWorkBadge(), ELAPSED_REFRESH_MS);
+    const interval = needsSecondTicks() ? ELAPSED_REFRESH_MS : 15000;
+    if (elapsedTimer !== null && elapsedTimerInterval === interval) return;
+
+    stopElapsedTimer();
+    elapsedTimerInterval = interval;
+    elapsedTimer = setInterval(() => renderWorkBadge(), interval);
 }
 
 function hideWorkBadge() {
@@ -211,6 +229,15 @@ function renderWorkBadge(now = Date.now()) {
     if (!workDisplayEnabled) {
         hideWorkBadge();
         return;
+    }
+
+    // 暂时收起中：原来那批活还没变化就不露头，出现新任务才重新显示
+    if (snoozedKeys) {
+        if (!shouldShowSnoozedBadge(snoozedKeys, latest)) {
+            hideWorkBadge();
+            return;
+        }
+        clearSnooze();
     }
 
     const model = latest ? workBadgeModel(latest, now) : null;
@@ -385,6 +412,8 @@ function setWorkDisplayEnabled(enabled, now = Date.now()) {
         return false;
     }
 
+    clearSnooze();
+
     renderWorkBadge(now);
     return true;
 }
@@ -400,8 +429,30 @@ export function handleWorkButtonClick(now = Date.now()) {
 }
 
 // 工作牌右上角 ×：直接隐藏工作牌与播报
+// × 只是「暂时收起」：记住此刻的活，等出现新任务再自动出来。
+// 永久关闭仍然走菜单 / 右键 📋（toggleWorkDisplay）。
 export function hideWorkDisplay() {
-    setWorkDisplayEnabled(false);
+    if (!latest) {
+        hideWorkBadge();
+        return;
+    }
+
+    const active = Array.isArray(latest.jobs)
+        ? latest.jobs.filter((job) => job.state === 'working' || job.state === 'waiting')
+        : [];
+    snoozedKeys = new Set(active.map((job) => job.key));
+    hideWorkBadge();
+
+    // 第一次收起时解释一句，免得以为被永久关掉了
+    if (!snoozeHintShown) {
+        snoozeHintShown = true;
+        showBubble('先收起来，有新任务再叫你喵。', 2600);
+    }
+}
+
+// 有新任务了：清掉收起状态
+function clearSnooze() {
+    snoozedKeys = null;
 }
 
 // 点击工作牌：尝试切回对应的 IDE / 终端窗口，同时播报当前进度

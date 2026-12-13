@@ -497,25 +497,25 @@ body {
 .work-badge-pulse {
     position: absolute;
     left: 10px;
-    right: 10px;
     bottom: 0;
+    width: 26px;
     height: 2px;
     border-radius: 2px;
-    background: linear-gradient(90deg, transparent, var(--state-working));
-    transform: scaleX(0);
-    transform-origin: left center;
+    background: var(--state-working);
     opacity: 0;
+    transform-origin: left center;
     pointer-events: none;
 }
 
+/* 收到上报时闪一下，不整条推进，避免抢注意力 */
 .work-badge-pulse.is-pulsing {
-    animation: work-badge-pulse 2.4s ease-out;
+    animation: work-badge-pulse 900ms var(--ease-out);
 }
 
 @keyframes work-badge-pulse {
-    0% { transform: scaleX(0); opacity: 0.9; }
-    65% { transform: scaleX(1); opacity: 0.45; }
-    100% { transform: scaleX(1); opacity: 0; }
+    0% { opacity: 0; transform: scaleX(0.4); }
+    25% { opacity: 0.85; transform: scaleX(1); }
+    100% { opacity: 0; transform: scaleX(1); }
 }
 
 .work-badge-list-summary {
@@ -1115,7 +1115,7 @@ body.dragging-window .pet-stage {
                     <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-agents" id="work-badge-agents"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
                     <span class="work-badge-detail" id="work-badge-detail"></span>
                 </span>
-                <button class="work-badge-close" id="work-badge-close" title="隐藏工作牌与播报" aria-label="隐藏工作牌与播报">×</button>
+                <button class="work-badge-close" id="work-badge-close" title="暂时收起（有新任务会再出现）" aria-label="暂时收起工作牌">×</button>
                 <div class="work-badge-list" id="work-badge-list"></div>
                 <span class="work-badge-pulse" id="work-badge-pulse" aria-hidden="true"></span>
             </div>

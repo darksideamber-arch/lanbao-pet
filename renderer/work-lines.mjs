@@ -133,6 +133,20 @@ export function describeWorkStatus(snapshot, now = Date.now()) {
     return ` ${STATUS_WORDS[job.state]}${elapsedWords(job, now)}`;
 }
 
+/**
+ * 点过 ×「暂时收起」之后，还要不要显示工作牌：
+ * 只有出现了一个当时不存在的新任务时才重新出现；原来那批活干完了也不弹。
+ * snoozedKeys 为 null 表示没收起过。
+ */
+export function shouldShowSnoozedBadge(snoozedKeys, snapshot) {
+    if (!snoozedKeys || snoozedKeys.size === 0) return true;
+
+    const active = activeWorkJobs(snapshot);
+    if (active.length === 0) return false;
+
+    return active.some((job) => !snoozedKeys.has(job.key));
+}
+
 // 工作牌还能显示多久（毫秒）。还有活在干时一直显示、不需要收起，返回 null；不该显示时也返回 null
 export function workBadgeTtl(snapshot, now = Date.now()) {
     if (activeWorkJobs(snapshot).length > 0) return null;

@@ -264,3 +264,21 @@ test('工作牌底部有心跳条：每次上报都重放一次，表示"刚刚�
     assert.ok(source.includes('pulseWorkBadge()'), '每次状态上报要触发心跳');
     assert.ok(source.includes('ELAPSED_REFRESH_MS = 1000'), '耗时按秒刷新');
 });
+
+test('× 是暂时收起：新任务会再出现；永久关闭走菜单', () => {
+    const source = readProjectFile('renderer/work-status.mjs');
+    const html = readProjectFile('index.html');
+
+    assert.ok(source.includes('snoozedKeys'), '要记住收起时有哪些活');
+    assert.ok(source.includes('shouldShowSnoozedBadge'), '收起后由纯函数判断要不要再露头');
+    assert.ok(source.includes('先收起来，有新任务再叫你喵'), '第一次收起要给一句解释');
+    assert.ok(html.includes('暂时收起（有新任务会再出现）'), '× 的提示要说明是暂时收起');
+});
+
+test('秒数只在任务开始 5 分钟内显示，长任务改按分钟刷新', () => {
+    const source = readProjectFile('renderer/work-status.mjs');
+
+    assert.ok(source.includes('needsSecondTicks'), '要有"是否需要秒级刷新"的判断');
+    assert.match(source, /needsSecondTicks\(\)\s*\?\s*ELAPSED_REFRESH_MS\s*:\s*15000/, '长任务退回 15 秒刷新');
+    assert.match(source, /5 \* 60 \* 1000/, '5 分钟是分界');
+});

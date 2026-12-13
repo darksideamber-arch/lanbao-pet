@@ -455,3 +455,25 @@ test('耗时按粒度分档：秒、分秒、分钟、小时', async () => {
     assert.equal(formatDoneDuration({ startedAt: T0, finishedAt: T0 + 500 }), '', '不足 1 秒就不显示用时');
     assert.equal(formatDoneDuration({ startedAt: null, finishedAt: T0 }), '');
 });
+
+test('暂时收起：原来那批活不再冒头，出现新任务才重新显示', async () => {
+    const { shouldShowSnoozedBadge } = await workLines;
+
+    const codex = job({ key: 'codex\u0000s1', source: 'Codex', id: 's1' });
+    const dsh = job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2' });
+    const snapshot = snapshotWith(codex, dsh);
+    const snoozed = new Set([codex.key, dsh.key]);
+
+    assert.equal(shouldShowSnoozedBadge(null, snapshot), true, '没收起过就正常显示');
+    assert.equal(shouldShowSnoozedBadge(new Set(), snapshot), true);
+    assert.equal(shouldShowSnoozedBadge(snoozed, snapshot), false, '还是原来那批活，别冒头');
+
+    const withNew = snapshotWith(codex, dsh, job({ key: 'workbuddy\u0000s3', source: 'WorkBuddy', id: 's3' }));
+    assert.equal(shouldShowSnoozedBadge(snoozed, withNew), true, '出现新任务就重新显示');
+
+    const finishedAll = snapshotWith(
+        job({ key: codex.key, state: 'done', finishedAt: T0 + 1000 }),
+        job({ key: dsh.key, state: 'done', finishedAt: T0 + 1000 })
+    );
+    assert.equal(shouldShowSnoozedBadge(snoozed, finishedAll), false, '原来那批活干完了也不弹');
+});
