@@ -342,6 +342,7 @@ test('分栏每栏都带详情，且顺序不随上报顺序抖动', async () =>
     const reversed = workBadgeJobList(snapshotWith(dsh, codex), T0 + 3 * MINUTE);
 
     assert.deepEqual(forward.map((item) => item.source), ['DeepSeek Harness', 'Codex'], '最近有动静的排前面');
+    assert.deepEqual(forward.map((item) => item.summary), ['跑测试', '改登录页'], '每栏都要带任务摘要');
     assert.deepEqual(reversed.map((item) => item.source), forward.map((item) => item.source), '上报顺序不影响分栏顺序');
     assert.ok(forward.every((item) => item.detail), '每栏都要有自己的详情');
 });

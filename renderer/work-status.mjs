@@ -235,7 +235,7 @@ function renderWorkBadge(now = Date.now()) {
     // 两个以上平台同时干活时，工作牌分栏显示：每个平台一栏
     const isMulti = listItems.length > 0;
     const listSig = listItems
-        .map((item) => `${item.platformLogo}|${item.icon}|${item.source}|${item.status}|${item.elapsed}`)
+        .map((item) => `${item.platformLogo}|${item.icon}|${item.source}|${item.status}|${item.elapsed}|${item.summary}`)
         .join('\u0002');
     // 顶部那排平台图标 + 状态灯
     const agents = workBadgeAgents(latest, now);
@@ -286,7 +286,8 @@ function renderWorkBadge(now = Date.now()) {
             const left = document.createElement('span');
             left.className = 'work-badge-list-left';
             appendSourceMark(left, item.platformLogo, item.platformIcon || item.icon);
-            left.appendChild(document.createTextNode(`${item.source} · ${item.status}`));
+            // 状态已经由灯的颜色的和行首色表达，这里只写平台名，避免「平台 · 干活中」重复
+            left.appendChild(document.createTextNode(item.source));
             row.appendChild(left);
 
             if (item.elapsed) {
@@ -294,6 +295,14 @@ function renderWorkBadge(now = Date.now()) {
                 right.className = 'work-badge-list-elapsed';
                 right.textContent = item.elapsed;
                 row.appendChild(right);
+            }
+
+            // 第二行：这件事到底在做什么（没有任务名时退回状态词）
+            const summary = document.createElement('span');
+            summary.className = 'work-badge-list-summary';
+            summary.textContent = item.summary || item.status || '';
+            if (summary.textContent) {
+                row.appendChild(summary);
             }
             workBadgeList.appendChild(row);
         });

@@ -273,6 +273,8 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
         source: truncate(job.source, 24) || 'AI',
         status: BADGE_WORDS[job.state].status,
         elapsed: formatShortElapsed(job, now),
+        // 行里主推「在做什么」：等人确认时说在等什么，干活时说任务名
+        summary: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 36),
         detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 40)
     }));
 }

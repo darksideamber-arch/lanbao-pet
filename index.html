@@ -80,27 +80,29 @@ img {
         }
 
         /* ===== 深色模式：改用半透明深色材质，文字转浅色 ===== */
-        /* 深色模式由 renderer/theme.mjs 按时间切换（每天 19:00 进入，07:00 退出） */
-        :root[data-theme="dark"] {
-            --surface-1: rgba(28, 28, 30, 0.82);
-            --surface-2: rgba(44, 44, 46, 0.78);
-            --ink-1: #f2f2f7;
-            --ink-2: rgba(242, 242, 247, 0.78);
-            --ink-3: rgba(242, 242, 247, 0.45);
-            --ink-inverse: #1c1c1e;
-            /* --on-accent 不覆盖：蓝底白字在深色下同样成立 */
-            --hairline: rgba(255, 255, 255, 0.10);
-            /* 深色下投影要收敛：原来 0.55 的 28px 投影会在浅色壁纸上糊成一圈脏边 */
-            --shadow-card: 0 3px 12px rgba(0, 0, 0, 0.28);
-            /* 深色卡片上，灭灯要提亮到能看见，亮灯要更亮一点 */
-            --lamp-off: rgba(255, 255, 255, 0.30);
-            --lamp-ring: rgba(255, 255, 255, 0.22);
-            --lamp-glow-on: rgba(52, 199, 89, 0.85);
-            --lamp-glow-alert: rgba(255, 69, 58, 0.9);
-        }
+        /* 深色模式跟随系统外观（macOS 的浅色/深色开关） */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --surface-1: rgba(28, 28, 30, 0.82);
+                --surface-2: rgba(44, 44, 46, 0.78);
+                --ink-1: #f2f2f7;
+                --ink-2: rgba(242, 242, 247, 0.78);
+                --ink-3: rgba(242, 242, 247, 0.45);
+                --ink-inverse: #1c1c1e;
+                /* --on-accent 不覆盖：蓝底白字在深色下同样成立 */
+                --hairline: rgba(255, 255, 255, 0.10);
+                /* 深色下投影要收敛：原来 0.55 的 28px 投影会在浅色壁纸上糊成一圈脏边 */
+                --shadow-card: 0 3px 12px rgba(0, 0, 0, 0.28);
+                /* 深色卡片上，灭灯要提亮到能看见，亮灯要更亮一点 */
+                --lamp-off: rgba(255, 255, 255, 0.30);
+                --lamp-ring: rgba(255, 255, 255, 0.22);
+                --lamp-glow-on: rgba(52, 199, 89, 0.85);
+                --lamp-glow-alert: rgba(255, 69, 58, 0.9);
+            }
 
-        :root[data-theme="dark"] #bubble-content pre {
-            background: rgba(255, 255, 255, 0.08);
+            #bubble-content pre {
+                background: rgba(255, 255, 255, 0.08);
+            }
         }
 
 
@@ -416,9 +418,10 @@ body {
 
 .work-badge-list-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 4px;
-    padding: 3px 0;
+    padding: 4px 0;
     color: var(--ink-2);
     white-space: nowrap;
     overflow: hidden;
@@ -430,6 +433,11 @@ body {
 }
 
 .work-badge-list-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -479,9 +487,14 @@ body {
     vertical-align: -2px;
 }
 
-.work-badge-list-left {
-    display: inline-flex;
-    align-items: center;
+.work-badge-list-summary {
+    flex-basis: 100%;
+    color: var(--ink-3);
+    font-size: 10.5px;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .work-badge-lamp {
@@ -520,6 +533,12 @@ body {
 }
 
 .work-badge[data-state="waiting"] { border-left-color: var(--state-waiting); }
+
+/* 顶部状态词用语义色，一眼能分出"在干活 / 等你 / 出错 / 干完" */
+.work-badge[data-state="working"] .work-badge-status { color: var(--state-working); }
+.work-badge[data-state="waiting"] .work-badge-status { color: var(--state-waiting); }
+.work-badge[data-state="done"] .work-badge-status { color: var(--state-done); }
+.work-badge[data-state="error"] .work-badge-status { color: var(--state-error); }
 .work-badge[data-state="done"] { border-left-color: var(--state-done); }
 .work-badge[data-state="error"] { border-left-color: var(--state-error); }
 
