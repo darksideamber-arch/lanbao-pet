@@ -76,3 +76,24 @@ test('渲染层按主进程下发的性格选初始形态，并把昵称存起�
     assert.ok(state.includes('personalize'), '要有昵称替换助手');
     assert.ok(state.includes("petName: '蓝宝'"), '渲染层昵称默认蓝宝');
 });
+
+test('内置使用指南：guide.html 存在并打进包，菜单与主进程都接上', () => {
+    const html = fs.existsSync(path.join(ROOT, 'guide.html'));
+    const menus = read('menus.js');
+    const main = read('main.js');
+    const pkg = JSON.parse(read('package.json'));
+
+    assert.ok(html, '要有 guide.html');
+    assert.ok(pkg.build.files.includes('guide.html'), 'guide.html 要打进包');
+    assert.ok(menus.includes('openGuide:'), '要有 openGuide action');
+    assert.ok(menus.includes('使用指南'), '菜单项要有「使用指南」');
+    assert.ok(main.includes('function openGuideWindow()'), '主进程要能打开指南窗口');
+    assert.ok(main.includes('case ACTIONS.openGuide:'), '主进程要处理 openGuide');
+});
+
+test('使用指南覆盖了新手最容易卡住的三件事', () => {
+    const guide = read('guide.html');
+    for (const keyword of ['无法验证开发者', '测试连接', 'Trust all', '一键接入', '网络坏掉了']) {
+        assert.ok(guide.includes(keyword), `指南应提到「${keyword}」`);
+    }
+});

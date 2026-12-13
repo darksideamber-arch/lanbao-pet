@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>蓝宝使用指南</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --accent: #007AFF;
+            --ink-1: #1d1d1f;
+            --ink-2: #6e6e73;
+            --surface: #ffffff;
+            --surface-2: #f5f5f7;
+            --hairline: rgba(0, 0, 0, 0.10);
+            --ok: #34c759;
+            --bad: #ff3b30;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --ink-1: #f2f2f7;
+                --ink-2: #a1a1a6;
+                --surface: #1c1c1e;
+                --surface-2: #2c2c2e;
+                --hairline: rgba(255, 255, 255, 0.14);
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, "SF Pro", "Segoe UI", system-ui, sans-serif;
+            color: var(--ink-1);
+            background: var(--surface);
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        header.hero {
+            text-align: center;
+            padding: 26px 20px 18px;
+            border-bottom: 1px solid var(--hairline);
+            background: var(--surface-2);
+        }
+        header.hero img { width: 72px; height: 72px; object-fit: contain; }
+        header.hero h1 { margin: 8px 0 4px; font-size: 20px; }
+        header.hero p { margin: 0; color: var(--ink-2); font-size: 12.5px; }
+        main { padding: 22px 26px 40px; max-width: 720px; margin: 0 auto; }
+        section { margin: 0 0 26px; }
+        h2 {
+            font-size: 16px;
+            margin: 0 0 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--hairline);
+        }
+        h3 { font-size: 13.5px; margin: 14px 0 6px; }
+        p { font-size: 13px; line-height: 1.7; margin: 6px 0; }
+        ol, ul { font-size: 13px; line-height: 1.7; margin: 6px 0; padding-left: 22px; }
+        li { margin: 3px 0; }
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            background: var(--surface-2);
+            border: 1px solid var(--hairline);
+            border-radius: 5px;
+            padding: 1px 5px;
+        }
+        .tip, .warn {
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin: 10px 0;
+            font-size: 12.5px;
+            line-height: 1.7;
+        }
+        .tip { background: rgba(52, 199, 89, 0.12); }
+        .warn { background: rgba(255, 149, 0, 0.14); }
+        .tip b, .warn b { font-weight: 700; }
+        table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin: 10px 0; }
+        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; line-height: 1.6; }
+        th { color: var(--ink-2); font-weight: 600; }
+    </style>
+</head>
+<body>
+    <header class="hero">
+        <img src="assets/sprites/pet_idle.webp" alt="蓝宝">
+        <h1>蓝宝使用指南</h1>
+        <p>三分钟上手：安装 → 配置 → 玩起来</p>
+    </header>
+
+    <main>
+        <section>
+            <h2>一、安装</h2>
+            <ol>
+                <li>从 GitHub Releases 下载对应版本：<code>-arm64.dmg</code>（M 系列芯片）或 <code>-x64.dmg</code>（Intel）</li>
+                <li>打开 dmg，把「蓝宝桌宠」拖进「应用程序」</li>
+                <li>双击打开。如果提示「无法验证开发者」，看下面的处理</li>
+            </ol>
+            <div class="warn"><b>macOS 提示「无法打开，因为无法验证开发者」？</b><br>
+            蓝宝是个人开源项目，没有 Apple 付费开发者签名，首次打开会有这个提示，属正常。两种解法：<br>
+            ① 在「应用程序」里<b>右键点蓝宝 → 打开</b>，再点一次「打开」；<br>
+            ② 或：系统设置 → 隐私与安全性 → 拉到最下面 → 点「仍要打开」。</div>
+            <p>Windows 版下载 <code>-setup.exe</code>（安装版）或 <code>.exe</code>（绿色便携版），双击运行即可。</p>
+        </section>
+
+        <section>
+            <h2>二、首次配置</h2>
+            <p>第一次打开会弹出一个<b>三步向导</b>，跟着点就行，不用看文档：</p>
+            <ol>
+                <li><b>起名 + 选性格</b>：给它起个昵称（默认「蓝宝」），从蓝宝猫喵 / 财神爷 / 牛马 / 甄嬛传里挑一种性格</li>
+                <li><b>填接口</b>：API 地址 + Key + 模型名，点「测试连接」确认能通</li>
+                <li><b>一键接入工具</b>：自动检测本机的 AI 工具，逐个接入</li>
+            </ol>
+            <div class="tip">想跳过配置、只当个桌面小宠物？点向导里的「先不用，只当桌宠」。之后想配了，右键蓝宝 →「重新配置 / 首次设置向导」随时重开。</div>
+        </section>
+
+        <section>
+            <h2>三、让蓝宝会聊天</h2>
+            <p>聊天需要一个 OpenAI 兼容接口（比如 <b>DeepSeek</b>）。填三项：</p>
+            <ul>
+                <li>API 地址：默认 <code>https://api.deepseek.com</code></li>
+                <li>API Key：在 DeepSeek 开放平台创建，形如 <code>sk-...</code></li>
+                <li>模型名：<code>deepseek-chat</code> 或 <code>deepseek-reasoner</code></li>
+            </ul>
+            <div class="tip"><b>Key 只存在你自己的电脑上</b>（<code>~/Library/Application Support/lanbao-pet/config.local.json</code>），不会上传到任何地方。也不要把它贴进 GitHub。</div>
+        </section>
+
+        <section>
+            <h2>四、AI 干活联动</h2>
+            <p>接上之后，蓝宝会在这些工具<b>开工 / 等你确认 / 出错</b>时表演：头顶亮工作牌、说一句、系统通知。</p>
+            <ul>
+                <li>右键蓝宝 →「AI 干活状态」→「一键接入工具」→ 勾选你用的工具</li>
+                <li>支持：<b>Codex</b>、<b>DeepSeek Harness</b>、<b>WorkBuddy</b>、<b>Claude Code</b></li>
+            </ul>
+            <div class="warn"><b>Codex 接入后要按一次信任</b>：第一次在终端里用 Codex 时，它会弹「Hooks need review」，选 <b>Trust all and continue</b> 即可。之后不用再管。</div>
+            <p>工作牌的状态灯含义：🟢 绿 = 正在干活，🔴 红 = 等你确认 / 出错了，⚪ 灭 = 没任务。<br>
+            看到「等你确认」那行可以直接点「去确认 ›」，一键切到那个工具的窗口。</p>
+        </section>
+
+        <section>
+            <h2>五、互动玩法</h2>
+            <table>
+                <tr><th>操作</th><th>效果</th></tr>
+                <tr><td>点一下蓝宝</td><td>开口聊天 / 播报当前进度</td></tr>
+                <tr><td>按住拖动</td><td>放到屏幕任意角落（带落地弹性）</td></tr>
+                <tr><td>双击</td><td>让它睡觉</td></tr>
+                <tr><td>右键</td><td>菜单：变身、大小、AI 联动、记忆、设置等</td></tr>
+                <tr><td>拖到窗口边缘</td><td>吸附靠边</td></tr>
+            </table>
+            <p>菜单里的常用设置：<b>大小</b>（75%–150%）、<b>离开后睡着</b>、<b>勿扰模式</b>、<b>跟随所有桌面</b>、<b>开机自启</b>。</p>
+            <p>它还会记住你说过的话——右键 →「查看 / 管理记忆」；对它说「记住 xxx」会长期记住，说「忘掉 xxx」会删掉。</p>
+        </section>
+
+        <section>
+            <h2>六、常见问题</h2>
+            <table>
+                <tr><th>现象</th><th>原因 / 处理</th></tr>
+                <tr><td>说「网络坏掉了」</td><td>没配 Key 或连不上。右键 → 重新配置向导 → 测试连接</td></tr>
+                <tr><td>说「Key 不对」</td><td>Key 填错或过期（401）。重新复制，注意别带空格</td></tr>
+                <tr><td>说「超时」</td><td>地址不对或网络慢。检查 API 地址</td></tr>
+                <tr><td>AI 在干活但蓝宝没反应</td><td>工具没接入，或 Codex 没按 Trust。检查「一键接入工具」</td></tr>
+                <tr><td>工作牌自己关了</td><td>点 × 是「暂时收起」，新任务会再出现；彻底关闭走菜单开关</td></tr>
+                <tr><td>想更新版本</td><td>右键 →「检查更新」，有新版本会后台下载并提示重启</td></tr>
+            </table>
+        </section>
+    </main>
+</body>
+</html>

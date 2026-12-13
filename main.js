@@ -50,6 +50,7 @@ const { createTray, toMenuItems } = require('./tray');
 let win;
 let memoryWin = null;
 let setupWin = null;
+let guideWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -214,6 +215,32 @@ function openMemoryWindow() {
     memoryWin.loadFile('memory-manager.html');
     memoryWin.on('closed', () => {
         memoryWin = null;
+    });
+}
+
+function openGuideWindow() {
+    if (guideWin && !guideWin.isDestroyed()) {
+        guideWin.show();
+        guideWin.focus();
+        return;
+    }
+
+    guideWin = new BrowserWindow({
+        width: 640,
+        height: 760,
+        title: '蓝宝使用指南',
+        resizable: true,
+        minimizable: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    guideWin.setMenuBarVisibility(false);
+    guideWin.loadFile('guide.html');
+    guideWin.on('closed', () => {
+        guideWin = null;
     });
 }
 
@@ -549,6 +576,9 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.openSetup:
             openSetupWindow();
+            break;
+        case ACTIONS.openGuide:
+            openGuideWindow();
             break;
         case ACTIONS.checkUpdates:
             if (!updater?.checkNow()) {
