@@ -28,9 +28,17 @@ img {
             --apple-green: #0bcc0b;
             --apple-gery: #818181;
             --state-working: #007AFF;
-            --state-waiting: var(--state-waiting);
-            --state-error: var(--state-error);
-            --state-done: var(--state-done);
+            --state-waiting: #ff9500;
+            --state-error: #ff3b30;
+            --state-done: #34c759;
+
+            /* 状态灯：浅色底上用深一点的灰表示"灭"，深色底上要反过来 */
+            --lamp-off: rgba(29, 29, 31, 0.22);
+            --lamp-ring: rgba(0, 0, 0, 0.10);
+            --lamp-on: #34c759;
+            --lamp-alert: #ff3b30;
+            --lamp-glow-on: rgba(52, 199, 89, 0.65);
+            --lamp-glow-alert: rgba(255, 59, 48, 0.65);
 
             /* ===== 表面（卡片、输入框、按钮底）===== */
             --surface-1: rgba(255, 255, 255, 0.95);
@@ -39,13 +47,13 @@ img {
             --material-blur: saturate(1.6) blur(18px);
 
             /* ===== 文字 ===== */
-            --ink-1: var(--ink-1);
-            --ink-2: var(--ink-2);
-            --ink-3: var(--ink-3);
+            --ink-1: #1d1d1f;
+            --ink-2: rgba(29, 29, 31, 0.82);
+            --ink-3: rgba(29, 29, 31, 0.42);
             --ink-inverse: #ffffff;
 
             /* ===== 描边与阴影 ===== */
-            --hairline: var(--hairline);
+            --hairline: rgba(29, 29, 31, 0.12);
             --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.12);
 
             /* ===== 圆角 ===== */
@@ -80,6 +88,15 @@ img {
                 --ink-inverse: #1c1c1e;
                 --hairline: rgba(255, 255, 255, 0.16);
                 --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.55);
+                /* 深色卡片上，灭灯要提亮到能看见，亮灯要更亮一点 */
+                --lamp-off: rgba(255, 255, 255, 0.30);
+                --lamp-ring: rgba(255, 255, 255, 0.22);
+                --lamp-glow-on: rgba(52, 199, 89, 0.85);
+                --lamp-glow-alert: rgba(255, 69, 58, 0.9);
+            }
+
+            #bubble-content pre {
+                background: rgba(255, 255, 255, 0.08);
             }
         }
 
@@ -166,8 +183,8 @@ body {
 
 #chat-bubble-container {
     z-index: 9999;
-    font-size: 13px;
-    width: 210px !important;
+    font-size: 14px;
+    width: 250px !important;
 
     max-height: none;
     height: auto; 
@@ -175,7 +192,7 @@ body {
     display: none;
     box-sizing: border-box;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     align-items: stretch;
 
     overflow: hidden;
@@ -184,9 +201,48 @@ body {
 
 /* 气泡底色本身是不透明的，之前的毛玻璃模糊看不出效果，却让透明窗口每一帧都要重算，已去掉 */
 .chat-bubble-card {
-    padding: 11px 15px;
+    position: relative;
+    padding: 11px 14px;
     box-sizing: border-box;
-    border-radius: var(--radius-lg);
+    border-radius: 18px;
+    border: 1px solid var(--hairline);
+    background: var(--surface-1);
+    color: var(--ink-1);
+    box-shadow: var(--shadow-card);
+    max-width: 100%;
+    align-self: flex-start;
+    animation: bubble-in var(--dur-fast) var(--ease-out);
+    transform-origin: bottom left;
+}
+
+@keyframes bubble-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
+
+/* 小尾巴 */
+#assistant-bubble-card::after {
+    content: '';
+    position: absolute;
+    left: -5px;
+    bottom: 9px;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-right: 6px solid var(--surface-1);
+}
+
+#user-bubble-card::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    bottom: 9px;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 6px solid var(--accent);
 }
 
 /* ===== 想事情：台词后面的三个跳动小点 ===== */
@@ -426,21 +482,22 @@ body {
 }
 
 .work-badge-lamp {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: var(--hairline);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    background: var(--lamp-off);
+    /* 一圈描边让灯在深浅两套底上都有边界 */
+    box-shadow: 0 0 0 1px var(--lamp-ring);
 }
 
 .work-badge-lamp[data-lamp="on"] {
-    background: var(--state-done);
-    box-shadow: 0 0 4px rgba(52, 199, 89, 0.55);
+    background: var(--lamp-on);
+    box-shadow: 0 0 0 1px var(--lamp-ring), 0 0 6px var(--lamp-glow-on);
 }
 
 .work-badge-lamp[data-lamp="alert"] {
-    background: var(--state-error);
-    box-shadow: 0 0 4px rgba(255, 59, 48, 0.55);
+    background: var(--lamp-alert);
+    box-shadow: 0 0 0 1px var(--lamp-ring), 0 0 6px var(--lamp-glow-alert);
 }
 
 .work-badge-list-elapsed {
@@ -492,20 +549,131 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
 }
 
 #assistant-bubble-card {
-    background: var(--accent);
-    color: white;
+    background: var(--surface-1);
+    color: var(--ink-1);
 }
 
 #user-bubble-card {
     display: none;
-    background: linear-gradient(135deg, var(--state-done), #28b463);
-    color: white;
+    align-self: flex-end;
+    background: var(--accent);
+    color: var(--ink-inverse);
+    border-color: transparent;
+    transform-origin: bottom right;
 }
 
 #bubble-content-wrap,
 #user-bubble-content-wrap {
-    height: auto; 
+    height: auto;
     width: 100%;
+}
+
+/* 正文：14px / 1.55，长文本更好读 */
+#bubble-content,
+#user-bubble-content {
+    font-size: 14px;
+    line-height: 1.55;
+    word-break: break-word;
+    white-space: normal;
+}
+
+#user-bubble-content {
+    white-space: pre-wrap;
+}
+
+/* Markdown 排版 */
+#bubble-content p {
+    margin: 0 0 8px;
+}
+
+#bubble-content p:last-child {
+    margin-bottom: 0;
+}
+
+#bubble-content ul,
+#bubble-content ol {
+    margin: 6px 0;
+    padding-left: 20px;
+}
+
+#bubble-content li {
+    margin: 3px 0;
+}
+
+#bubble-content code {
+    background: var(--hairline);
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size: 12.5px;
+}
+
+#bubble-content pre {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(29, 29, 31, 0.06);
+    overflow-x: auto;
+}
+
+#bubble-content pre code {
+    background: none;
+    padding: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+#bubble-content blockquote {
+    margin: 8px 0;
+    padding: 2px 0 2px 10px;
+    border-left: 3px solid var(--hairline);
+    color: var(--ink-2);
+}
+
+#bubble-content h1,
+#bubble-content h2,
+#bubble-content h3 {
+    margin: 10px 0 6px;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+/* 超过 5 行：底部渐隐 + 「展开」按钮，不再用滚动条 */
+#bubble-content-wrap {
+    height: auto;
+    overflow: hidden;
+}
+
+#assistant-bubble-card.is-clamped #bubble-content-wrap {
+    max-height: calc(1.55em * 5);
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+}
+
+#assistant-bubble-card.is-expanded #bubble-content-wrap {
+    max-height: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+.bubble-expand {
+    display: none;
+    width: 100%;
+    margin-top: 4px;
+    padding: 2px 0 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 11px;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+#assistant-bubble-card.is-clamped .bubble-expand,
+#assistant-bubble-card.is-expanded .bubble-expand {
+    display: block;
 }
 
 #bubble-content-wrap {
@@ -767,7 +935,7 @@ body.dragging-window .pet-stage {
     gap: 6px;
     margin-top: 6px;
     padding-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    border-top: 1px solid var(--hairline);
 }
 
 #assistant-bubble-card.is-chat:not(.is-thinking):hover .bubble-actions {
@@ -776,8 +944,8 @@ body.dragging-window .pet-stage {
 
 .bubble-action-btn {
     border: none;
-    background: rgba(255, 255, 255, 0.22);
-    color: inherit;
+    background: var(--hairline);
+    color: var(--ink-2);
     font-size: 11px;
     line-height: 1.2;
     padding: 2px 7px;
@@ -788,7 +956,7 @@ body.dragging-window .pet-stage {
 }
 
 .bubble-action-btn:hover {
-    background: rgba(255, 255, 255, 0.36);
+    background: var(--surface-2);
 }
         .btn-apple {
     -webkit-backdrop-filter: var(--material-blur);
@@ -906,6 +1074,7 @@ body.dragging-window .pet-stage {
                     <div id="bubble-content-wrap">
                         <div id="bubble-content"></div>
                     </div>
+                    <button class="bubble-expand" id="bubble-expand" type="button">展开全文</button>
                     <div class="bubble-actions" id="bubble-actions">
                         <button class="bubble-action-btn" id="bubble-copy-btn" title="复制回复全文">复制</button>
                         <button class="bubble-action-btn" id="bubble-clear-btn" title="清空当前对话上下文">新对话</button>

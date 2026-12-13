@@ -171,3 +171,63 @@ test('设计 token 与深色模式：颜色/圆角/动效都走变量，且有 p
     // 毛玻璃材质确实用上了
     assert.ok(html.includes('backdrop-filter: var(--material-blur)'), '卡片要有毛玻璃材质');
 });
+
+test('气泡重做：助手浅底、用户右对齐主题色、各有小尾巴且正文 14px/1.55', () => {
+    const html = readProjectFile('index.html');
+
+    // 助手气泡走表面 token，用户气泡走主题色并右对齐
+    assert.match(html, /#assistant-bubble-card\s*\{[^}]*background:\s*var\(--surface-1\)/, '助手气泡应为浅色表面');
+    assert.match(html, /#user-bubble-card\s*\{[^}]*align-self:\s*flex-end/, '用户气泡应右对齐');
+    assert.match(html, /#user-bubble-card\s*\{[^}]*background:\s*var\(--accent\)/, '用户气泡用主题色');
+
+    // 小尾巴
+    assert.match(html, /#assistant-bubble-card::after/, '助手气泡要有尾巴');
+    assert.match(html, /#user-bubble-card::after/, '用户气泡要有尾巴');
+
+    // 排版
+    assert.match(html, /#bubble-content,[\s\S]*?font-size:\s*14px/, '正文 14px');
+    assert.match(html, /#bubble-content,[\s\S]*?line-height:\s*1\.55/, '行高 1.55');
+    assert.match(html, /#bubble-content pre\s*\{/, '代码块要有独立样式');
+    assert.match(html, /#bubble-content ul,/, '列表要有排版');
+});
+
+test('超过 5 行用渐隐 + 展开按钮，而不是滚动条', () => {
+    const html = readProjectFile('index.html');
+    const source = readProjectFile('renderer/ui.mjs');
+
+    assert.match(html, /#assistant-bubble-card\.is-clamped #bubble-content-wrap\s*\{[^}]*max-height:\s*calc\(1\.55em \* 5\)/, '截断高度应为 5 行');
+    assert.match(html, /mask-image:\s*linear-gradient/, '截断要有渐隐');
+    const wrapBlock = html.match(/#bubble-content-wrap\s*\{[^}]*\}/)[0];
+    assert.ok(!/scrollbar/.test(wrapBlock), '气泡容器不该再依赖滚动条');
+    assert.ok(html.includes('id="bubble-expand"'), '要有展开按钮');
+    assert.ok(source.includes('updateBubbleClamp'), '要能判断是否截断');
+    assert.ok(source.includes("toggleBubbleExpand"), '展开按钮要有行为');
+});
+
+test('颜色 token 不能自引用（曾经把 --state-done 写成 var(--state-done)，灯全灭了）', () => {
+    const html = readProjectFile('index.html');
+    const declarations = [...html.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gim)];
+
+    const selfReferencing = declarations
+        .filter(([, name, value]) => value.trim() === `var(${name})`)
+        .map(([, name]) => name);
+
+    assert.deepEqual(selfReferencing, [], `这些 token 引用了自己：${selfReferencing.join(', ')}`);
+});
+
+test('状态灯在深色模式下也要看得见：灭灯提亮、亮灯加描边和光晕', () => {
+    const html = readProjectFile('index.html');
+
+    // 灯的颜色必须是独立 token（不能复用表面色，否则深色下消失）
+    for (const token of ['--lamp-off', '--lamp-ring', '--lamp-on', '--lamp-alert', '--lamp-glow-on', '--lamp-glow-alert']) {
+        assert.ok(html.includes(`${token}:`), `缺少 ${token}`);
+    }
+    // 深色模式要覆盖灭灯与描边
+    assert.match(html, /prefers-color-scheme: dark\)[\s\S]*?--lamp-off:/, '深色要覆盖灭灯颜色');
+    assert.match(html, /prefers-color-scheme: dark\)[\s\S]*?--lamp-ring:/, '深色要覆盖描边');
+
+    // 灯本体要有描边环，亮灯要有光晕
+    assert.match(html, /\.work-badge-lamp\s*\{[^}]*box-shadow:\s*0 0 0 1px var\(--lamp-ring\)/, '灯要有描边环');
+    assert.match(html, /data-lamp="on"\]\s*\{[^}]*box-shadow:[^}]*var\(--lamp-glow-on\)/, '绿灯要光晕');
+    assert.match(html, /data-lamp="alert"\]\s*\{[^}]*box-shadow:[^}]*var\(--lamp-glow-alert\)/, '红灯要光晕');
+});

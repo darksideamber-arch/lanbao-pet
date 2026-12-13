@@ -1,4 +1,20 @@
-import { assistantCard, bubble, bubbleContent, heartIcon, ipcRenderer, layers, petContainer, petFace, petStage, spiritFill, userBubble, userBubbleContent, workBadge } from './dom.mjs';
+import {
+    assistantCard,
+    bubble,
+    bubbleContent,
+    bubbleContentWrap,
+    bubbleExpandButton,
+    heartIcon,
+    ipcRenderer,
+    layers,
+    petContainer,
+    petFace,
+    petStage,
+    spiritFill,
+    userBubble,
+    userBubbleContent,
+    workBadge
+} from './dom.mjs';
 import { getActiveForm, isCoffeeTimeWindow, state, saveLovePoints } from './state.mjs';
 import { typedDelta } from './bubble-text.mjs';
 
@@ -266,6 +282,43 @@ export function returnToIdle() {
     switchImg(isCoffeeTimeWindow() ? 'coffee' : 'idle');
 }
 
+// 超过 5 行就截断并渐隐，给一个「展开全文」的出口，而不是让用户在里面滚动
+const BUBBLE_CLAMP_LINES = 5;
+
+function updateBubbleClamp() {
+    if (!assistantCard || !bubbleContentWrap) return;
+
+    const wasClamped = assistantCard.classList.contains('is-clamped');
+
+    // 先假设要截断，量一次真实的溢出；内容不够长就把标记摘掉
+    assistantCard.classList.add('is-clamped');
+    const overflowing = bubbleContentWrap.scrollHeight > bubbleContentWrap.clientHeight + 2;
+    if (!overflowing) {
+        assistantCard.classList.remove('is-clamped', 'is-expanded');
+    }
+    // 截断与否会改变气泡高度，窗口也要跟着重算
+    if (wasClamped !== overflowing) {
+        syncWindowHeight();
+    }
+    if (bubbleExpandButton) {
+        bubbleExpandButton.textContent = assistantCard.classList.contains('is-expanded') ? '收起' : '展开全文';
+    }
+}
+
+function toggleBubbleExpand(event) {
+    event?.stopPropagation();
+    assistantCard.classList.toggle('is-expanded');
+    syncWindowHeight();
+    if (bubbleExpandButton) {
+        bubbleExpandButton.textContent = assistantCard.classList.contains('is-expanded') ? '收起' : '展开全文';
+    }
+}
+
+if (bubbleExpandButton) {
+    bubbleExpandButton.addEventListener('mousedown', (event) => event.stopPropagation());
+    bubbleExpandButton.addEventListener('click', toggleBubbleExpand);
+}
+
 // 上一次画进气泡的原文，以及那时候是不是在逐字上屏：用来判断这次能不能只追加新字
 let lastRenderedText = '';
 let lastRenderedWhileTyping = false;
@@ -302,6 +355,10 @@ export function showBubble(text, duration = null, options = {}) {
     if (!keepUserBubble) {
         clearUserBubble();
     }
+    // 换了一句话就回到截断状态，别把上一条的展开状态带过来
+    if (!typing) {
+        assistantCard.classList.remove('is-expanded');
+    }
     const plainText = String(text || '');
     const delta = typing && lastRenderedWhileTyping && !thinking && bubbleContent.childNodes.length > 0
         ? typedDelta(lastRenderedText, plainText)
@@ -328,6 +385,8 @@ export function showBubble(text, duration = null, options = {}) {
     } else {
         flushTypingHeight();
         syncWindowHeight();
+        // 逐字上屏期间不量，等整段落定后再判断要不要截断
+        window.requestAnimationFrame(updateBubbleClamp);
     }
 
     if (state.bubbleTimeout) {
