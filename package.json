@@ -72,7 +72,7 @@
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "win": {
-      "icon": "build/icon.png",
+      "icon": "assets/icon/lanbao.ico",
       "target": [
         "portable"
       ],
