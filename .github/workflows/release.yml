@@ -1,32 +1,28 @@
 name: Build and Release
 
+# 为什么默认不构建 macOS：
+# macOS runner 按 10 倍分钟计费，账户没有可用额度时 job 会一直排队或被直接取消，
+# 导致整个 workflow 变红、Release 也发不出来。macOS 包在本地用 `npm run dist:mac` 构建即可，
+# 结果和 CI 完全一样（ad-hoc 签名）。
+# 需要时可以在 Actions 页面手动触发本 workflow 并勾选 build_mac。
+
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      build_mac:
+        description: "同时构建 macOS（需要账户有可用的 macOS runner 额度）"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-14
-            platform: mac
-            arch: arm64
-          - os: macos-13
-            platform: mac
-            arch: x64
-          - os: windows-latest
-            platform: win
-            arch: x64
-
-    runs-on: ${{ matrix.os }}
-
+  verify:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,43 +39,93 @@ jobs:
       - name: Run syntax check
         run: npm run check
 
-      - name: Run unit tests (macOS)
-        if: matrix.platform == 'mac'
+      - name: Run unit tests
         run: npm test
 
-      - name: Build macOS package
-        if: matrix.platform == 'mac'
-        run: npm run icons && npx electron-builder --mac --${{ matrix.arch }} --publish never
+  build-win:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Build Windows package
-        if: matrix.platform == 'win'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare build icon
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build | Out-Null
           Copy-Item assets/source/pet_idle.png build/icon.png
-          npx electron-builder --win --x64 --publish never
 
-      - name: Upload artifacts
+      - name: Build Windows package
+        shell: pwsh
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lanbao-${{ matrix.platform }}-${{ matrix.arch }}
+          name: lanbao-win-x64
+          path: dist/*.exe
+          if-no-files-found: error
+
+  build-mac:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.build_mac
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            arch: arm64
+          - os: macos-13
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build macOS package
+        run: npm run icons && npx electron-builder --mac --${{ matrix.arch }} --publish never
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lanbao-mac-${{ matrix.arch }}
           path: |
             dist/*.dmg
             dist/*.zip
-            dist/*.exe
+          if-no-files-found: error
 
   release:
-    needs: build
+    needs: build-win
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all artifacts
+      - name: Download Windows artifact
         uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
 
-      - name: Create GitHub Release
+      # 同一个 tag 已经手动发过 Release 时这里是「更新」而不是「新建」，
+      # 所以可以先手动传 macOS 的 dmg，再让 CI 把 Windows 的 exe 补进来。
+      - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

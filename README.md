@@ -341,7 +341,12 @@ npm run dist:linux
 
 ### 发布新版本到 GitHub Releases（维护者）
 
-仓库已带 `.github/workflows/release.yml`：**推一个 `v*` 标签就会自动构建三份安装包并发布 Release**。
+仓库已带 `.github/workflows/release.yml`。分工是**CI 负责 Windows、本机负责 macOS**：
+
+macOS runner 按 10 倍分钟计费，账户没有可用额度时 job 会一直排队或被直接取消，把整个 workflow 拖红；
+所以默认只在 CI 上跑语法检查、单测和 Windows 便携版，macOS 两个包在本机打（结果同样是 ad-hoc 签名）。
+
+推一个 `v*` 标签时：CI 校验 + 构建 Windows 包，然后**创建或更新该 tag 的 Release**（同一个 tag 已经手动发过就走更新，不会报重复）。
 
 ```bash
 # 1. 改版本号（package.json 的 version），提交
@@ -351,20 +356,30 @@ git tag v2.3.1
 git push origin main --tags
 ```
 
-流水线会并行构建 `macOS arm64`、`macOS x64`、`Windows x64`，产物挂到 Release：
-
-- `蓝宝桌宠-<版本>-arm64.dmg` / `-x64.dmg`
-- `蓝宝桌宠-<版本>-arm64.zip` / `-x64.zip`（自动更新用）
-- `蓝宝桌宠-<版本>-x64.exe`（Windows 便携版）
-
-不想用 CI 也可以本机打完手动传：
+推荐的完整发版流程：
 
 ```bash
-npm run dist:mac     # 只出当前机器的架构
-npm run dist:win     # 在 Windows 上打 portable exe
+# 1. 本机打 macOS 安装包（arm64 与 x64 各一次，会自动做 ad-hoc 签名）
+npm run dist:mac                    # 当前机器的架构
+npx electron-builder --mac --x64    # 需要另一个架构时补一次
+
+# 2. 改版本号、提交、打标签
+git commit -am "release: 2.3.2"
+git tag v2.3.2 && git push origin main v2.3.2
+
+# 3. CI 会构建 Windows 便携版，并创建/更新这个 tag 的 Release
+# 4. 到 Release 页面把本机打好的 dmg 拖进附件区
 ```
 
-然后到仓库的 Releases 页新建一个 Release，把这几个文件拖进去即可。
+产物对应关系：
+
+| 平台 | 谁构建 | 文件名 |
+|---|---|---|
+| macOS arm64 | 本机 | `蓝宝桌宠-<版本>-arm64.dmg` |
+| macOS x64 | 本机 | `蓝宝桌宠-<版本>-x64.dmg` |
+| Windows x64 | CI | `蓝宝桌宠-<版本>-x64.exe`（便携版） |
+
+想临时让 CI 也构建 macOS：Actions 页面选 **Build and Release → Run workflow**，勾上 `build_mac` 即可（前提是账户有 macOS runner 额度）。
 
 **关于签名**：现在是 ad-hoc 签名 + 不公证，朋友首次打开需要右键放行（见上面的下载说明）。
 如果以后想让用户双击无提示，需要 Apple Developer 账号（$99/年），然后在仓库 Secrets 里配置
