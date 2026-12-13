@@ -15,7 +15,7 @@ const {
 } = require('../openclaw');
 
 test('openclaw url helpers normalize base urls correctly', () => {
-    assert.equal(normalizeBaseUrl('43.167.163.24:25926'), 'http://43.167.163.24:25926');
+    assert.equal(normalizeBaseUrl('203.0.113.10:25926'), 'http://203.0.113.10:25926');
     assert.equal(getOpenClawApiRoot('http://127.0.0.1:25926'), 'http://127.0.0.1:25926/v1');
     assert.equal(getOpenClawApiRoot('http://127.0.0.1:25926/v1'), 'http://127.0.0.1:25926/v1');
     assert.equal(getOpenClawChatUrl('http://127.0.0.1:25926'), 'http://127.0.0.1:25926/v1/chat/completions');
