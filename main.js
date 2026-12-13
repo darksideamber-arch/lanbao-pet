@@ -32,6 +32,8 @@ const {
 } = require('./openclaw');
 const { buildSystemPrompt, getPersona } = require('./personas');
 const { loadSettings, normalizeSettings, saveSettings } = require('./settings');
+const { createUpdateChecker } = require('./updater');
+const { createI18n, normalizeLocale } = require('./locales/i18n');
 const { createPresenceMonitor } = require('./presence');
 const { createWindowMotion } = require('./window-motion');
 const {
@@ -60,6 +62,8 @@ let presenceMonitor = null;
 let windowMotion = null;
 // AI 干活状态联动的接收器（见 work-status-service.js），app ready 之后才创建
 let workStatusService = null;
+let updater = null;
+let i18n = createI18n({ locale: 'zh-CN' });
 
 // ==========================
 // 窗口、设置与快捷操作的公共部分
@@ -94,8 +98,12 @@ function maybeNotifyWorkAnnouncement(announcement) {
 
     const job = announcement.job || {};
     const source = job.source || 'AI';
-    const title = announcement.kind === 'waiting' ? `${source} 在等你确认` : `${source} 出错了`;
-    const body = job.detail || job.task || (announcement.kind === 'waiting' ? '请切回工具查看并确认' : '请切回工具排查问题');
+    const title = announcement.kind === 'waiting'
+        ? i18n.t('notify.workWaiting', { source })
+        : i18n.t('notify.workError', { source });
+    const body = job.detail || job.task || (announcement.kind === 'waiting'
+        ? i18n.t('notify.workWaitingHint')
+        : i18n.t('notify.workErrorHint'));
     showSystemNotification(title, body, { onClick: () => showPet() });
 }
 
@@ -367,6 +375,11 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.openConfig:
             openConfigFile();
+            break;
+        case ACTIONS.checkUpdates:
+            if (!updater?.checkNow()) {
+                showSystemNotification(i18n.t('updater.unavailableTitle'), i18n.t('updater.unavailableBody'));
+            }
             break;
         case ACTIONS.setDirectModel:
             updateDirectModel(value);
@@ -825,6 +838,7 @@ function createWindow() {
 
 function startApp() {
     settings = loadSettings();
+    i18n = createI18n({ locale: normalizeLocale(app.getLocale()) });
 
     // 有托盘之后默认不在程序坞和 ⌘Tab 里出现
     if (process.platform === 'darwin' && app.dock) {
@@ -881,6 +895,21 @@ function startApp() {
         console.error('AI 干活状态联动启动失败:', error);
     });
 
+    // 自动更新：只有打包后的版本才会真的检查，开发模式直接跳过
+    try {
+        const { autoUpdater } = require('electron-updater');
+        updater = createUpdateChecker({
+            app,
+            autoUpdater,
+            notify: (title, body, options) => showSystemNotification(title, body, options),
+            t: i18n.t,
+            log: (message) => console.error(message)
+        });
+        updater.start();
+    } catch (error) {
+        console.error('自动更新初始化失败:', error?.message || error);
+    }
+
     globalShortcut.register(TOGGLE_VISIBILITY_ACCELERATOR, togglePetVisibility);
     startMemoryCleanupWatcher();
 }
@@ -918,6 +947,7 @@ app.on('will-quit', () => {
     windowMotion?.stop();
     // 状态文件先同步删掉，接收器随后关闭
     workStatusService?.stop();
+    updater?.stop();
     tray?.destroy();
     tray = null;
 });

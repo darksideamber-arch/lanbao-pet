@@ -1,0 +1,20 @@
+{
+  "app": {
+    "trayTooltip": "Lanbao Pet"
+  },
+  "notify": {
+    "workWaiting": "{source} is waiting for your approval",
+    "workError": "{source} hit an error",
+    "workWaitingHint": "Switch back to the tool to confirm",
+    "workErrorHint": "Switch back to the tool to investigate"
+  },
+  "updater": {
+    "availableTitle": "Update available",
+    "availableBody": "Downloading Lanbao {version} in the background",
+    "readyTitle": "Update ready",
+    "readyBody": "Restart Lanbao to use the new version",
+    "unavailableTitle": "Cannot check for updates",
+    "unavailableBody": "Updates are skipped in dev mode; packaged builds check automatically",
+    "failed": "Update check failed"
+  }
+}

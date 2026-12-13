@@ -118,3 +118,32 @@ test('平台图标用的是各应用的真实 logo 文件，而不是 emoji', ()
     assert.ok(source.includes('work-badge-agent-logo'), '渲染时要画 <img> 图标');
     assert.ok(source.includes('item.platformLogo'), '分栏行也要用 logo');
 });
+
+test('逐字上屏时只有"纯追加"才走增量渲染，其余一律整体重画', async () => {
+    const bubbleText = await import(pathToFileURL(path.join(PROJECT_ROOT, 'renderer/bubble-text.mjs')).href);
+    const { typedDelta } = bubbleText;
+
+    // 中文逐字追加：只补新字
+    assert.equal(typedDelta('本喵', '本喵在'), '在');
+    assert.equal(typedDelta('本喵在', '本喵在的'), '的');
+    // 第一帧没有旧文本，必须整体渲染
+    assert.equal(typedDelta('', '本喵'), '');
+    // 不是前缀（内容被改写、或者收尾补了闭合标记）→ 整体重画
+    assert.equal(typedDelta('**加粗', '**加粗**'), '');
+    assert.equal(typedDelta('旧内容', '全新内容'), '');
+    // 增量里出现 Markdown 字符或换行 → 交给整体渲染，避免格式错乱
+    assert.equal(typedDelta('结果：', '结果：**好**'), '');
+    assert.equal(typedDelta('第一行', '第一行\n第二行'), '');
+    assert.equal(typedDelta('看这个', '看这个`code`'), '');
+    // 没有新增内容
+    assert.equal(typedDelta('一样', '一样'), '');
+});
+
+test('ui.mjs 真的走增量渲染，且打字期间高度不每帧测量', () => {
+    const source = readProjectFile('renderer/ui.mjs');
+
+    assert.ok(source.includes("from './bubble-text.mjs'"), '要引入增量判断');
+    assert.ok(source.includes('createTextNode(delta)'), '纯追加时只插文本节点');
+    assert.ok(source.includes('scheduleTypingHeight'), '打字期间高度要节流');
+    assert.match(source, /setTimeout\(\(\) => \{[\s\S]*?syncWindowHeight\(\);[\s\S]*?\}, 150\)/, '节流窗口应为 150ms');
+});

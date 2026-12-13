@@ -1,5 +1,6 @@
 import { assistantCard, bubble, bubbleContent, heartIcon, ipcRenderer, layers, petContainer, petFace, petStage, spiritFill, userBubble, userBubbleContent, workBadge } from './dom.mjs';
 import { getActiveForm, isCoffeeTimeWindow, state, saveLovePoints } from './state.mjs';
+import { typedDelta } from './bubble-text.mjs';
 
 export function pickRandom(items) {
     return items[Math.floor(Math.random() * items.length)];
@@ -265,6 +266,27 @@ export function returnToIdle() {
     switchImg(isCoffeeTimeWindow() ? 'coffee' : 'idle');
 }
 
+// 上一次画进气泡的原文，以及那时候是不是在逐字上屏：用来判断这次能不能只追加新字
+let lastRenderedText = '';
+let lastRenderedWhileTyping = false;
+// 打字期间气泡高度变化频繁，150ms 量一次就够，不必每 30ms 强制回流
+let typingHeightTimer = null;
+
+function scheduleTypingHeight() {
+    if (typingHeightTimer !== null) return;
+    typingHeightTimer = setTimeout(() => {
+        typingHeightTimer = null;
+        syncWindowHeight();
+    }, 150);
+}
+
+function flushTypingHeight() {
+    if (typingHeightTimer === null) return;
+    clearTimeout(typingHeightTimer);
+    typingHeightTimer = null;
+    syncWindowHeight();
+}
+
 export function showBubble(text, duration = null, options = {}) {
     const keepUserBubble = options.keepUserBubble ?? false;
     // thinking：想事情中，台词后面跟三个跳动小点；typing：回复正在逐字上屏，末尾带光标
@@ -280,7 +302,20 @@ export function showBubble(text, duration = null, options = {}) {
     if (!keepUserBubble) {
         clearUserBubble();
     }
-    bubbleContent.innerHTML = renderMarkdown(text);
+    const plainText = String(text || '');
+    const delta = typing && lastRenderedWhileTyping && !thinking && bubbleContent.childNodes.length > 0
+        ? typedDelta(lastRenderedText, plainText)
+        : '';
+
+    if (delta) {
+        // 只追加新出现的字，长回复逐字上屏时省掉每 30ms 一次的全量重建
+        bubbleContent.appendChild(document.createTextNode(delta));
+    } else {
+        bubbleContent.innerHTML = renderMarkdown(plainText);
+    }
+    lastRenderedText = plainText;
+    lastRenderedWhileTyping = typing;
+
     if (thinking) {
         bubbleContent.appendChild(createThinkingDots());
     }
@@ -288,7 +323,12 @@ export function showBubble(text, duration = null, options = {}) {
     assistantCard.classList.toggle('is-thinking', thinking);
     assistantCard.classList.toggle('is-typing', typing);
     bubble.style.display = 'flex';
-    syncWindowHeight();
+    if (typing) {
+        scheduleTypingHeight();
+    } else {
+        flushTypingHeight();
+        syncWindowHeight();
+    }
 
     if (state.bubbleTimeout) {
         clearTimeout(state.bubbleTimeout);

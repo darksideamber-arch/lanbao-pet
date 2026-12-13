@@ -58,6 +58,10 @@ jobs:
 
   build-win:
     needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -74,13 +78,16 @@ jobs:
 
       - name: Build Windows package
         shell: pwsh
-        run: npx electron-builder --win --x64 --publish never
+        run: npx electron-builder --win --${{ matrix.arch }} --publish never
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lanbao-win-x64
-          path: dist/*.exe
+          name: lanbao-win-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/latest*.yml
+            dist/*.blockmap
           if-no-files-found: error
 
   build-mac:

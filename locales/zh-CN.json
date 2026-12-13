@@ -1,0 +1,20 @@
+{
+  "app": {
+    "trayTooltip": "蓝宝桌宠"
+  },
+  "notify": {
+    "workWaiting": "{source} 在等你确认",
+    "workError": "{source} 出错了",
+    "workWaitingHint": "请切回工具查看并确认",
+    "workErrorHint": "请切回工具排查问题"
+  },
+  "updater": {
+    "availableTitle": "发现新版本",
+    "availableBody": "正在后台下载蓝宝 {version}",
+    "readyTitle": "新版本已就绪",
+    "readyBody": "重启蓝宝就会用上新版本",
+    "unavailableTitle": "暂时没法检查更新",
+    "unavailableBody": "开发模式不检查更新，打包后的版本会自动检查",
+    "failed": "检查更新失败"
+  }
+}

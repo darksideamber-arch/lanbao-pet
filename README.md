@@ -19,7 +19,8 @@
 - **最新正式版下载**：https://github.com/darksideamber-arch/lanbao-pet/releases/latest
   - **macOS (Apple Silicon / M 芯片)**：`lanbao-pet-*-arm64.dmg`
   - **macOS (Intel 芯片)**：`lanbao-pet-*-x64.dmg`
-  - **Windows**：`lanbao-pet-*-x64.exe`（绿色便携版，双击即跑）
+  - **Windows**：`lanbao-pet-*-x64-setup.exe`（安装版）或 `lanbao-pet-*-x64.exe`（绿色便携版，双击即跑）
+  - Windows ARM64 也有对应的 `-arm64` 产物
 
 首次使用两步搞定：
 1. **放行安装包**（开源项目没有付费签名证书，系统会先拦一下，这是正常的）：
@@ -374,6 +375,27 @@ npm run dist:linux
 - `config.local.json` 不会被带进打包产物
 - `assets/source/` 也不会被打进安装包，只有 `assets/sprites/`、`assets/tray/` 和 `assets/agents/` 会
 - `hooks/` 目录通过 `extraResources` 原样放进 `Contents/Resources/hooks/`，打包后的「一键接入工具」才能找到转发脚本
+
+### 自动更新
+
+打包后的版本启动 15 秒后会自动检查更新（开发模式跳过），发现新版本后台下载，下载完发系统通知，点通知就重启安装。菜单里也有「检查更新」。
+
+它依赖 Release 里的**更新元数据**，发版时别忘了传：
+
+| 平台 | 必须上传的文件 |
+|---|---|
+| macOS | `latest-mac.yml` + `*.zip`（zip 是自动更新的载体，dmg 是给人下载的） |
+| Windows | `latest.yml` + `*.exe`（CI 会自动带上） |
+
+元数据由 electron-builder 生成在 `dist/` 下；缺了它，应用会检查更新但永远"没有新版本"。
+
+### 多语言
+
+`locales/` 下按语言放 JSON，`locales/i18n.js` 负责挑选与回退：
+
+- 目前覆盖**主进程**文案（托盘提示、干活状态通知、更新提示）
+- `renderer/` 里的台词体量较大，仍是中文；接入方式相同，按需逐步迁移
+- 系统语言是 `en*` 用英文，其余回退中文；缺 key 时中文兜底
 
 ### 发布新版本到 GitHub Releases（维护者）
 
