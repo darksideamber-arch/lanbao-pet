@@ -20,15 +20,67 @@ img {
 
 
 :root {
+            /* 系统控件（滚动条、输入框）跟着系统深浅色走 */
+            color-scheme: light dark;
+
+            /* ===== 品牌与状态色 ===== */
             --apple-blue: #007AFF;
-            --ui-solid-white: rgba(255,255,255,0.95);
-            --text-dark: #1d1d1f;
-            --apple-green:#0bcc0b;
+            --apple-green: #0bcc0b;
             --apple-gery: #818181;
+            --state-working: #007AFF;
+            --state-waiting: var(--state-waiting);
+            --state-error: var(--state-error);
+            --state-done: var(--state-done);
+
+            /* ===== 表面（卡片、输入框、按钮底）===== */
+            --surface-1: rgba(255, 255, 255, 0.95);
+            --surface-2: rgba(249, 249, 249, 0.92);
+            /* 毛玻璃材质：深色下更明显，浅色下也很轻 */
+            --material-blur: saturate(1.6) blur(18px);
+
+            /* ===== 文字 ===== */
+            --ink-1: var(--ink-1);
+            --ink-2: var(--ink-2);
+            --ink-3: var(--ink-3);
+            --ink-inverse: #ffffff;
+
+            /* ===== 描边与阴影 ===== */
+            --hairline: var(--hairline);
+            --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+            /* ===== 圆角 ===== */
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-pill: 999px;
+
+            /* ===== 动效 ===== */
+            --dur-fast: 120ms;
+            --dur-base: 200ms;
+            --dur-slow: 320ms;
+            --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+            /* 兼容旧变量名：老样式还在用它们 */
+            --ui-solid-white: var(--surface-1);
+            --text-dark: var(--ink-1);
+
             /* 形态主题：气泡色 / 输入框聚焦色、精力条色，由 body[data-form] 按形态覆盖 */
             --accent: var(--apple-blue);
             --spirit-color: var(--apple-green);
-            
+        }
+
+        /* ===== 深色模式：改用半透明深色材质，文字转浅色 ===== */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --surface-1: rgba(28, 28, 30, 0.82);
+                --surface-2: rgba(44, 44, 46, 0.78);
+                --ink-1: #f2f2f7;
+                --ink-2: rgba(242, 242, 247, 0.78);
+                --ink-3: rgba(242, 242, 247, 0.45);
+                --ink-inverse: #1c1c1e;
+                --hairline: rgba(255, 255, 255, 0.16);
+                --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.55);
+            }
         }
 
 
@@ -102,7 +154,7 @@ body {
 .ui-element { 
     opacity: 0; 
     pointer-events: none;
-    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: var(--dur-slow) var(--ease-out);
     transform: translateY(3px); 
 }
 
@@ -134,7 +186,7 @@ body {
 .chat-bubble-card {
     padding: 11px 15px;
     box-sizing: border-box;
-    border-radius: 20px;
+    border-radius: var(--radius-lg);
 }
 
 /* ===== 想事情：台词后面的三个跳动小点 ===== */
@@ -182,6 +234,8 @@ body {
 /* ===== AI 干活状态联动：别的 AI 工具在干活时，蓝宝头顶挂一块工作牌 =====
    放在气泡上面，不挡住蓝宝；左侧色条区分状态：干活中蓝、等你确认橙、干完了绿、出错了红 */
 .work-badge {
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
     position: relative;
     display: flex;
     align-items: center;
@@ -190,17 +244,17 @@ body {
     width: 210px;
     margin-bottom: 4px;
     padding: 5px 10px 5px 8px;
-    border-radius: 14px;
+    border-radius: var(--radius-md);
     border-left: 3px solid var(--apple-blue);
     background: var(--ui-solid-white);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-card);
     font-size: 11px;
     line-height: 1.35;
     color: var(--text-dark);
     /* 工作牌本身是可点的：点它播报进度并切回对应的工具，× 按钮和悬停清单也靠它命中 */
     pointer-events: auto;
     -webkit-app-region: no-drag;
-    animation: work-badge-in 0.22s ease-out;
+    animation: work-badge-in var(--dur-base) var(--ease-out);
 }
 
 .work-badge[hidden],
@@ -249,7 +303,7 @@ body {
 .work-badge-close {
     border: none;
     background: transparent;
-    color: rgba(29, 29, 31, 0.38);
+    color: var(--ink-3);
     font-size: 14px;
     line-height: 1;
     padding: 0 2px;
@@ -266,7 +320,7 @@ body {
 }
 
 .work-badge-close:hover {
-    color: rgba(29, 29, 31, 0.85);
+    color: var(--ink-2);
 }
 
 .work-badge {
@@ -306,14 +360,14 @@ body {
     align-items: baseline;
     gap: 4px;
     padding: 3px 0;
-    color: rgba(29, 29, 31, 0.82);
+    color: var(--ink-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .work-badge-list-row + .work-badge-list-row {
-    border-top: 1px dashed rgba(29, 29, 31, 0.1);
+    border-top: 1px dashed var(--hairline);
 }
 
 .work-badge-list-left {
@@ -322,7 +376,7 @@ body {
 }
 
 .work-badge-list-row[data-state="waiting"] .work-badge-list-left {
-    color: #c26a00;
+    color: var(--state-waiting);
 }
 
 /* 顶部那排平台图标 + 状态灯：绿=在干活，红=卡住了，不亮=这会儿没它的活 */
@@ -355,7 +409,7 @@ body {
     border-radius: 5px;
     object-fit: contain;
     vertical-align: -4px;
-    box-shadow: 0 0 0 0.5px rgba(29, 29, 31, 0.12);
+    box-shadow: 0 0 0 0.5px var(--hairline);
 }
 
 .work-badge-list-left .work-badge-agent-logo {
@@ -375,17 +429,17 @@ body {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: rgba(29, 29, 31, 0.16);
+    background: var(--hairline);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 .work-badge-lamp[data-lamp="on"] {
-    background: #34c759;
+    background: var(--state-done);
     box-shadow: 0 0 4px rgba(52, 199, 89, 0.55);
 }
 
 .work-badge-lamp[data-lamp="alert"] {
-    background: #ff3b30;
+    background: var(--state-error);
     box-shadow: 0 0 4px rgba(255, 59, 48, 0.55);
 }
 
@@ -405,9 +459,9 @@ body {
     -webkit-line-clamp: 2;
 }
 
-.work-badge[data-state="waiting"] { border-left-color: #ff9500; }
-.work-badge[data-state="done"] { border-left-color: #34c759; }
-.work-badge[data-state="error"] { border-left-color: #ff3b30; }
+.work-badge[data-state="waiting"] { border-left-color: var(--state-waiting); }
+.work-badge[data-state="done"] { border-left-color: var(--state-done); }
+.work-badge[data-state="error"] { border-left-color: var(--state-error); }
 
 /* 等人确认时外面有一圈一明一暗的橙框，提醒你去看。人不在电脑前时不动 */
 .work-badge[data-state="waiting"]::after {
@@ -417,7 +471,7 @@ body {
     right: -3px;
     bottom: -3px;
     left: -3px;
-    border: 2px solid #ff9500;
+    border: 2px solid var(--state-waiting);
     border-radius: 17px;
     opacity: 0;
     pointer-events: none;
@@ -444,7 +498,7 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
 
 #user-bubble-card {
     display: none;
-    background: linear-gradient(135deg, #34c759, #28b463);
+    background: linear-gradient(135deg, var(--state-done), #28b463);
     color: white;
 }
 
@@ -468,7 +522,7 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
 
 #bubble-content-wrap::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.55);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
 }
 
 #bubble-content-wrap::-webkit-scrollbar-track {
@@ -631,13 +685,15 @@ body.dragging-window .pet-stage {
 }
 
         #pet-input {
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
             width: 210px;
             line-height: 1.4em;
             min-height: 36px;
             max-height: 55px;
             padding: 10px 14px;
             padding-right: 12px !important;
-            border-radius: 20px;
+            border-radius: var(--radius-lg);
             border: 2px solid transparent;
             background: var(--ui-solid-white);
             outline: none;
@@ -656,6 +712,9 @@ body.dragging-window .pet-stage {
         }
 
         #pet-input:focus { border-color: var(--accent); }
+
+        /* 占位文案用弱化墨色，深色模式下才不会糊在输入框底上 */
+        #pet-input::placeholder { color: var(--ink-3); }
         .input-box-wrap {
             position: absolute;
             top: 98%;
@@ -677,18 +736,20 @@ body.dragging-window .pet-stage {
 #pet-input::-webkit-scrollbar-thumb {
     /* 重点：颜色必须和气泡的白色半透明一致，或者根据背景调成深色半透明 */
     background: rgba(0, 0, 0, 0.15) !important; 
-    border-radius: 10px !important;
+    border-radius: var(--radius-sm) !important;
 } 
 
 #pet-input::-webkit-scrollbar-track {
     background: transparent; /* 背景透明 */
 }
 
-        .life-system { background: var(--ui-solid-white); padding: 6px 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .life-system {
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur); background: var(--ui-solid-white); padding: 6px 0; border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: var(--shadow-card); }
         .heart-vibe { font-size: 16px; margin-bottom: 4px; cursor: pointer; }
         /* 爱心跳动只在侧栏展开时开着 */
         #pet-container.ui-active .heart-vibe { animation: heart-pulse 1.5s infinite; }
-        .spirit-bar-v { width: 6px; height: 40px; background: #f0f0f0; border-radius: 10px; overflow: hidden; position: relative; }
+        .spirit-bar-v { width: 6px; height: 40px; background: #f0f0f0; border-radius: var(--radius-sm); overflow: hidden; position: relative; }
         #spirit-fill { width: 100%; height: 100%; background: var(--spirit-color); position: absolute; bottom: 0; transition: height 0.5s ease, background 0.3s; }
 
         .side-panel {
@@ -729,8 +790,10 @@ body.dragging-window .pet-stage {
 .bubble-action-btn:hover {
     background: rgba(255, 255, 255, 0.36);
 }
-        .btn-apple { width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.1); -webkit-app-region: no-drag;}
-        .btn-apple:hover { transform: scale(1.1); background: #f9f9f9; }
+        .btn-apple {
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur); width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: var(--dur-base) var(--ease-out); box-shadow: var(--shadow-card); -webkit-app-region: no-drag;}
+        .btn-apple:hover { transform: scale(1.1); background: var(--surface-2); }
         .btn-apple.is-off { opacity: 0.55; filter: grayscale(0.75); }
 
         /* ===== 形态切换动效：先缩小淡出，换图后弹回 ===== */

@@ -311,6 +311,20 @@ npm run install:mac
 
 也可以手改。不合法的值会被拉回最接近的合法档位（“从不”需要显式写 `0`）。
 
+## 设计 token 与深色模式
+
+`index.html` 里的样式统一走 `:root` 的 token，不再散落颜色字面量：
+
+- **表面**：`--surface-1/2`（卡片、输入框、按钮底，带毛玻璃材质 `--material-blur`）
+- **文字**：`--ink-1/2/3`、`--ink-inverse`
+- **状态**：`--state-working/waiting/error/done`
+- **圆角**：`--radius-sm/md/lg/pill`
+- **动效**：`--dur-fast/base/slow` + `--ease-out`
+- **描边阴影**：`--hairline`、`--shadow-card`
+
+深色模式用 `@media (prefers-color-scheme: dark)` 覆盖表面与文字：卡片变成半透明深色材质、文字转浅色。
+系统切到深色，蓝宝会跟着变，不用重启。
+
 ## 素材
 
 运行时用的是 `assets/sprites/` 下的 WebP：11 张，最长边 768px，共约 808K。`assets/source/` 下的 PNG 原图只作留档。

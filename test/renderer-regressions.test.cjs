@@ -147,3 +147,27 @@ test('ui.mjs 真的走增量渲染，且打字期间高度不每帧测量', () =
     assert.ok(source.includes('scheduleTypingHeight'), '打字期间高度要节流');
     assert.match(source, /setTimeout\(\(\) => \{[\s\S]*?syncWindowHeight\(\);[\s\S]*?\}, 150\)/, '节流窗口应为 150ms');
 });
+
+test('设计 token 与深色模式：颜色/圆角/动效都走变量，且有 prefers-color-scheme 覆盖', () => {
+    const html = readProjectFile('index.html');
+
+    // token 层存在
+    for (const token of ['--surface-1', '--surface-2', '--ink-1', '--ink-2', '--ink-3', '--hairline',
+                         '--shadow-card', '--radius-sm', '--radius-md', '--radius-lg',
+                         '--dur-fast', '--dur-base', '--dur-slow', '--ease-out', '--material-blur']) {
+        assert.ok(html.includes(`${token}:`), `缺少设计 token ${token}`);
+    }
+
+    // 深色模式覆盖表面与文字
+    assert.match(html, /@media \(prefers-color-scheme: dark\)/, '要有深色模式');
+    assert.match(html, /@media \(prefers-color-scheme: dark\)[\s\S]*?--surface-1:/, '深色要覆盖表面色');
+    assert.match(html, /@media \(prefers-color-scheme: dark\)[\s\S]*?--ink-1:/, '深色要覆盖文字色');
+
+    // 主要表面使用 token，而不是写死的浅色值
+    assert.ok(html.includes('--ui-solid-white: var(--surface-1)'), '旧变量名要指向新 token');
+    assert.ok(html.includes('color: var(--ink-1)') || html.includes('--text-dark: var(--ink-1)'), '文字要走 ink token');
+    assert.ok(html.includes('#pet-input::placeholder'), '占位文案也要用 token');
+
+    // 毛玻璃材质确实用上了
+    assert.ok(html.includes('backdrop-filter: var(--material-blur)'), '卡片要有毛玻璃材质');
+});
