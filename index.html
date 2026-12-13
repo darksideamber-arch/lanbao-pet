@@ -56,6 +56,8 @@ img {
 
             /* ===== 描边与阴影 ===== */
             --hairline: rgba(29, 29, 31, 0.12);
+            /* 卡片自己的描边：深色下要收得很轻，否则像套了一圈亮边 */
+            --card-edge: rgba(29, 29, 31, 0.12);
             --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.12);
 
             /* ===== 圆角 ===== */
@@ -91,8 +93,9 @@ img {
                 --ink-inverse: #1c1c1e;
                 /* --on-accent 不覆盖：蓝底白字在深色下同样成立 */
                 --hairline: rgba(255, 255, 255, 0.10);
-                /* 深色下投影要收敛：原来 0.55 的 28px 投影会在浅色壁纸上糊成一圈脏边 */
-                --shadow-card: 0 3px 12px rgba(0, 0, 0, 0.28);
+                /* 深色下不要投影、不要明显描边：卡片是半透明深色，靠自身对比就够了 */
+                --shadow-card: none;
+                --card-edge: rgba(255, 255, 255, 0.06);
                 /* 深色卡片上，灭灯要提亮到能看见，亮灯要更亮一点 */
                 --lamp-off: rgba(255, 255, 255, 0.30);
                 --lamp-ring: rgba(255, 255, 255, 0.22);
@@ -210,7 +213,7 @@ body {
     padding: 9px 12px;
     box-sizing: border-box;
     border-radius: 16px;
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--card-edge);
     background: var(--surface-1);
     color: var(--ink-1);
     box-shadow: var(--shadow-card);
@@ -536,6 +539,7 @@ body {
     -webkit-line-clamp: 2;
 }
 
+.work-badge[data-state="working"] { border-left-color: var(--state-working); }
 .work-badge[data-state="waiting"] { border-left-color: var(--state-waiting); }
 
 /* 顶部状态词用语义色，一眼能分出"在干活 / 等你 / 出错 / 干完" */
