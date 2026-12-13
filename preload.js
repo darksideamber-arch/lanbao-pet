@@ -19,7 +19,15 @@ const invokeChannels = new Set([
     'get-work-status',
     'list-memories',
     'delete-memory-by-id',
-    'toggle-memory-pin'
+    'toggle-memory-pin',
+    // 首次配置向导
+    'setup-get-state',
+    'setup-save-config',
+    'setup-save-profile',
+    'setup-test-connection',
+    'setup-detect-tools',
+    'setup-install-tool',
+    'setup-finish'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([

@@ -23,7 +23,7 @@ import { applyPresence } from './presence.mjs';
 import { cycleForm, startFormSwitcher } from './form-switcher.mjs';
 import { startIdleMotion } from './motion.mjs';
 import { applySettings } from './settings.mjs';
-import { getActiveForm } from './state.mjs';
+import { getActiveForm, personalize } from './state.mjs';
 import { blurInitialInput, bindUiShellEvents } from './ui-shell-events.mjs';
 import { captureWindowBaseline, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
 import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
@@ -114,7 +114,7 @@ function initializeStatefulUi() {
     updateLove(0);
     updateSpiritUI();
     checkOfficeTime();
-    showBubble(getActiveForm().lines.hello);
+    showBubble(personalize(getActiveForm().lines.hello));
 }
 
 export function initializeRenderer() {

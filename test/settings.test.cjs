@@ -106,3 +106,17 @@ test('settings never get written into the source directory', () => {
 
     assert.equal(fs.existsSync(path.join(PROJECT_ROOT, 'settings.json')), false);
 });
+
+test('昵称与性格：默认蓝宝/蓝宝形态，非法值回退，昵称截断到 12 字', () => {
+    assert.equal(DEFAULT_SETTINGS.petName, '蓝宝');
+    assert.equal(DEFAULT_SETTINGS.petForm, 'lanbao');
+
+    const normalized = normalizeSettings({ petName: '  二狗  ', petForm: 'zhenhuan' });
+    assert.equal(normalized.petName, '二狗');
+    assert.equal(normalized.petForm, 'zhenhuan');
+
+    // 空昵称回到默认，非法形态回到 lanbao
+    assert.equal(normalizeSettings({ petName: '   ' }).petName, '蓝宝');
+    assert.equal(normalizeSettings({ petForm: '不存在的形态' }).petForm, 'lanbao');
+    assert.equal(normalizeSettings({ petName: '一二三四五六七八九十一二三' }).petName.length, 12);
+});

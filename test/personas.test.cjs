@@ -60,3 +60,15 @@ test('every form can say the four failure kinds in its own voice', () => {
         }
     }
 });
+
+test('buildSystemPrompt 会把昵称替换进人设里的「蓝宝」', () => {
+    const persona = getPersona('lanbao');
+    const prompt = buildSystemPrompt(persona, FRIDAY, '二狗');
+    assert.ok(prompt.includes('二狗猫喵'), '人设里的蓝宝要换成昵称');
+    assert.ok(!prompt.includes('蓝宝猫喵'), '不该残留默认名');
+});
+
+test('不传昵称时保持默认「蓝宝」', () => {
+    const prompt = buildSystemPrompt(getPersona('lanbao'), FRIDAY);
+    assert.ok(prompt.includes('蓝宝猫喵'));
+});

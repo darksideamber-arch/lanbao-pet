@@ -43,12 +43,13 @@ const {
     normalizeStatusToken
 } = require('./work-status');
 const { createWorkStatusService } = require('./work-status-service');
-const { inspectAllHookStatuses, inspectHookStatus, installHook, uninstallHook } = require('./hook-installer');
+const { HOOK_TOOLS, inspectAllHookStatuses, inspectHookStatus, installHook, uninstallHook } = require('./hook-installer');
 const { ACTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
 const { createTray, toMenuItems } = require('./tray');
 
 let win;
 let memoryWin = null;
+let setupWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -81,8 +82,8 @@ function sendToRenderer(channel, payload) {
 
 // 渲染层只关心和它有关的几项
 function publicSettings(nextSettings) {
-    const { scale, doNotDisturb } = nextSettings;
-    return { scale, doNotDisturb };
+    const { scale, doNotDisturb, petName, petForm } = nextSettings;
+    return { scale, doNotDisturb, petName, petForm };
 }
 
 function showSystemNotification(title, body, { onClick } = {}) {
@@ -213,6 +214,176 @@ function openMemoryWindow() {
     memoryWin.loadFile('memory-manager.html');
     memoryWin.on('closed', () => {
         memoryWin = null;
+    });
+}
+
+// ==========================
+// 首次配置向导
+// ==========================
+function isApiConfigured() {
+    const cfg = getOpenClawConfig();
+    const token = String(cfg.gatewayToken || '').trim();
+    const hasToken = token && !/^YOUR_[A-Z0-9_]+$/i.test(token);
+    return Boolean(hasToken && cfg.baseUrl);
+}
+
+function openSetupWindow() {
+    if (setupWin && !setupWin.isDestroyed()) {
+        setupWin.show();
+        setupWin.focus();
+        return;
+    }
+
+    setupWin = new BrowserWindow({
+        width: 620,
+        height: 720,
+        title: '蓝宝 · 首次配置',
+        resizable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    setupWin.setMenuBarVisibility(false);
+    setupWin.loadFile('setup.html');
+    setupWin.on('closed', () => {
+        setupWin = null;
+    });
+}
+
+// 工具接入状态：每个工具带名字、配置是否存在、是否已接入、报错信息
+function describeToolsForSetup() {
+    return HOOK_TOOLS.map((tool) => {
+        const status = inspectHookStatus(tool);
+        return {
+            tool,
+            label: status.label,
+            exists: status.exists,
+            installed: status.installed,
+            error: status.error || ''
+        };
+    });
+}
+
+function registerSetupIpc() {
+    ipcMain.handle('setup-get-state', () => {
+        const cfg = getOpenClawConfig();
+        const direct = cfg.mode === 'direct';
+        const token = String(cfg.gatewayToken || '').trim();
+        const hasToken = token && !/^YOUR_[A-Z0-9_]+$/i.test(token);
+
+        return {
+            directMode: direct,
+            configured: isApiConfigured(),
+            baseUrl: direct ? cfg.baseUrl : '',
+            model: direct ? (cfg.model || '') : '',
+            hasKey: hasToken,
+            keyHint: hasToken ? `••••${token.slice(-4)}` : '',
+            petName: settings.petName,
+            petForm: settings.petForm,
+            setupCompleted: Boolean(settings.setupCompleted),
+            tools: describeToolsForSetup(),
+            configPath: resolveEditableConfigPath()
+        };
+    });
+
+    ipcMain.handle('setup-save-profile', (_event, payload) => {
+        settings = saveSettings({
+            petName: payload?.petName,
+            petForm: payload?.petForm
+        });
+        notifySettingsChanged();
+        return { ok: true, petName: settings.petName, petForm: settings.petForm };
+    });
+
+    // 只更新 direct（DeepSeek / OpenAI 兼容）字段，保留 openclaw、端口等其它配置
+    ipcMain.handle('setup-save-config', (_event, payload) => {
+        const targetPath = resolveEditableConfigPath();
+        const baseUrl = normalizeBaseUrl(String(payload?.apiBaseUrl || '').trim());
+        const apiKey = String(payload?.apiKey || '').trim();
+        const apiModel = String(payload?.apiModel || '').trim();
+
+        let data = {};
+        if (fs.existsSync(targetPath)) {
+            try {
+                data = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
+            } catch (error) {
+                data = {};
+            }
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            data = {};
+        }
+
+        data.apiBaseUrl = baseUrl;
+        data.apiKey = apiKey;
+        data.apiModel = apiModel;
+
+        fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+        fs.writeFileSync(targetPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+        refreshTray();
+        return { ok: true, configured: Boolean(apiKey && baseUrl) };
+    });
+
+    ipcMain.handle('setup-test-connection', async (_event, payload) => {
+        const baseUrl = normalizeBaseUrl(String(payload?.apiBaseUrl || '').trim());
+        const apiKey = String(payload?.apiKey || '').trim();
+        const apiModel = String(payload?.apiModel || '').trim();
+
+        if (!baseUrl || !apiKey || !apiModel) {
+            return { ok: false, kind: 'notConfigured', message: '请先把地址、Key、模型都填上再测' };
+        }
+
+        const testConfig = {
+            mode: 'direct',
+            baseUrl,
+            gatewayToken: apiKey,
+            model: apiModel,
+            maxTokens: 8,
+            requestTimeoutMs: 15000
+        };
+
+        try {
+            const { url, init } = buildOpenClawChatRequest(
+                testConfig,
+                [{ role: 'user', content: 'ping' }],
+                { maxTokens: 8, temperature: 0 }
+            );
+            const res = await fetchWithResponseTimeout(url, init, 15000);
+            if (!res.ok) {
+                const text = await res.text();
+                const failure = new Error(`HTTP ${res.status} ${text.slice(0, 200)}`);
+                failure.status = res.status;
+                throw failure;
+            }
+            const payloadJson = await res.json();
+            const reply = extractAssistantText(payloadJson);
+            return { ok: true, reply: reply || '连接正常，但模型没有返回文字' };
+        } catch (error) {
+            const kind = classifyChatError(error);
+            return { ok: false, kind, message: error?.message || String(error) };
+        }
+    });
+
+    ipcMain.handle('setup-detect-tools', () => describeToolsForSetup());
+
+    ipcMain.handle('setup-install-tool', (_event, tool) => {
+        const hookPath = resolveHookScriptPath();
+        try {
+            const result = installHook(tool, { hookPath });
+            return { ok: true, tool, label: result.label, backupPath: result.backupPath || '' };
+        } catch (error) {
+            return { ok: false, tool, error: error?.message || String(error) };
+        }
+    });
+
+    ipcMain.handle('setup-finish', () => {
+        settings = saveSettings({ setupCompleted: true });
+        return { ok: true };
     });
 }
 
@@ -375,6 +546,9 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.openConfig:
             openConfigFile();
+            break;
+        case ACTIONS.openSetup:
+            openSetupWindow();
             break;
         case ACTIONS.checkUpdates:
             if (!updater?.checkNow()) {
@@ -675,14 +849,15 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
         addMemory(userText);
     }
 
-    const persona = getPersona(formId);
+    const persona = getPersona(formId || settings.petForm);
+    const personalize = (text) => String(text || '').replaceAll('蓝宝', settings.petName);
 
     try {
         const memoryContext = normalizeMemoryContext(searchMemory(userText));
         // 此刻有哪些 AI 工具在干活（只带工具名、状态和时长，见 work-status.js 的 describeWorkSnapshot）
         const workContext = describeWorkSnapshot(workStatusService?.snapshot() ?? idleWorkSnapshot());
         const systemWithMemory = [
-            buildSystemPrompt(persona),
+            buildSystemPrompt(persona, undefined, settings.petName),
             memoryContext ? `【你记住的用户信息】\n${memoryContext}` : '',
             workContext ? `【此刻正在干活的 AI 工具】\n${workContext}\n用户问到它们时可以如实说；没被问到就不要主动提起。` : ''
         ].filter(Boolean).join('\n\n');
@@ -695,7 +870,7 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
         const reply = await askOpenClawStream(requestMessages, (partialReply) => {
             _event.sender.send('chat-response-chunk', partialReply);
         });
-        return reply || persona.replies.brainDead;
+        return personalize(reply) || personalize(persona.replies.brainDead);
     } catch (error) {
         // 失败分四类，回的话也不一样：没配 key、key 不对、超时、真连不上
         const kind = classifyChatError(error);
@@ -706,7 +881,7 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
             timeout: 'timeout',
             network: 'networkDown'
         }[kind] || 'networkDown';
-        return persona.replies[replyKey] || persona.replies.networkDown;
+        return personalize(persona.replies[replyKey] || persona.replies.networkDown);
     }
 });
 
@@ -839,6 +1014,7 @@ function createWindow() {
 function startApp() {
     settings = loadSettings();
     i18n = createI18n({ locale: normalizeLocale(app.getLocale()) });
+    registerSetupIpc();
 
     // 有托盘之后默认不在程序坞和 ⌘Tab 里出现
     if (process.platform === 'darwin' && app.dock) {
@@ -851,6 +1027,11 @@ function startApp() {
     }
 
     createWindow();
+
+    // 第一次运行（还没配置过 API、也没跳过向导）时，弹出配置向导；配好的老用户不打扰
+    if (!settings.setupCompleted && !isApiConfigured()) {
+        openSetupWindow();
+    }
 
     windowMotion = createWindowMotion({
         getWindow: () => win,

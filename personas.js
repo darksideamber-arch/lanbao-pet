@@ -98,11 +98,14 @@ function formatClock(date) {
     return `${dateText} ${timeText}（${WEEKDAY_NAMES[date.getDay()]}），时区 ${offsetText}`;
 }
 
-function buildSystemPrompt(persona, date = new Date()) {
+function buildSystemPrompt(persona, date = new Date(), petName = '蓝宝') {
     const activePersona = persona?.prompt ? persona : PERSONAS[DEFAULT_FORM_ID];
+    // 昵称替换：朋友给蓝宝起了别的名字，人设里的「蓝宝」全部换成那个名字
+    const name = String(petName || '蓝宝').trim();
+    const prompt = activePersona.prompt.replaceAll('蓝宝', name);
 
     return `
-${activePersona.prompt}
+${prompt}
 
 ${SHARED_RULES}
 

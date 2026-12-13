@@ -1,0 +1,252 @@
+// 首次配置向导：三步（欢迎 → 填接口 → AI 联动）。
+// 通过 preload 暴露的 electronAPI.invoke 与主进程通信，不直接碰 Node。
+'use strict';
+
+const api = window.electronAPI;
+
+const els = {
+    welcome: document.getElementById('step-welcome'),
+    apiStep: document.getElementById('step-api'),
+    hooks: document.getElementById('step-hooks'),
+    base: document.getElementById('api-base'),
+    key: document.getElementById('api-key'),
+    model: document.getElementById('api-model'),
+    testResult: document.getElementById('test-result'),
+    toolList: document.getElementById('tool-list'),
+    hooksAll: document.getElementById('btn-hooks-all'),
+    petName: document.getElementById('pet-name'),
+    personaList: document.getElementById('persona-list'),
+    heroTitle: document.getElementById('hero-title')
+};
+
+// 四种性格 = 四套形态，和主进程 personas.js / 渲染层 forms.mjs 一一对应
+const PERSONAS = [
+    { id: 'lanbao', name: '蓝宝猫喵', desc: '傲娇毒舌，嘴硬心软', emoji: '🐱' },
+    { id: 'caishen', name: '财神爷', desc: '喜庆招财，护短', emoji: '🧧' },
+    { id: 'niuma', name: '牛马', desc: '打工人，摆烂吐槽', emoji: '🐴' },
+    { id: 'zhenhuan', name: '甄嬛传', desc: '宫廷娘娘，半文半白', emoji: '👑' }
+];
+
+let selectedForm = 'lanbao';
+
+function show(step) {
+    els.welcome.hidden = step !== 'welcome';
+    els.apiStep.hidden = step !== 'api';
+    els.hooks.hidden = step !== 'hooks';
+}
+
+function setResult(text, ok) {
+    els.testResult.textContent = text;
+    els.testResult.className = ok === true ? 'result ok' : (ok === false ? 'result bad' : 'result');
+}
+
+const TEST_MESSAGES = {
+    notConfigured: '还缺字段：地址、Key、模型都填上再测',
+    authFailed: 'Key 无效或过期（401）。请检查有没有复制完整，或去平台重新生成',
+    timeout: '请求超时。检查地址对不对、网络是否可达',
+    network: '连不上。检查地址与网络，确认不是内网地址也能访问'
+};
+
+function currentForm() {
+    return {
+        apiBaseUrl: els.base.value.trim(),
+        apiKey: els.key.value.trim(),
+        apiModel: els.model.value.trim()
+    };
+}
+
+async function finish() {
+    try {
+        await api.invoke('setup-finish');
+    } catch (error) {
+        console.error('setup-finish 失败:', error);
+    }
+    window.close();
+}
+
+function updateHeroTitle() {
+    const name = els.petName.value.trim() || '蓝宝';
+    els.heroTitle.textContent = `欢迎${name}到家`;
+}
+
+function renderPersonas() {
+    els.personaList.textContent = '';
+    for (const persona of PERSONAS) {
+        const card = document.createElement('div');
+        card.className = 'persona-card';
+        card.dataset.form = persona.id;
+        if (persona.id === selectedForm) card.classList.add('selected');
+
+        const emoji = document.createElement('div');
+        emoji.className = 'p-emoji';
+        emoji.textContent = persona.emoji;
+
+        const name = document.createElement('div');
+        name.className = 'p-name';
+        name.textContent = persona.name;
+
+        const desc = document.createElement('div');
+        desc.className = 'p-desc';
+        desc.textContent = persona.desc;
+
+        card.append(emoji, name, desc);
+        card.addEventListener('click', () => {
+            selectedForm = persona.id;
+            [...els.personaList.children].forEach((child) => {
+                child.classList.toggle('selected', child === card);
+            });
+        });
+        els.personaList.appendChild(card);
+    }
+}
+
+async function saveProfile() {
+    try {
+        await api.invoke('setup-save-profile', {
+            petName: els.petName.value.trim(),
+            petForm: selectedForm
+        });
+    } catch (error) {
+        console.error('保存昵称/性格失败:', error);
+    }
+}
+
+async function loadTools() {
+    let tools = [];
+    try {
+        tools = await api.invoke('setup-detect-tools');
+    } catch (error) {
+        console.error('检测工具失败:', error);
+    }
+
+    els.toolList.textContent = '';
+    for (const tool of tools || []) {
+        els.toolList.appendChild(renderToolRow(tool));
+    }
+}
+
+function renderToolRow(tool) {
+    const row = document.createElement('li');
+    row.className = 'tool-row';
+    row.dataset.tool = tool.tool;
+
+    const name = document.createElement('span');
+    name.className = 't-name';
+    name.textContent = tool.label;
+
+    const state = document.createElement('span');
+    state.className = 't-state';
+    state.textContent = tool.installed ? '已接入 ✓' : (tool.exists ? '检测到，未接入' : '未检测到');
+    if (tool.installed) state.classList.add('ok');
+    if (!tool.exists) state.classList.add('bad');
+
+    const button = document.createElement('button');
+    button.className = 't-btn';
+    button.textContent = tool.installed ? '已接入' : '接入';
+    button.disabled = tool.installed || !tool.exists;
+    button.addEventListener('click', () => installTool(tool, button, state));
+
+    row.append(name, state, button);
+    return row;
+}
+
+async function installTool(tool, button, state) {
+    button.disabled = true;
+    button.textContent = '接入中…';
+    try {
+        const result = await api.invoke('setup-install-tool', tool.tool);
+        if (result.ok) {
+            state.textContent = '已接入 ✓';
+            state.className = 't-state ok';
+            button.textContent = '已接入';
+        } else {
+            state.textContent = `失败：${result.error || '未知错误'}`;
+            state.className = 't-state bad';
+            button.textContent = '重试';
+            button.disabled = false;
+        }
+    } catch (error) {
+        state.textContent = `失败：${error?.message || String(error)}`;
+        state.className = 't-state bad';
+        button.textContent = '重试';
+        button.disabled = false;
+    }
+}
+
+async function installAll() {
+    const rows = [...els.toolList.querySelectorAll('.tool-row')];
+    els.hooksAll.disabled = true;
+    for (const row of rows) {
+        const tool = row.dataset.tool;
+        const button = row.querySelector('.t-btn');
+        const state = row.querySelector('.t-state');
+        if (button.disabled || button.textContent === '已接入') continue;
+        await installTool({ tool }, button, state);
+    }
+    els.hooksAll.disabled = false;
+}
+
+async function init() {
+    let state = {};
+    try {
+        state = await api.invoke('setup-get-state');
+    } catch (error) {
+        console.error('读取配置状态失败:', error);
+    }
+
+    if (state.baseUrl) els.base.value = state.baseUrl;
+    if (state.model) els.model.value = state.model;
+    if (state.hasKey) {
+        els.key.placeholder = `已保存（${state.keyHint}），留空则不修改`;
+    }
+
+    // 昵称与性格：老用户重开向导时带上已有值，避免覆盖
+    if (state.petName) els.petName.value = state.petName;
+    if (PERSONAS.some((persona) => persona.id === state.petForm)) selectedForm = state.petForm;
+    updateHeroTitle();
+    renderPersonas();
+
+    show('welcome');
+
+    els.petName.addEventListener('input', updateHeroTitle);
+
+    document.getElementById('btn-start').addEventListener('click', async () => {
+        await saveProfile();
+        show('api');
+    });
+    document.getElementById('btn-skip').addEventListener('click', async () => {
+        await saveProfile();
+        await finish();
+    });
+    document.getElementById('btn-api-back').addEventListener('click', () => show('welcome'));
+
+    document.getElementById('btn-test').addEventListener('click', async () => {
+        setResult('正在测试…');
+        try {
+            const result = await api.invoke('setup-test-connection', currentForm());
+            if (result.ok) {
+                setResult(`连接正常，模型回复：${result.reply}`, true);
+            } else {
+                setResult(TEST_MESSAGES[result.kind] || result.message || '连接失败', false);
+            }
+        } catch (error) {
+            setResult(`测试失败：${error?.message || String(error)}`, false);
+        }
+    });
+
+    document.getElementById('btn-api-next').addEventListener('click', async () => {
+        try {
+            await api.invoke('setup-save-config', currentForm());
+        } catch (error) {
+            console.error('保存配置失败:', error);
+        }
+        await loadTools();
+        show('hooks');
+    });
+
+    document.getElementById('btn-hooks-back').addEventListener('click', () => show('api'));
+    document.getElementById('btn-finish').addEventListener('click', finish);
+    els.hooksAll.addEventListener('click', installAll);
+}
+
+init();

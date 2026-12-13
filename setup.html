@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>蓝宝 · 首次配置</title>
+    <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+    <main class="card">
+        <header class="hero">
+            <img class="hero-pet" src="assets/sprites/pet_idle.webp" alt="蓝宝">
+            <h1 id="hero-title">欢迎蓝宝到家</h1>
+            <p class="sub">三步，让蓝宝会聊天、还能看着你的 AI 干活</p>
+        </header>
+
+        <!-- 第 0 步：起名 + 选性格 -->
+        <section id="step-welcome" class="step">
+            <label class="field">
+                <span>给它起个名字</span>
+                <input id="pet-name" type="text" placeholder="蓝宝" maxlength="12" autocomplete="off">
+            </label>
+            <p class="field-label">选一种性格</p>
+            <div id="persona-list" class="persona-list"></div>
+            <ul class="gestures">
+                <li><span class="g-icon">💬</span><span>点它一下，跟它聊天</span></li>
+                <li><span class="g-icon">🖐</span><span>按住拖到屏幕任意角落</span></li>
+                <li><span class="g-icon">📋</span><span>AI 干活时头顶会亮工作牌</span></li>
+            </ul>
+            <div class="row-actions">
+                <button id="btn-start" class="btn primary">下一步</button>
+                <button id="btn-skip" class="btn ghost">先不用，只当桌宠</button>
+            </div>
+        </section>
+
+        <!-- 第 1 步：填接口 -->
+        <section id="step-api" class="step" hidden>
+            <h2>① 让蓝宝会聊天</h2>
+            <p class="sub">填 DeepSeek 或任意 OpenAI 兼容接口；Key 只存在你本机</p>
+            <label class="field">
+                <span>API 地址</span>
+                <input id="api-base" type="text" placeholder="https://api.deepseek.com" autocomplete="off">
+            </label>
+            <label class="field">
+                <span>API Key</span>
+                <input id="api-key" type="password" placeholder="sk-..." autocomplete="off">
+            </label>
+            <label class="field">
+                <span>模型名</span>
+                <input id="api-model" type="text" placeholder="deepseek-chat" autocomplete="off">
+            </label>
+            <button id="btn-test" class="btn line">测试连接</button>
+            <div id="test-result" class="result" role="status"></div>
+            <div class="row-actions">
+                <button id="btn-api-back" class="btn ghost">上一步</button>
+                <button id="btn-api-next" class="btn primary">下一步</button>
+            </div>
+        </section>
+
+        <!-- 第 2 步：AI 联动 -->
+        <section id="step-hooks" class="step" hidden>
+            <h2>② 让蓝宝看着 AI 干活</h2>
+            <p class="sub">接上后，蓝宝会在这些工具开工 / 等你确认 / 出错时表演</p>
+            <ul id="tool-list" class="tool-list"></ul>
+            <button id="btn-hooks-all" class="btn line">一键全部接入</button>
+            <p class="hint">Codex 首次运行要在终端里按一次「Trust all and continue」，之后就不用管了。</p>
+            <div class="row-actions">
+                <button id="btn-hooks-back" class="btn ghost">上一步</button>
+                <button id="btn-finish" class="btn primary">完成，开始玩</button>
+            </div>
+        </section>
+    </main>
+    <script src="setup.js"></script>
+</body>
+</html>

@@ -1,15 +1,22 @@
 // 渲染层用得到的设置（主进程 settings.js 的子集）。改设置统一走主进程，这里只是接收和缓存。
 import { state } from './state.mjs';
+import { isFormId } from './forms.mjs';
 
-const RENDERER_KEYS = ['doNotDisturb'];
-
-// 主进程传来的东西不一定是可信形状，逐项按布尔值收
+// 主进程传来的东西不一定是可信形状，逐项收进来
 export function applySettings(nextSettings) {
     const incoming = nextSettings && typeof nextSettings === 'object' ? nextSettings : {};
 
-    RENDERER_KEYS.forEach((key) => {
-        state.settings[key] = incoming[key] === true;
-    });
+    state.settings.doNotDisturb = incoming.doNotDisturb === true;
+
+    const petName = typeof incoming.petName === 'string' ? incoming.petName.trim() : '';
+    if (petName) {
+        state.settings.petName = petName.slice(0, 12);
+    }
+
+    // 性格 = 初始形态；只在是合法形态时切换，避免脏数据把蓝宝切没了
+    if (isFormId(incoming.petForm)) {
+        state.currentForm = incoming.petForm;
+    }
 
     return { ...state.settings };
 }

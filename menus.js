@@ -20,6 +20,7 @@ const ACTIONS = Object.freeze({
     clearChat: 'clear-chat',
     openMemory: 'open-memory',
     openConfig: 'open-config',
+    openSetup: 'open-setup',
     checkUpdates: 'check-updates',
     setDirectModel: 'set-direct-model',
     quit: 'quit'
@@ -98,6 +99,7 @@ function chatAndConfigItems({ directModel = '' } = {}) {
         { label: '查看 / 管理记忆', action: ACTIONS.openMemory },
         ...(modelItem ? [modelItem] : []),
         { label: '打开配置文件', action: ACTIONS.openConfig },
+        { label: '重新配置 / 首次设置向导', action: ACTIONS.openSetup },
         { label: '检查更新', action: ACTIONS.checkUpdates }
     ];
 }

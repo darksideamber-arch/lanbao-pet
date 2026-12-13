@@ -13,6 +13,9 @@ const SCALE_OPTIONS = [0.75, 1, 1.25, 1.5];
 // 离开多久后自动睡着（分钟），0 表示从不
 const IDLE_SLEEP_OPTIONS = [3, 5, 10, 0];
 
+// 桌宠的性格（形态）可选值，和 renderer/forms.mjs 的 FORMS、personas.js 的 PERSONAS 一一对应
+const PET_FORM_IDS = Object.freeze(['lanbao', 'caishen', 'niuma', 'zhenhuan']);
+
 const DEFAULT_SETTINGS = Object.freeze({
     scale: 1,
     openAtLogin: false,
@@ -25,7 +28,12 @@ const DEFAULT_SETTINGS = Object.freeze({
     // AI 干活状态联动：在本机开一个只收状态的接口，别的 AI 工具把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝
     workStatus: true,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
-    workNotify: true
+    workNotify: true,
+    // 首次配置向导里定的昵称与性格
+    petName: '蓝宝',
+    petForm: 'lanbao',
+    // 首次配置向导是否已经走完（填了 Key、接入工具，或明确点了「稍后再说」）
+    setupCompleted: false
 });
 
 function normalizeScale(value) {
@@ -62,6 +70,15 @@ function normalizeWindowPosition(value) {
     return { x: Math.round(x), y: Math.round(y) };
 }
 
+function normalizePetName(value) {
+    const name = String(value == null ? '' : value).trim().slice(0, 12);
+    return name || DEFAULT_SETTINGS.petName;
+}
+
+function normalizePetForm(value) {
+    return PET_FORM_IDS.includes(value) ? value : DEFAULT_SETTINGS.petForm;
+}
+
 function normalizeSettings(rawSettings) {
     const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
 
@@ -73,7 +90,10 @@ function normalizeSettings(rawSettings) {
         followSpaces: normalizeBoolean(raw.followSpaces, DEFAULT_SETTINGS.followSpaces),
         windowPosition: normalizeWindowPosition(raw.windowPosition),
         workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
-        workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify)
+        workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify),
+        petName: normalizePetName(raw.petName),
+        petForm: normalizePetForm(raw.petForm),
+        setupCompleted: normalizeBoolean(raw.setupCompleted, DEFAULT_SETTINGS.setupCompleted)
     };
 }
 
@@ -90,6 +110,7 @@ function saveSettings(patch) {
 module.exports = {
     DEFAULT_SETTINGS,
     IDLE_SLEEP_OPTIONS,
+    PET_FORM_IDS,
     SCALE_MAX,
     SCALE_MIN,
     SCALE_OPTIONS,

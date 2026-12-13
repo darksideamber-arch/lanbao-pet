@@ -76,7 +76,8 @@ export const state = {
     lockedWasSleeping: false,
     // 主进程下发的设置里，渲染层用得到的部分（见 settings.mjs）
     settings: {
-        doNotDisturb: false
+        doNotDisturb: false,
+        petName: '蓝宝'
     },
     chatHistory: [],
     lovePoints: initialLovePoints,
@@ -89,6 +90,12 @@ export const state = {
 // 当前形态的数据：精灵图、台词、界面文案都在里面
 export function getActiveForm() {
     return getForm(state.currentForm);
+}
+
+// 把台词里的「蓝宝」换成朋友起的昵称（没有自定义时原样返回）
+export function personalize(text) {
+    const name = state.settings.petName || '蓝宝';
+    return String(text || '').replaceAll('蓝宝', name);
 }
 
 export function saveBehavior() {
