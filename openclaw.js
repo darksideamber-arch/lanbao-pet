@@ -238,28 +238,35 @@ function extractSseData(block) {
         .trim();
 }
 
+function notConfiguredError(message) {
+    const error = new Error(message);
+    // 机器可读的标记：上层据此回一句"还没配置"，而不是笼统地说网络坏了
+    error.code = 'not-configured';
+    return error;
+}
+
 function assertOpenClawConfig(openclawConfig) {
     if (isDirectMode(openclawConfig)) {
         if (!openclawConfig.baseUrl) {
-            throw new Error('未配置 API 服务地址（apiBaseUrl）');
+            throw notConfiguredError('未配置 API 服务地址（apiBaseUrl）');
         }
 
         if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
-            throw new Error('未配置 API 密钥（apiKey）');
+            throw notConfiguredError('未配置 API 密钥（apiKey）');
         }
 
         if (!String(openclawConfig.model || '').trim()) {
-            throw new Error('未配置模型名称（apiModel）');
+            throw notConfiguredError('未配置模型名称（apiModel）');
         }
         return;
     }
 
     if (!openclawConfig.baseUrl) {
-        throw new Error('未配置 OpenClaw 服务地址');
+        throw notConfiguredError('未配置 OpenClaw 服务地址');
     }
 
     if (!openclawConfig.gatewayToken || isPlaceholderValue(openclawConfig.gatewayToken)) {
-        throw new Error('未配置 OpenClaw 鉴权 token');
+        throw notConfiguredError('未配置 OpenClaw 鉴权 token');
     }
 }
 
@@ -279,11 +286,24 @@ function buildOpenClawChatRequest(openclawConfig, messages, options = {}) {
     };
 }
 
+// 聊天失败到底属于哪一类：未配置 / 鉴权失败 / 超时 / 网络（其余都算网络）
+function classifyChatError(error) {
+    if (!error || typeof error !== 'object') return 'network';
+    if (error.code === 'not-configured') return 'notConfigured';
+    if (error.name === 'TimeoutError') return 'timeout';
+
+    const status = Number(error.status);
+    if (status === 401 || status === 403) return 'authFailed';
+
+    return 'network';
+}
+
 module.exports = {
     DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
     DEFAULT_OPENCLAW_TARGET,
     assertOpenClawConfig,
     buildOpenClawChatRequest,
+    classifyChatError,
     buildOpenClawHeaders,
     buildOpenClawPayload,
     extractAssistantText,

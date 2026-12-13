@@ -148,3 +148,39 @@ test('fetchWithResponseTimeout aborts slow requests with TimeoutError', async ()
         global.fetch = originalFetch;
     }
 });
+
+test('chat failures are classified so the pet can say something useful instead of "network down"', () => {
+    const { classifyChatError } = require('../openclaw');
+
+    const notConfigured = new Error('未配置 API 密钥（apiKey）');
+    notConfigured.code = 'not-configured';
+    assert.equal(classifyChatError(notConfigured), 'notConfigured');
+
+    const auth = new Error('OpenClaw 请求失败: 401 unauthorized');
+    auth.status = 401;
+    assert.equal(classifyChatError(auth), 'authFailed');
+
+    const forbidden = new Error('403');
+    forbidden.status = 403;
+    assert.equal(classifyChatError(forbidden), 'authFailed');
+
+    const timeout = new Error('OpenClaw 请求超时（20000ms）');
+    timeout.name = 'TimeoutError';
+    assert.equal(classifyChatError(timeout), 'timeout');
+
+    assert.equal(classifyChatError(new Error('fetch failed')), 'network', '其余都算网络问题');
+    assert.equal(classifyChatError(null), 'network');
+});
+
+test('missing configuration is flagged with a machine-readable code, not only a Chinese message', () => {
+    const { buildOpenClawChatRequest } = require('../openclaw');
+
+    assert.throws(
+        () => buildOpenClawChatRequest({ mode: 'direct', baseUrl: 'https://api.deepseek.com', gatewayToken: '', model: 'deepseek-chat' }, []),
+        (error) => error.code === 'not-configured' && /apiKey/.test(error.message)
+    );
+    assert.throws(
+        () => buildOpenClawChatRequest({ mode: 'openclaw', baseUrl: '', gatewayToken: 'x', target: 'openclaw/default' }, []),
+        (error) => error.code === 'not-configured'
+    );
+});

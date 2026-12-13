@@ -21,6 +21,7 @@ const {
 const {
     DEFAULT_OPENCLAW_REQUEST_TIMEOUT_MS,
     buildOpenClawChatRequest,
+    classifyChatError,
     extractAssistantText,
     extractSseData,
     fetchWithResponseTimeout,
@@ -558,7 +559,9 @@ async function askOpenClawStream(messages, onPartial, options = {}) {
 
     if (!res.ok) {
         const responseText = await res.text();
-        throw new Error(`OpenClaw 请求失败: ${res.status} ${responseText.slice(0, 300)}`);
+        const failure = new Error(`OpenClaw 请求失败: ${res.status} ${responseText.slice(0, 300)}`);
+        failure.status = res.status;
+        throw failure;
     }
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -681,11 +684,16 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
         });
         return reply || persona.replies.brainDead;
     } catch (error) {
-        console.error(error);
-        if (error?.name === 'TimeoutError') {
-            return 'OpenClaw 想太久了，我先缓一口气...';
-        }
-        return persona.replies.networkDown;
+        // 失败分四类，回的话也不一样：没配 key、key 不对、超时、真连不上
+        const kind = classifyChatError(error);
+        console.error(`聊天失败（${kind}）:`, error?.message || String(error));
+        const replyKey = {
+            notConfigured: 'notConfigured',
+            authFailed: 'authFailed',
+            timeout: 'timeout',
+            network: 'networkDown'
+        }[kind] || 'networkDown';
+        return persona.replies[replyKey] || persona.replies.networkDown;
     }
 });
 

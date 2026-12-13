@@ -50,3 +50,13 @@ test('the time line never goes through toLocaleString (it used to come out as 12
         Date.prototype.toLocaleString = real;
     }
 });
+
+test('every form can say the four failure kinds in its own voice', () => {
+    for (const formId of FORM_IDS) {
+        const { replies } = getPersona(formId);
+        for (const key of ['brainDead', 'networkDown', 'notConfigured', 'authFailed', 'timeout']) {
+            assert.equal(typeof replies[key], 'string', `${formId} 缺少 ${key}`);
+            assert.ok(replies[key].trim().length > 0, `${formId} 的 ${key} 不能是空话`);
+        }
+    }
+});
