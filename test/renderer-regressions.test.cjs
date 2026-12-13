@@ -185,8 +185,8 @@ test('气泡重做：助手浅底、用户右对齐主题色、各有小尾巴�
     assert.match(html, /#user-bubble-card::after/, '用户气泡要有尾巴');
 
     // 排版
-    assert.match(html, /#bubble-content,[\s\S]*?font-size:\s*14px/, '正文 14px');
-    assert.match(html, /#bubble-content,[\s\S]*?line-height:\s*1\.55/, '行高 1.55');
+    assert.match(html, /#bubble-content,[\s\S]*?font-size:\s*13px/, '正文 13px');
+    assert.match(html, /#bubble-content,[\s\S]*?line-height:\s*1\.5/, '行高 1.5');
     assert.match(html, /#bubble-content pre\s*\{/, '代码块要有独立样式');
     assert.match(html, /#bubble-content ul,/, '列表要有排版');
 });
@@ -195,7 +195,7 @@ test('超过 5 行用渐隐 + 展开按钮，而不是滚动条', () => {
     const html = readProjectFile('index.html');
     const source = readProjectFile('renderer/ui.mjs');
 
-    assert.match(html, /#assistant-bubble-card\.is-clamped #bubble-content-wrap\s*\{[^}]*max-height:\s*calc\(1\.55em \* 5\)/, '截断高度应为 5 行');
+    assert.match(html, /#assistant-bubble-card\.is-clamped #bubble-content-wrap\s*\{[^}]*max-height:\s*calc\(1\.5em \* 5\)/, '截断高度应为 5 行');
     assert.match(html, /mask-image:\s*linear-gradient/, '截断要有渐隐');
     const wrapBlock = html.match(/#bubble-content-wrap\s*\{[^}]*\}/)[0];
     assert.ok(!/scrollbar/.test(wrapBlock), '气泡容器不该再依赖滚动条');
@@ -230,4 +230,14 @@ test('状态灯在深色模式下也要看得见：灭灯提亮、亮灯加描�
     assert.match(html, /\.work-badge-lamp\s*\{[^}]*box-shadow:\s*0 0 0 1px var\(--lamp-ring\)/, '灯要有描边环');
     assert.match(html, /data-lamp="on"\]\s*\{[^}]*box-shadow:[^}]*var\(--lamp-glow-on\)/, '绿灯要光晕');
     assert.match(html, /data-lamp="alert"\]\s*\{[^}]*box-shadow:[^}]*var\(--lamp-glow-alert\)/, '红灯要光晕');
+});
+
+test('主题色气泡上的文字永远是白色，不跟着深浅色反转', () => {
+    const html = readProjectFile('index.html');
+
+    assert.match(html, /--on-accent:\s*#ffffff/, '要有独立的 on-accent token');
+    assert.match(html, /#user-bubble-card\s*\{[^}]*color:\s*var\(--on-accent\)/, '用户气泡用 on-accent');
+    // 深色块里不能把 on-accent 改掉
+    const darkBlock = html.match(/@media \(prefers-color-scheme: dark\)[\s\S]*?\n        \}/)[0];
+    assert.ok(!/--on-accent:/.test(darkBlock), '深色模式不能覆盖 on-accent');
 });
