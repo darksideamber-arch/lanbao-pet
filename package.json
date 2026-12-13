@@ -69,21 +69,21 @@
         "dmg",
         "zip"
       ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "lanbao-pet-${version}-${arch}.${ext}"
     },
     "win": {
       "icon": "assets/icon/lanbao.ico",
       "target": [
         "portable"
       ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "lanbao-pet-${version}-${arch}.${ext}"
     },
     "linux": {
       "icon": "build/icon.png",
       "target": [
         "AppImage"
       ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "lanbao-pet-${version}-${arch}.${ext}"
     }
   },
   "devDependencies": {

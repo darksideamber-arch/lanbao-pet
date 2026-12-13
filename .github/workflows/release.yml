@@ -42,6 +42,20 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      # 密钥只在各自机器上：仓库里只允许有 config.example.json 这个占位文件
+      - name: Guard against committed secrets
+        run: |
+          set -e
+          if git ls-files --error-unmatch config.local.json >/dev/null 2>&1; then
+            echo "::error::config.local.json 被提交进仓库了，请执行 git rm --cached config.local.json"
+            exit 1
+          fi
+          if git grep -nI -E 'sk-[A-Za-z0-9]{20,}' -- . ; then
+            echo "::error::检测到疑似真实 API Key 被提交，请立刻移除并吊销该 Key"
+            exit 1
+          fi
+          echo "没有发现被提交的密钥 ✓"
+
   build-win:
     needs: verify
     runs-on: windows-latest

@@ -82,6 +82,25 @@ npm install
 
 如果 Electron 下载慢，可以保留项目里的 `.npmrc`，它已经配置了镜像。
 
+## 安全与隐私：API Key 只存在你自己电脑上
+
+蓝宝从设计上就不带任何密钥，每个使用者在**自己机器上**配置自己的 Key：
+
+| 位置 | 存什么 | 会不会上传 |
+|---|---|---|
+| `~/Library/Application Support/lanbao-pet/config.local.json`（macOS）<br>`%APPDATA%\lanbao-pet\config.local.json`（Windows） | 你的 `apiKey` / 网关 token | ❌ 不在仓库里，不会被提交 |
+| 仓库里的 `config.example.json` | 空白占位模板 | ✅ 只有占位值，没有真实 Key |
+| 安装包（dmg / exe） | 只有 `config.example.json` | ❌ 不含任何个人配置 |
+
+几条保障：
+
+- `.gitignore` 已包含 `config.local.json`、`.env*`、`memory.json`、`settings.json`，这些文件不会被 `git add` 进来
+- CI 的 `verify` job 里有一道 **密钥防呆检查**：如果 `config.local.json` 被提交，或仓库里出现形如 `sk-xxxx`（20 位以上）的真实 Key，构建会直接失败
+- 打包清单（`build.files`）里没有 `config.local.json`，所以安装包永远不含本地配置
+- 卸载/重装应用不会动 `config.local.json`，你的 Key 只在你本机
+
+> 如果你不小心提交过 Key：立刻去对应平台**吊销并重新生成**——Git 历史里的内容删掉也能被翻出来。
+
 ## 配置
 
 先参考模板：
