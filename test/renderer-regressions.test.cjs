@@ -298,3 +298,18 @@ test('等待行可点击：点了发 focus-work-tool 切到对应工具，并支
     assert.match(html, /\.work-badge-list-row\.is-actionable\s*\{[^}]*cursor:\s*pointer/, '可点行要有手型');
     assert.match(html, /is-urgent[^}]*animation/, '等太久要有脉动');
 });
+
+test('去掉投影后，各卡片都补上 1px 描边，气泡尾巴不再盖出缺口', () => {
+    const html = readProjectFile('index.html');
+
+    assert.match(html, /\.work-badge\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '工作牌要有描边');
+    assert.match(html, /#pet-input\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '输入框要有描边');
+    assert.match(html, /\.btn-apple\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '侧栏按钮要有描边');
+    assert.match(html, /\.life-system\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '精力条卡片要有描边');
+
+    // 尾巴改成旋转小方块，描边只留在朝外的两条边，不再用实心三角形盖住边框
+    const tail = html.match(/#assistant-bubble-card::after\s*\{[^}]*\}/)[0];
+    assert.match(tail, /rotate\(45deg\)/, '尾巴要旋转 45°');
+    assert.match(tail, /border-left:\s*1px solid var\(--card-edge\)/, '尾巴朝外的一边要有描边');
+    assert.ok(!/border-right:\s*5px solid/.test(tail), '不能再是盖住边框的实心三角形');
+});

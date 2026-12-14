@@ -228,29 +228,31 @@ body {
     to { opacity: 1; transform: none; }
 }
 
-/* 小尾巴 */
+/* 小尾巴：旋转 45° 的小方块，描边只留在朝外的两条边，不再把气泡边框盖出一个缺口 */
 #assistant-bubble-card::after {
     content: '';
     position: absolute;
     left: -5px;
-    bottom: 9px;
-    width: 0;
-    height: 0;
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
-    border-right: 5px solid var(--surface-1);
+    bottom: 12px;
+    width: 9px;
+    height: 9px;
+    background: var(--surface-1);
+    border-left: 1px solid var(--card-edge);
+    border-bottom: 1px solid var(--card-edge);
+    transform: rotate(45deg);
+    transform-origin: center;
 }
 
 #user-bubble-card::after {
     content: '';
     position: absolute;
     right: -5px;
-    bottom: 9px;
-    width: 0;
-    height: 0;
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
-    border-left: 5px solid var(--accent);
+    bottom: 12px;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+    transform: rotate(45deg);
+    transform-origin: center;
 }
 
 /* ===== 想事情：台词后面的三个跳动小点 ===== */
@@ -309,6 +311,7 @@ body {
     margin-bottom: 4px;
     padding: 5px 10px 5px 8px;
     border-radius: var(--radius-md);
+    border: 1px solid var(--card-edge);
     border-left: 3px solid var(--apple-blue);
     background: var(--ui-solid-white);
     box-shadow: var(--shadow-card);
@@ -955,7 +958,7 @@ body.dragging-window .pet-stage {
             padding: 10px 14px;
             padding-right: 12px !important;
             border-radius: var(--radius-lg);
-            border: 2px solid transparent;
+            border: 1px solid var(--card-edge);
             background: var(--ui-solid-white);
             outline: none;
             font-size: 13px;
@@ -1006,7 +1009,7 @@ body.dragging-window .pet-stage {
 
         .life-system {
     -webkit-backdrop-filter: var(--material-blur);
-    backdrop-filter: var(--material-blur); background: var(--ui-solid-white); padding: 6px 0; border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: var(--shadow-card); }
+    backdrop-filter: var(--material-blur); background: var(--ui-solid-white); padding: 6px 0; border-radius: var(--radius-md); border: 1px solid var(--card-edge); display: flex; flex-direction: column; align-items: center; width: 31px; box-shadow: var(--shadow-card); }
         .heart-vibe { font-size: 16px; margin-bottom: 4px; cursor: pointer; }
         /* 爱心跳动只在侧栏展开时开着 */
         #pet-container.ui-active .heart-vibe { animation: heart-pulse 1.5s infinite; }
@@ -1053,7 +1056,7 @@ body.dragging-window .pet-stage {
 }
         .btn-apple {
     -webkit-backdrop-filter: var(--material-blur);
-    backdrop-filter: var(--material-blur); width: 31px; height: 31px; border-radius: 50%; border: none; background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: var(--dur-base) var(--ease-out); box-shadow: var(--shadow-card); -webkit-app-region: no-drag;}
+    backdrop-filter: var(--material-blur); width: 31px; height: 31px; border-radius: 50%; border: 1px solid var(--card-edge); background: var(--ui-solid-white); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: var(--dur-base) var(--ease-out); box-shadow: var(--shadow-card); -webkit-app-region: no-drag;}
         .btn-apple:hover { transform: scale(1.1); background: var(--surface-2); }
         .btn-apple.is-off { opacity: 0.55; filter: grayscale(0.75); }
 
