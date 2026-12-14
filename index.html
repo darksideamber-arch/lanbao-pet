@@ -58,7 +58,7 @@ img {
             --hairline: rgba(29, 29, 31, 0.12);
             /* 卡片自己的描边：深色下要收得很轻，否则像套了一圈亮边 */
             --card-edge: rgba(29, 29, 31, 0.12);
-            --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.12);
+            --shadow-card: none;
 
             /* ===== 圆角 ===== */
             --radius-sm: 10px;
@@ -961,7 +961,7 @@ body.dragging-window .pet-stage {
             font-size: 13px;
             box-sizing: border-box;
             color: var(--text-dark);
-            box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+            box-shadow: var(--shadow-card);
             transition: border-color 0.3s;
             -webkit-app-region: no-drag !important;
             pointer-events: auto !important;
