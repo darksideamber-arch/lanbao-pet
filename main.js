@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const {
     MEMORY_CLEANUP_INTERVAL_MS,
+    addMemory,
     cleanupMemory,
     deleteMemoryById,
     extractForgetMemoryTarget,
@@ -874,7 +875,10 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
         return `记住了，我会把“${pinnedEntry.content}”当长期记忆。`;
     }
 
-    // 不再自动抓取记忆：只有对话里明确说「记住：xxx」才写入，避免背景记录
+    // 自动记住：符合身份/偏好/习惯/近况句式的消息会记一条（会过期）；「记住：xxx」则置顶长期记
+    if (shouldRememberUserText(userText)) {
+        addMemory(userText);
+    }
 
     const persona = getPersona(formId || settings.petForm);
     const personalize = (text) => String(text || '').replaceAll('蓝宝', settings.petName);
