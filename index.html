@@ -228,33 +228,6 @@ body {
     to { opacity: 1; transform: none; }
 }
 
-/* 小尾巴：旋转 45° 的小方块，描边只留在朝外的两条边，不再把气泡边框盖出一个缺口 */
-#assistant-bubble-card::after {
-    content: '';
-    position: absolute;
-    left: -5px;
-    bottom: 12px;
-    width: 9px;
-    height: 9px;
-    background: var(--surface-1);
-    border-left: 1px solid var(--card-edge);
-    border-bottom: 1px solid var(--card-edge);
-    transform: rotate(45deg);
-    transform-origin: center;
-}
-
-#user-bubble-card::after {
-    content: '';
-    position: absolute;
-    right: -5px;
-    bottom: 12px;
-    width: 9px;
-    height: 9px;
-    background: var(--accent);
-    transform: rotate(45deg);
-    transform-origin: center;
-}
-
 /* ===== 想事情：台词后面的三个跳动小点 ===== */
 .thinking-dots {
     display: inline-flex;

@@ -180,10 +180,6 @@ test('气泡重做：助手浅底、用户右对齐主题色、各有小尾巴�
     assert.match(html, /#user-bubble-card\s*\{[^}]*align-self:\s*flex-end/, '用户气泡应右对齐');
     assert.match(html, /#user-bubble-card\s*\{[^}]*background:\s*var\(--accent\)/, '用户气泡用主题色');
 
-    // 小尾巴
-    assert.match(html, /#assistant-bubble-card::after/, '助手气泡要有尾巴');
-    assert.match(html, /#user-bubble-card::after/, '用户气泡要有尾巴');
-
     // 排版
     assert.match(html, /#bubble-content,[\s\S]*?font-size:\s*13px/, '正文 13px');
     assert.match(html, /#bubble-content,[\s\S]*?line-height:\s*1\.5/, '行高 1.5');
@@ -299,7 +295,7 @@ test('等待行可点击：点了发 focus-work-tool 切到对应工具，并支
     assert.match(html, /is-urgent[^}]*animation/, '等太久要有脉动');
 });
 
-test('去掉投影后，各卡片都补上 1px 描边，气泡尾巴不再盖出缺口', () => {
+test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', () => {
     const html = readProjectFile('index.html');
 
     assert.match(html, /\.work-badge\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '工作牌要有描边');
@@ -307,9 +303,7 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡尾巴不再盖出
     assert.match(html, /\.btn-apple\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '侧栏按钮要有描边');
     assert.match(html, /\.life-system\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '精力条卡片要有描边');
 
-    // 尾巴改成旋转小方块，描边只留在朝外的两条边，不再用实心三角形盖住边框
-    const tail = html.match(/#assistant-bubble-card::after\s*\{[^}]*\}/)[0];
-    assert.match(tail, /rotate\(45deg\)/, '尾巴要旋转 45°');
-    assert.match(tail, /border-left:\s*1px solid var\(--card-edge\)/, '尾巴朝外的一边要有描边');
-    assert.ok(!/border-right:\s*5px solid/.test(tail), '不能再是盖住边框的实心三角形');
+    // 尾巴是纯装饰，视觉上没用就整个去掉
+    assert.ok(!/#assistant-bubble-card::after/.test(html), '助手气泡不该再有尾巴');
+    assert.ok(!/#user-bubble-card::after/.test(html), '用户气泡不该再有尾巴');
 });
