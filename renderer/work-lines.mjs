@@ -269,11 +269,12 @@ const LAMP_ORDER = Object.freeze({ alert: 2, on: 1, off: 0 });
 export function workBadgeAgents(snapshot, now = Date.now()) {
     const bySource = new Map();
 
-    jobsOf(snapshot).forEach((job) => {
+    // 只有还在干活的才上顶部：干完 / 出错的已经不在工作了，不该继续占平台位
+    activeWorkJobs(snapshot).forEach((job) => {
         const source = truncate(job.source, 24) || 'AI';
         const previous = bySource.get(source);
-        // 等人确认 > 正在干活 > 出错 > 已结束：同一个平台同时有多条时露最要紧的那条
-        const rank = (item) => (item.state === 'waiting' ? 3 : item.state === 'working' ? 2 : item.state === 'error' ? 1 : 0);
+        // 等人确认 > 正在干活：同一个平台同时有多条时露最要紧的那条
+        const rank = (item) => (item.state === 'waiting' ? 2 : 1);
         if (!previous || rank(job) > rank(previous)) bySource.set(source, job);
     });
 
@@ -328,7 +329,8 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
         return (right.updatedAt || 0) - (left.updatedAt || 0);
     });
 
-    return ordered.map((job) => ({
+    // 双保险：只剩已结束的栏不该占位（active 已经筛过，这里防上报乱序）
+    return ordered.filter((job) => isActive(job)).map((job) => ({
         state: job.state,
         icon: BADGE_WORDS[job.state].icon,
         platformLogo: sourceLogo(job.source),

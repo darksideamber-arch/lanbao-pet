@@ -262,18 +262,22 @@ test('工作牌分栏行不再重复状态词：身份 + 任务摘要 + 耗时',
     assert.match(html, /\.work-badge-list-summary\s*\{[^}]*flex-basis:\s*100%/, '摘要要独占第二行');
 });
 
-test('心跳提示只沿左侧色条推进，不再有底部横线', () => {
+test('心跳动画是工作牌底部的横线，沿横向推进一次', () => {
     const html = readProjectFile('index.html');
     const source = readProjectFile('renderer/work-status.mjs');
 
     const pulse = html.match(/\.work-badge-pulse\s*\{[^}]*\}/)[0];
-    assert.match(pulse, /left:\s*0/, '贴左边');
-    assert.match(pulse, /width:\s*var\(--status-strip-width\)/, '宽度与左条一致');
-    assert.ok(!/left:\s*10px/.test(pulse), '不能再是横贯底部的条');
+    assert.match(pulse, /bottom:\s*0/, '贴工作牌底部');
+    assert.match(pulse, /left:\s*10px/, '左右留一点边距');
+    assert.match(pulse, /right:\s*10px/);
+    assert.match(pulse, /height:\s*2px/, '2px 细线');
+    assert.match(pulse, /transform-origin:\s*left center/, '从左往右扫');
+    assert.ok(!/width:\s*var\(--status-strip-width\)/.test(pulse), '不是左边色条的一部分');
+    assert.ok(!/scaleY|mask-image/.test(pulse), '不是纵向扫光');
 
     const kf = html.match(/@keyframes work-badge-pulse\s*\{[\s\S]*?\n\}/)[0];
-    assert.match(kf, /scaleY/, '沿纵向推进');
-    assert.ok(!/scaleX/.test(kf), '不该再横向推进');
+    assert.match(kf, /scaleX\(0\)/, '从左边开始');
+    assert.match(kf, /scaleX\(1\)/, '扫满整条');
 
     assert.match(html, /\.work-badge-pulse\.is-pulsing\s*\{[^}]*animation:/, '要有重放动画');
     assert.ok(source.includes('pulseWorkBadge()'), '每次上报要触发心跳');
@@ -324,24 +328,31 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', 
     assert.ok(!/#user-bubble-card::after/.test(html), '用户气泡不该再有尾巴');
 });
 
-test('状态色条：3px 粗、满高、椭圆半径包住圆角弧线', () => {
+test('左侧色条是独立元素，由卡片 overflow:hidden 沿圆角裁剪，随长宽伸缩', () => {
     const html = readProjectFile('index.html');
-
     const badge = html.match(/\.work-badge\s*\{[^}]*\}/)[0];
-    // 卡片负责裁剪，圆角才能把色条裁成弧线过渡
-    assert.match(badge, /overflow:\s*hidden/, '卡片要裁剪出色条弧线');
-    assert.match(badge, /border-radius:\s*var\(--radius-md\)/, '圆角决定弧线');
-    assert.match(badge, /padding:[^;]*calc\(var\(--status-strip-width\)/, '左内边距要让出色条位置');
+    const decls = badge.split('\n').filter((l) => !l.trim().startsWith('/*') && !l.includes('*/')).join('\n');
+    const strip = html.match(/\.work-badge-strip\s*\{[^}]*\}/)[0];
 
-    const strip = html.match(/\.work-badge::before\s*\{[^}]*\}/)[0];
-    assert.match(strip, /left:\s*0/, '贴左边');
-    assert.match(strip, /top:\s*0/, '从顶部开始');
-    assert.match(strip, /bottom:\s*0/, '到底部结束，卡片变高也满高');
+    // 卡片负责裁剪：圆角决定色条在左上/左下角如何弯曲
+    assert.match(decls, /overflow:\s*hidden/, '卡片要裁剪出色条的弧线');
+    assert.match(decls, /border-radius:\s*var\(--radius-md\)/, '圆角决定弧线');
+    assert.match(decls, /padding:[^;]*calc\(var\(--status-strip-width\)/, '左内边距让出色条');
+
+    // 色条自身：贴左、满高、直角矩形（弧线交给卡片裁）
+    assert.match(strip, /position:\s*absolute/, '独立定位');
+    assert.match(strip, /left:\s*0/);
+    assert.match(strip, /top:\s*0/);
+    assert.match(strip, /bottom:\s*0/, '卡片变高时自动满高');
     assert.match(strip, /width:\s*var\(--status-strip-width\)/, '宽度走 token');
-    // 色条自身带左圆角（与卡片同半径），弧线才与卡片重合；卡片裁剪再兜掉心跳块的方角
-    assert.match(strip, /border-radius:[^;]*\/ var\(--radius-md\)/, '色条用椭圆半径包住圆角弧线');
-    assert.match(badge, /overflow:\s*hidden/, '卡片要裁掉方角（心跳高亮块）');
-    assert.match(html, /--status-strip-width:\s*3px/, '色条宽 3px');
+    assert.match(strip, /background:\s*var\(--status-strip\)/, '颜色走状态 token');
+    assert.ok(!/border-radius/.test(strip), '色条自身不做圆角，交给卡片裁');
+
+    // 页面里确实有这个元素
+    assert.ok(html.includes('class="work-badge-strip"'), 'HTML 里要有色条元素');
+    // 不再依赖 border-left / box-shadow 这类会受投影 none 影响的画法
+    assert.ok(!/border-left/.test(decls), '不用 border-left');
+    assert.ok(!/box-shadow:\s*inset/.test(decls), '不用 inset 阴影');
 
     for (const state of ['working', 'waiting', 'done', 'error']) {
         assert.match(html, new RegExp(`work-badge\\[data-state="${state}"\\]\\s*\\{\\s*--status-strip:`), `${state} 要设置色条颜色`);

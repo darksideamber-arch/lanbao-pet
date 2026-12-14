@@ -399,11 +399,11 @@ test('状态灯：干活绿灯、卡住红灯、没活不亮', async () => {
         job({ key: 'workbuddy\u0000s3', source: 'WorkBuddy', id: 's3', state: 'done', finishedAt: T0 + 1000 })
     ), T0 + 2 * MINUTE);
 
-    assert.deepEqual(agents.map((agent) => agent.source), ['DeepSeek Harness', 'Codex', 'WorkBuddy'], '要盯的先排前面，没活的排最后');
-    assert.deepEqual(agents.map((agent) => agent.lamp), ['alert', 'on', 'off']);
+    // 干完的 WorkBuddy 不在工作，不该占顶部位置
+    assert.deepEqual(agents.map((agent) => agent.source), ['DeepSeek Harness', 'Codex'], '只显示还在工作的平台');
+    assert.deepEqual(agents.map((agent) => agent.lamp), ['alert', 'on']);
     assert.equal(agents.find((agent) => agent.source === 'Codex').logo, 'assets/agents/codex.png');
     assert.equal(agents.find((agent) => agent.source === 'DeepSeek Harness').logo, 'assets/agents/deepseek-harness.png');
-    assert.equal(agents.find((agent) => agent.source === 'WorkBuddy').logo, 'assets/agents/workbuddy.png');
 });
 
 test('同一个平台有多条活时，状态灯取最要紧的那条，一个平台只占一个图标', async () => {
@@ -523,4 +523,26 @@ test('等人确认的行标成可点击，等超过 30 秒才算“该催了”'
 
     const late = workBadgeJobList(snapshotWith(waiting, working), T0 + 31 * 1000);
     assert.equal(late[0].urgent, true, '超过 30 秒要提醒');
+});
+
+test('不工作的 AI agent 不上顶部、不占分栏', async () => {
+    const { workBadgeAgents, workBadgeJobList } = await workLines;
+
+    // 一活一已结束：顶部只该出现正在干活的那个
+    const mixed = snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'working' }),
+        job({ key: 'workbuddy\u0000s2', source: 'WorkBuddy', id: 's2', state: 'done', finishedAt: T0 })
+    );
+    const agents = workBadgeAgents(mixed, T0 + 1000);
+    assert.deepEqual(agents.map((agent) => agent.source), ['Codex'], '干完的平台不该占顶部位置');
+
+    // 自己造一份"已结束但仍留在 jobs 里"的状态，确认分栏也不显示它
+    const staleEntry = snapshotWith(
+        job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'working' }),
+        job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', state: 'working', updatedAt: T0 }),
+        job({ key: 'workbuddy\u0000s3', source: 'WorkBuddy', id: 's3', state: 'error', finishedAt: T0 })
+    );
+    const rows = workBadgeJobList(staleEntry, T0 + 1000);
+    assert.deepEqual(rows.map((row) => row.source).sort(), ['Codex', 'DeepSeek Harness'], '出错的平台不进分栏');
+    assert.ok(!rows.some((row) => row.source === 'WorkBuddy'), 'WorkBuddy 已出错，不该有栏');
 });

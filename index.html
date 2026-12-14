@@ -60,8 +60,6 @@ img {
             --card-edge: rgba(29, 29, 31, 0.12);
             /* 工作牌左侧状态色条宽度 */
             --status-strip-width: 3px;
-            /* 色条弧线要完整包住圆角：横向半径比色条宽，纵向半径跟卡片圆角走 */
-            --status-strip-radius: 8px;
             --shadow-card: none;
 
             /* ===== 圆角 ===== */
@@ -280,7 +278,7 @@ body {
     -webkit-backdrop-filter: var(--material-blur);
     backdrop-filter: var(--material-blur);
     position: relative;
-    /* 裁掉心跳高亮块的方角，让它沿卡片圆角收进去；色条自身已带同半径圆角，不会被切出缺口 */
+    /* 裁剪：让左上/左下角把色条裁成圆弧，色条因此始终贴合卡片的长宽与曲度 */
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -375,25 +373,6 @@ body {
 .work-badge {
     cursor: pointer;
     flex-wrap: wrap;
-}
-
-/* 状态色条：绝对定位画满整条左边高度，卡片变高（多任务分栏）也始终一条到底，
-   不会像 border-left 那样在圆角处断开或显短 */
-
-/* 状态色条：贴左边、满高、自身不做圆角。卡片的 overflow:hidden 会沿 14px 圆角
-   把它裁成上下的自然弧线，再过渡到中间那段直线——粗细始终一致 */
-.work-badge::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--status-strip-width);
-    background: var(--status-strip);
-    /* 椭圆半径：横向 8px（>色条宽度，弧线才包裹得住）、纵向跟卡片圆角一致。
-       这样色条沿圆角弧线一路向内收，过了弧段自然过渡成直线 */
-    border-radius: var(--status-strip-radius) 0 0 var(--status-strip-radius) / var(--radius-md) 0 0 var(--radius-md);
-    pointer-events: none;
 }
 
 .work-badge-list {
@@ -517,19 +496,30 @@ body {
     vertical-align: -2px;
 }
 
-.work-badge-pulse {
+/* 左侧状态色条：满高直角矩形，由卡片 overflow:hidden 沿 14px 圆角裁剪，
+   卡片变高变宽时都严格贴合边缘（不靠 border / box-shadow 猜渲染） */
+.work-badge-strip {
     position: absolute;
     left: 0;
+    top: 0;
     bottom: 0;
     width: var(--status-strip-width);
-    height: 34%;
     background: var(--status-strip);
-    /* 顶部一段渐隐高光，看起来像“正沿左条往上跑”，不带硬边 */
-    -webkit-mask-image: linear-gradient(to top, #000 20%, transparent 100%);
-    mask-image: linear-gradient(to top, #000 20%, transparent 100%);
-    filter: brightness(1.9);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.work-badge-pulse {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--status-strip));
+    transform: scaleX(0);
+    transform-origin: left center;
     opacity: 0;
-    transform-origin: bottom center;
     pointer-events: none;
 }
 
@@ -539,9 +529,10 @@ body {
 }
 
 @keyframes work-badge-pulse {
-    0% { opacity: 0.95; transform: scaleY(0); }
-    75% { opacity: 0.55; transform: scaleY(1); }
-    100% { opacity: 0; transform: scaleY(1); }
+    0% { transform: scaleX(0); opacity: 0.9; }
+    65% { transform: scaleX(1); opacity: 0.45; }
+    100% { transform: scaleX(1); opacity: 0; }
+}
 }
 
 /* 心跳条颜色跟着整块牌子的状态走 */
@@ -655,12 +646,12 @@ body {
 .work-badge[data-state="waiting"]::after {
     content: '';
     position: absolute;
-    top: -3px;
-    right: -3px;
-    bottom: -3px;
-    left: -3px;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     border: 2px solid var(--state-waiting);
-    border-radius: 17px;
+    border-radius: inherit;
     opacity: 0;
     pointer-events: none;
 }
@@ -1187,6 +1178,7 @@ body.dragging-window .pet-stage {
         <div class="pet-main" id="pet-face">
             <!-- AI 干活状态联动：别的 AI 工具在干活时，头顶挂一块工作牌（见 renderer/work-status.mjs） -->
             <div class="work-badge" id="work-badge" data-state="idle" hidden>
+                <span class="work-badge-strip" id="work-badge-strip" aria-hidden="true"></span>
                 <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
                 <span class="work-badge-text">
                     <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-agents" id="work-badge-agents"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
