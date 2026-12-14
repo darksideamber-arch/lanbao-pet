@@ -328,31 +328,24 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', 
     assert.ok(!/#user-bubble-card::after/.test(html), '用户气泡不该再有尾巴');
 });
 
-test('左侧色条是独立元素，由卡片 overflow:hidden 沿圆角裁剪，随长宽伸缩', () => {
+test('左侧色条用单条 inset 阴影，沿圆角等宽延伸（不随卡片高矮变细）', () => {
     const html = readProjectFile('index.html');
     const badge = html.match(/\.work-badge\s*\{[^}]*\}/)[0];
     const decls = badge.split('\n').filter((l) => !l.trim().startsWith('/*') && !l.includes('*/')).join('\n');
-    const strip = html.match(/\.work-badge-strip\s*\{[^}]*\}/)[0];
 
-    // 卡片负责裁剪：圆角决定色条在左上/左下角如何弯曲
-    assert.match(decls, /overflow:\s*hidden/, '卡片要裁剪出色条的弧线');
+    // inset 阴影会沿 border-radius 内侧走，宽 3px 的带子在弧线处同样保持 3px
+    assert.match(decls, /box-shadow:\s*inset var\(--status-strip-width\) 0 0 var\(--status-strip\)/,
+        '色条用 inset 阴影画');
     assert.match(decls, /border-radius:\s*var\(--radius-md\)/, '圆角决定弧线');
     assert.match(decls, /padding:[^;]*calc\(var\(--status-strip-width\)/, '左内边距让出色条');
 
-    // 色条自身：贴左、满高、直角矩形（弧线交给卡片裁）
-    assert.match(strip, /position:\s*absolute/, '独立定位');
-    assert.match(strip, /left:\s*0/);
-    assert.match(strip, /top:\s*0/);
-    assert.match(strip, /bottom:\s*0/, '卡片变高时自动满高');
-    assert.match(strip, /width:\s*var\(--status-strip-width\)/, '宽度走 token');
-    assert.match(strip, /background:\s*var\(--status-strip\)/, '颜色走状态 token');
-    assert.ok(!/border-radius/.test(strip), '色条自身不做圆角，交给卡片裁');
+    // 关键：不能把投影拼进来（--shadow-card 是 none 时整条声明会失效、色条会消失）
+    assert.ok(!/box-shadow:\s*inset[^;]*,/.test(decls), 'inset 阴影不能和 var(--shadow-card) 拼在一起');
 
-    // 页面里确实有这个元素
-    assert.ok(html.includes('class="work-badge-strip"'), 'HTML 里要有色条元素');
-    // 不再依赖 border-left / box-shadow 这类会受投影 none 影响的画法
+    // 不再用独立元素 / 伪元素 / border-left 画色条
+    assert.ok(!/\.work-badge-strip/.test(html), '不再用独立元素');
+    assert.ok(!/work-badge::before/.test(html), '不用伪元素');
     assert.ok(!/border-left/.test(decls), '不用 border-left');
-    assert.ok(!/box-shadow:\s*inset/.test(decls), '不用 inset 阴影');
 
     for (const state of ['working', 'waiting', 'done', 'error']) {
         assert.match(html, new RegExp(`work-badge\\[data-state="${state}"\\]\\s*\\{\\s*--status-strip:`), `${state} 要设置色条颜色`);

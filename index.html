@@ -291,7 +291,9 @@ body {
     border: 1px solid var(--card-edge);
     --status-strip: var(--apple-blue);
     background: var(--ui-solid-white);
-    box-shadow: var(--shadow-card);
+    /* 状态色条用 inset 阴影画：沿圆角内侧等宽带状延伸，卡片高矮都保持同一粗细；
+       注意不能写成 `inset …, var(--shadow-card)`（投影是 none 时整条声明失效） */
+    box-shadow: inset var(--status-strip-width) 0 0 var(--status-strip);
     font-size: 11px;
     line-height: 1.35;
     color: var(--text-dark);
@@ -396,7 +398,9 @@ body {
 
 /* 多个平台同时干活：分栏，每个平台一栏，常驻显示，不用悬停 */
 .work-badge.is-multi {
-    width: 268px;
+    /* 窗口宽 300、右侧侧栏占 36，多任务卡片最多只能 264；原来 268 会把整块挤出窗口左侧，
+       左侧 3px 色条被窗口裁掉，看起来就是“变高/变宽后色条变细没了” */
+    width: 256px;
 }
 
 .work-badge.is-multi .work-badge-list {
@@ -498,16 +502,6 @@ body {
 
 /* 左侧状态色条：满高直角矩形，由卡片 overflow:hidden 沿 14px 圆角裁剪，
    卡片变高变宽时都严格贴合边缘（不靠 border / box-shadow 猜渲染） */
-.work-badge-strip {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--status-strip-width);
-    background: var(--status-strip);
-    pointer-events: none;
-    z-index: 1;
-}
 
 .work-badge-pulse {
     position: absolute;
@@ -1178,7 +1172,6 @@ body.dragging-window .pet-stage {
         <div class="pet-main" id="pet-face">
             <!-- AI 干活状态联动：别的 AI 工具在干活时，头顶挂一块工作牌（见 renderer/work-status.mjs） -->
             <div class="work-badge" id="work-badge" data-state="idle" hidden>
-                <span class="work-badge-strip" id="work-badge-strip" aria-hidden="true"></span>
                 <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
                 <span class="work-badge-text">
                     <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-agents" id="work-badge-agents"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
