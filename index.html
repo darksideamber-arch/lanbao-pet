@@ -58,6 +58,8 @@ img {
             --hairline: rgba(29, 29, 31, 0.12);
             /* 卡片自己的描边：深色下要收得很轻，否则像套了一圈亮边 */
             --card-edge: rgba(29, 29, 31, 0.12);
+            /* 工作牌左侧状态色条宽度 */
+            --status-strip-width: 6px;
             --shadow-card: none;
 
             /* ===== 圆角 ===== */
@@ -276,16 +278,18 @@ body {
     -webkit-backdrop-filter: var(--material-blur);
     backdrop-filter: var(--material-blur);
     position: relative;
+    /* 裁掉心跳高亮块的方角，让它沿卡片圆角收进去；色条自身已带同半径圆角，不会被切出缺口 */
+    overflow: hidden;
     display: flex;
     align-items: center;
     gap: 6px;
     box-sizing: border-box;
     width: 210px;
     margin-bottom: 4px;
-    padding: 5px 10px 5px 8px;
+    padding: 5px 10px 5px calc(var(--status-strip-width) + 5px);
     border-radius: var(--radius-md);
     border: 1px solid var(--card-edge);
-    border-left: 3px solid var(--apple-blue);
+    --status-strip: var(--apple-blue);
     background: var(--ui-solid-white);
     box-shadow: var(--shadow-card);
     font-size: 11px;
@@ -371,8 +375,31 @@ body {
     flex-wrap: wrap;
 }
 
+/* 状态色条：绝对定位画满整条左边高度，卡片变高（多任务分栏）也始终一条到底，
+   不会像 border-left 那样在圆角处断开或显短 */
+
+/* 状态色条：贴左边、满高、自身不做圆角。卡片的 overflow:hidden 会沿 14px 圆角
+   把它裁成上下的自然弧线，再过渡到中间那段直线——粗细始终一致 */
+.work-badge::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--status-strip-width);
+    background: var(--status-strip);
+    /* 左侧两角用与卡片相同的圆角半径：半径大于色条宽度时浏览器会按比例收缩，
+       弧线因此沿卡片左边缘包裹，越往下越宽直到变成直线，不会露出直角 */
+    border-radius: var(--radius-md) 0 0 var(--radius-md);
+    pointer-events: none;
+}
+
 .work-badge-list {
     display: none;
+    /* 卡片现在会裁掉超出圆角的内容，列表必须自己收住宽度，否则右侧会被切掉 */
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     flex-basis: 100%;
     margin-top: 6px;
     padding-top: 5px;
@@ -404,6 +431,9 @@ body {
     align-items: baseline;
     gap: 4px;
     padding: 4px 0;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     color: var(--ink-2);
     white-space: nowrap;
     overflow: hidden;
@@ -472,15 +502,17 @@ body {
 
 .work-badge-pulse {
     position: absolute;
-    left: 10px;
-    right: 10px;
+    left: 0;
     bottom: 0;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--state-working);
+    width: var(--status-strip-width);
+    height: 34%;
+    background: var(--status-strip);
+    /* 顶部一段渐隐高光，看起来像“正沿左条往上跑”，不带硬边 */
+    -webkit-mask-image: linear-gradient(to top, #000 20%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 20%, transparent 100%);
+    filter: brightness(1.9);
     opacity: 0;
-    transform: scaleX(0);
-    transform-origin: left center;
+    transform-origin: bottom center;
     pointer-events: none;
 }
 
@@ -490,15 +522,12 @@ body {
 }
 
 @keyframes work-badge-pulse {
-    0% { opacity: 0.9; transform: scaleX(0); }
-    80% { opacity: 0.55; transform: scaleX(1); }
-    100% { opacity: 0; transform: scaleX(1); }
+    0% { opacity: 0.95; transform: scaleY(0); }
+    75% { opacity: 0.55; transform: scaleY(1); }
+    100% { opacity: 0; transform: scaleY(1); }
 }
 
 /* 心跳条颜色跟着整块牌子的状态走 */
-.work-badge[data-state="waiting"] .work-badge-pulse { background: var(--state-waiting); }
-.work-badge[data-state="done"] .work-badge-pulse { background: var(--apple-blue); }
-.work-badge[data-state="error"] .work-badge-pulse { background: var(--state-error); }
 
 /* 等人确认的行：整行可点，右侧给「去确认 ›」 */
 .work-badge-list-row.is-actionable {
@@ -578,16 +607,16 @@ body {
     -webkit-line-clamp: 2;
 }
 
-.work-badge[data-state="working"] { border-left-color: var(--state-working); }
-.work-badge[data-state="waiting"] { border-left-color: var(--state-waiting); }
+.work-badge[data-state="working"] { --status-strip: var(--state-working); }
+.work-badge[data-state="waiting"] { --status-strip: var(--state-waiting); }
 
 /* 顶部状态词用语义色，一眼能分出"在干活 / 等你 / 出错 / 干完" */
 .work-badge[data-state="working"] .work-badge-status { color: var(--state-working); font-weight: 700; }
 .work-badge[data-state="waiting"] .work-badge-status { color: var(--state-waiting); }
 .work-badge[data-state="done"] .work-badge-status { color: var(--apple-blue); }
 .work-badge[data-state="error"] .work-badge-status { color: var(--state-error); }
-.work-badge[data-state="done"] { border-left-color: var(--apple-blue); }
-.work-badge[data-state="error"] { border-left-color: var(--state-error); }
+.work-badge[data-state="done"] { --status-strip: var(--apple-blue); }
+.work-badge[data-state="error"] { --status-strip: var(--state-error); }
 
 /* 等人确认时外面有一圈一明一暗的橙框，提醒你去看。人不在电脑前时不动 */
 .work-badge[data-state="waiting"]::after {

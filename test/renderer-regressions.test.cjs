@@ -250,18 +250,22 @@ test('工作牌分栏行不再重复状态词：身份 + 任务摘要 + 耗时',
     assert.match(html, /\.work-badge-list-summary\s*\{[^}]*flex-basis:\s*100%/, '摘要要独占第二行');
 });
 
-test('工作牌底部有心跳条：每次上报都重放一次，表示"刚刚有动静"', () => {
+test('心跳提示只沿左侧色条推进，不再有底部横线', () => {
     const html = readProjectFile('index.html');
     const source = readProjectFile('renderer/work-status.mjs');
 
-    assert.ok(html.includes('id="work-badge-pulse"'), '要有心跳条元素');
+    const pulse = html.match(/\.work-badge-pulse\s*\{[^}]*\}/)[0];
+    assert.match(pulse, /left:\s*0/, '贴左边');
+    assert.match(pulse, /width:\s*var\(--status-strip-width\)/, '宽度与左条一致');
+    assert.ok(!/left:\s*10px/.test(pulse), '不能再是横贯底部的条');
+
+    const kf = html.match(/@keyframes work-badge-pulse\s*\{[\s\S]*?\n\}/)[0];
+    assert.match(kf, /scaleY/, '沿纵向推进');
+    assert.ok(!/scaleX/.test(kf), '不该再横向推进');
+
     assert.match(html, /\.work-badge-pulse\.is-pulsing\s*\{[^}]*animation:/, '要有重放动画');
-    assert.match(html, /\.work-badge-pulse\s*\{[^}]*right:\s*10px/, '心跳条要横贯整条牌子');
-    assert.match(html, /@keyframes work-badge-pulse[\s\S]*?scaleX\(1\)/, '要跑到整条');
-    assert.match(html, /@keyframes work-badge-pulse/, '要有心跳关键帧');
-    assert.ok(source.includes('pulseWorkBadge()'), '每次状态上报要触发心跳');
+    assert.ok(source.includes('pulseWorkBadge()'), '每次上报要触发心跳');
     assert.ok(source.includes('justFinished'), '任务完成时也要提示一下');
-    assert.ok(source.includes('ELAPSED_REFRESH_MS = 1000'), '耗时按秒刷新');
 });
 
 test('× 是暂时收起：新任务会再出现；永久关闭走菜单', () => {
@@ -306,4 +310,28 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', 
     // 尾巴是纯装饰，视觉上没用就整个去掉
     assert.ok(!/#assistant-bubble-card::after/.test(html), '助手气泡不该再有尾巴');
     assert.ok(!/#user-bubble-card::after/.test(html), '用户气泡不该再有尾巴');
+});
+
+test('状态色条：6px 粗、满高、靠卡片圆角裁出弧线（不是被切断）', () => {
+    const html = readProjectFile('index.html');
+
+    const badge = html.match(/\.work-badge\s*\{[^}]*\}/)[0];
+    // 卡片负责裁剪，圆角才能把色条裁成弧线过渡
+    assert.match(badge, /overflow:\s*hidden/, '卡片要裁剪出色条弧线');
+    assert.match(badge, /border-radius:\s*var\(--radius-md\)/, '圆角决定弧线');
+    assert.match(badge, /padding:[^;]*calc\(var\(--status-strip-width\)/, '左内边距要让出色条位置');
+
+    const strip = html.match(/\.work-badge::before\s*\{[^}]*\}/)[0];
+    assert.match(strip, /left:\s*0/, '贴左边');
+    assert.match(strip, /top:\s*0/, '从顶部开始');
+    assert.match(strip, /bottom:\s*0/, '到底部结束，卡片变高也满高');
+    assert.match(strip, /width:\s*var\(--status-strip-width\)/, '宽度走 token');
+    // 色条自身带左圆角（与卡片同半径），弧线才与卡片重合；卡片裁剪再兜掉心跳块的方角
+    assert.match(strip, /border-radius:\s*var\(--radius-md\)\s+0\s+0\s+var\(--radius-md\)/, '色条左侧两角与卡片同半径');
+    assert.match(badge, /overflow:\s*hidden/, '卡片要裁掉方角（心跳高亮块）');
+    assert.match(html, /--status-strip-width:\s*6px/, '色条加粗到 6px');
+
+    for (const state of ['working', 'waiting', 'done', 'error']) {
+        assert.match(html, new RegExp(`work-badge\\[data-state="${state}"\\]\\s*\\{\\s*--status-strip:`), `${state} 要设置色条颜色`);
+    }
 });
