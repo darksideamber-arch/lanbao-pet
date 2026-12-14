@@ -126,7 +126,7 @@ test('several tools at once are named together, and the one waiting for you lead
         icon: '🙋',
         title: 'WorkBuddy 和 Codex',
         status: '等你确认',
-        elapsed: '刚刚',
+        elapsed: '1s 前',
         detail: '需要批准'
     });
 });
@@ -331,9 +331,10 @@ test('lines are filled in with the tool name, what it is doing and for how long'
 test('workBadgeModel formats compact elapsed labels for active jobs and total duration for finished ones', async () => {
     const { workBadgeModel } = await workLines;
 
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 1000).elapsed, '1s');
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 3 * MINUTE).elapsed, '3m00s');
-    assert.equal(workBadgeModel(snapshotWith(job({ state: 'waiting', detail: '批准命令' })), T0 + 65 * MINUTE).elapsed, '1h 5m');
+    // 耗时显示「距上次有动静多久」：比总时长更能说明是还在动还是卡住了
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 1000).elapsed, '1s 前');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'working', task: '写测试' })), T0 + 3 * MINUTE).elapsed, '3m 前');
+    assert.equal(workBadgeModel(snapshotWith(job({ state: 'waiting', detail: '批准命令' })), T0 + 65 * MINUTE).elapsed, '1h 前');
     assert.equal(workBadgeModel(snapshotWith(job({ state: 'done', finishedAt: T0 + 2000 })), T0 + 3000).elapsed, '用时 2s');
 
     const { workBadgeJobList } = await workLines;
@@ -348,7 +349,7 @@ test('workBadgeModel formats compact elapsed labels for active jobs and total du
     assert.equal(multi[0].source, 'Claude Code', '等人确认的排最前');
     assert.equal(multi[0].detail, '批准命令');
     assert.equal(multi[1].source, 'Codex');
-    assert.equal(multi[1].elapsed, '2m00s');
+    assert.equal(multi[1].elapsed, '2m 前');
 });
 
 test('分栏每栏都带详情，且顺序不随上报顺序抖动', async () => {
@@ -430,8 +431,13 @@ test('不认识的平台也有兜底图标，且最多只显示四个', async ()
         job({ key: 'e\u0000s5', source: 'E 工具', id: 's5' })
     ), T0 + MINUTE);
 
-    assert.equal(many.length, 4);
-    assert.ok(many.every((agent) => agent.icon === '🤖' && agent.logo === ''));
+    // 5 个平台 → 只露 3 个，其余折成 +2
+    assert.equal(many.length, 4, '3 个芯片 + 1 个折叠');
+    assert.deepEqual(many.slice(0, 3).map((agent) => agent.icon), ['🤖', '🤖', '🤖']);
+    assert.ok(many.slice(0, 3).every((agent) => agent.logo === ''));
+    assert.equal(many[3].overflow, 2, '剩下 2 个折成 +2');
+    assert.equal(many[3].source, '+2');
+    assert.deepEqual(many[3].hiddenNames, ['D 工具', 'E 工具']);
 });
 
 test('同一个平台开了多个会话时，分栏里只占一栏', async () => {
@@ -455,20 +461,27 @@ test('时间对不上时宁可不显示时长，也不显示 NaN', async () => {
 
     assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, Number.NaN), '', '时间坏掉就别显示');
     assert.equal(formatShortElapsed({ state: 'working', startedAt: null }, T0), '');
-    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + MINUTE), '1m00s');
+    assert.equal(formatShortElapsed({ state: 'working', startedAt: T0, updatedAt: T0 }, T0 + MINUTE), '1m 前');
 });
 
-test('耗时按粒度分档：秒、分秒、分钟、小时', async () => {
-    const { formatShortElapsed, formatDoneDuration } = await workLines;
+test('耗时显示距上次动静：秒 / 分 / 小时，而不是总时长', async () => {
+    const { formatShortElapsed, formatDoneDuration, QUIET_WARN_MS } = await workLines;
 
-    const at = (seconds) => formatShortElapsed({ state: 'working', startedAt: T0 }, T0 + seconds * 1000);
+    const at = (seconds) => formatShortElapsed({ state: 'working', startedAt: T0, updatedAt: T0 }, T0 + seconds * 1000);
 
-    assert.equal(at(12), '12s');
-    assert.equal(at(60), '1m00s');
-    assert.equal(at(3 * 60 + 12), '3m12s');
-    assert.equal(at(4 * 60 + 59), '4m59s');
-    assert.equal(at(5 * 60), '5m', '5 分钟之后不再显示秒');
-    assert.equal(at(65 * 60), '1h 5m');
+    assert.equal(at(0), '刚刚');
+    assert.equal(at(12), '12s 前');
+    assert.equal(at(60), '1m 前');
+    assert.equal(at(3 * 60 + 12), '3m 前');
+    assert.equal(at(65 * 60), '1h 前');
+    assert.equal(QUIET_WARN_MS, 3 * 60 * 1000, '3 分钟没动静算卡住');
+
+    // 总时长不影响显示：开始得很早但刚才还在动，依然是「刚刚」
+    assert.equal(
+        formatShortElapsed({ state: 'working', startedAt: T0 - 60 * MINUTE, updatedAt: T0 }, T0 + 500),
+        '刚刚',
+        '只要刚有动静就显示刚刚'
+    );
 
     assert.equal(formatDoneDuration({ startedAt: T0, finishedAt: T0 + (3 * 60 + 12) * 1000 }), '用时 3m12s');
     assert.equal(formatDoneDuration({ startedAt: T0, finishedAt: T0 + 500 }), '', '不足 1 秒就不显示用时');

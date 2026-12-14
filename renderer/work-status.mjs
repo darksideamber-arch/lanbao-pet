@@ -267,7 +267,7 @@ function renderWorkBadge(now = Date.now()) {
         .join('\u0002');
     // 顶部那排平台图标 + 状态灯
     const agents = workBadgeAgents(latest, now);
-    const agentSig = agents.map((agent) => `${agent.source}|${agent.logo}|${agent.icon}|${agent.lamp}`).join('\u0003');
+    const agentSig = agents.map((agent) => `${agent.source}|${agent.logo || ''}|${agent.icon || ''}|${agent.lamp}|${agent.overflow || ''}`).join('\u0003');
     const signature = [model.state, model.icon, model.title, model.status, model.elapsed, model.detail, isMulti, listSig, agentSig].join('\u0001');
     if (signature === badgeSignature) return;
     badgeSignature = signature;
@@ -284,14 +284,30 @@ function renderWorkBadge(now = Date.now()) {
         agents.forEach((agent) => {
             const chip = document.createElement('span');
             chip.className = 'work-badge-agent';
-            chip.title = `${agent.source}：${{ on: '正在工作', alert: '停下来了，需要你看一眼', off: '没在干活' }[agent.lamp]}`;
 
-            appendSourceMark(chip, agent.logo, agent.icon);
+            if (agent.overflow) {
+                // 折叠芯片：+N，hover 才展开是哪些平台
+                chip.classList.add('is-overflow');
+                chip.title = `另外 ${agent.overflow} 个平台：${agent.hiddenNames.join('、')}`;
 
-            const lamp = document.createElement('span');
-            lamp.className = 'work-badge-lamp';
-            lamp.dataset.lamp = agent.lamp;
-            chip.appendChild(lamp);
+                const count = document.createElement('span');
+                count.className = 'work-badge-agent-more';
+                count.textContent = `+${agent.overflow}`;
+                chip.appendChild(count);
+
+                const lamp = document.createElement('span');
+                lamp.className = 'work-badge-lamp';
+                lamp.dataset.lamp = agent.lamp;
+                chip.appendChild(lamp);
+            } else {
+                chip.title = `${agent.source}：${{ on: '正在工作', alert: '停下来了，需要你看一眼', off: '没在干活' }[agent.lamp]}`;
+                appendSourceMark(chip, agent.logo, agent.icon);
+
+                const lamp = document.createElement('span');
+                lamp.className = 'work-badge-lamp';
+                lamp.dataset.lamp = agent.lamp;
+                chip.appendChild(lamp);
+            }
 
             workBadgeAgentsEl.appendChild(chip);
         });
@@ -310,6 +326,7 @@ function renderWorkBadge(now = Date.now()) {
             const row = document.createElement('div');
             row.className = 'work-badge-list-row';
             row.dataset.state = item.state;
+            if (item.stale) row.classList.add('is-stale');
 
             const left = document.createElement('span');
             left.className = 'work-badge-list-left';
@@ -346,6 +363,8 @@ function renderWorkBadge(now = Date.now()) {
             if (item.elapsed) {
                 const right = document.createElement('span');
                 right.className = 'work-badge-list-elapsed';
+                // 很久没动静：耗时用警告色，一眼看出可能是卡住了
+                if (item.stale) right.classList.add('is-stale');
                 right.textContent = item.elapsed;
                 row.appendChild(right);
             }

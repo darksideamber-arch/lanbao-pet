@@ -114,7 +114,9 @@ test('平台图标用的是各应用的真实 logo 文件，而不是 emoji', ()
     for (const file of ['assets/agents/deepseek-harness.png', 'assets/agents/codex.png', 'assets/agents/workbuddy.png']) {
         assert.ok(fs.existsSync(path.join(PROJECT_ROOT, file)), `缺少图标资源 ${file}`);
     }
-    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*18px/, '顶部图标尺寸');
+    // 顶部芯片放大到 22px，更显眼
+    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*22px/, '顶部图标尺寸 22px');
+    assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*height:\s*22px/, '顶部图标高度 22px');
     assert.ok(source.includes('work-badge-agent-logo'), '渲染时要画 <img> 图标');
     assert.ok(source.includes('item.platformLogo'), '分栏行也要用 logo');
 });
@@ -238,6 +240,16 @@ test('主题色气泡上的文字永远是白色，不跟着深浅色反转', ()
     assert.ok(!/--on-accent:/.test(darkBlock), '深色模式不能覆盖 on-accent');
 });
 
+test('顶部平台芯片：3 个 + N 折叠，折叠芯片带胶囊底', () => {
+    const html = readProjectFile('index.html');
+    const src = readProjectFile('renderer/work-status.mjs');
+
+    assert.match(html, /\.work-badge-agent\.is-overflow\s*\{[^}]*background:/, '折叠芯片要有胶囊底');
+    assert.match(html, /\.work-badge-agent-more\s*\{/, '折叠计数要有独立样式');
+    assert.ok(src.includes('hiddenNames'), '折叠芯片要能列出被折叠的平台');
+    assert.ok(src.includes('item.stale'), '耗时支持卡住警告');
+});
+
 test('工作牌分栏行不再重复状态词：身份 + 任务摘要 + 耗时', () => {
     const html = readProjectFile('index.html');
     const source = readProjectFile('renderer/work-status.mjs');
@@ -312,7 +324,7 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', 
     assert.ok(!/#user-bubble-card::after/.test(html), '用户气泡不该再有尾巴');
 });
 
-test('状态色条：6px 粗、满高、靠卡片圆角裁出弧线（不是被切断）', () => {
+test('状态色条：3px 粗、满高、椭圆半径包住圆角弧线', () => {
     const html = readProjectFile('index.html');
 
     const badge = html.match(/\.work-badge\s*\{[^}]*\}/)[0];
@@ -327,9 +339,9 @@ test('状态色条：6px 粗、满高、靠卡片圆角裁出弧线（不是被�
     assert.match(strip, /bottom:\s*0/, '到底部结束，卡片变高也满高');
     assert.match(strip, /width:\s*var\(--status-strip-width\)/, '宽度走 token');
     // 色条自身带左圆角（与卡片同半径），弧线才与卡片重合；卡片裁剪再兜掉心跳块的方角
-    assert.match(strip, /border-radius:\s*var\(--radius-md\)\s+0\s+0\s+var\(--radius-md\)/, '色条左侧两角与卡片同半径');
+    assert.match(strip, /border-radius:[^;]*\/ var\(--radius-md\)/, '色条用椭圆半径包住圆角弧线');
     assert.match(badge, /overflow:\s*hidden/, '卡片要裁掉方角（心跳高亮块）');
-    assert.match(html, /--status-strip-width:\s*6px/, '色条加粗到 6px');
+    assert.match(html, /--status-strip-width:\s*3px/, '色条宽 3px');
 
     for (const state of ['working', 'waiting', 'done', 'error']) {
         assert.match(html, new RegExp(`work-badge\\[data-state="${state}"\\]\\s*\\{\\s*--status-strip:`), `${state} 要设置色条颜色`);

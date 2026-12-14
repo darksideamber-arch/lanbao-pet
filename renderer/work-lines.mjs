@@ -46,6 +46,9 @@ export const WORK_BUBBLE_MS = Object.freeze({
 // 活干完之后工作牌还留一会儿，让人别错过结果；原来是 2 分钟，常常一转头就没了
 export const WORK_RESULT_SHOW_MS = 5 * 60 * 1000;
 
+// 顶部最多摆几个平台芯片，超出折算成 +N
+const MAX_BADGE_AGENTS = 3;
+
 // 工作牌上最多显示多少字，其余交给样式里的省略号
 const BADGE_TEXT_LIMIT = 60;
 
@@ -174,15 +177,26 @@ function formatDuration(totalSeconds) {
     return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
+// 距上一次有动静多久：比「总共跑了多久」更能说明是还在动还是卡住了
 export function formatShortElapsed(job, now = Date.now()) {
-    if (!job || !isActive(job) || !Number.isFinite(job.startedAt)) return '';
+    if (!job || !isActive(job)) return '';
+
+    const since = Number.isFinite(job.updatedAt) ? job.updatedAt : job.startedAt;
+    if (!Number.isFinite(since)) return '';
 
     // 时钟对不上（比如上报里带了很奇怪的时间）时宁可不显示时长，也不要显示 NaNh
-    const elapsedMs = now - job.startedAt;
-    if (!Number.isFinite(elapsedMs)) return '';
+    const quietMs = now - since;
+    if (!Number.isFinite(quietMs)) return '';
 
-    return formatDuration(elapsedMs / 1000);
+    const seconds = Math.max(0, Math.floor(quietMs / 1000));
+    if (seconds < 1) return '刚刚';
+    if (seconds < 60) return `${seconds}s 前`;
+    if (seconds < 60 * 60) return `${Math.floor(seconds / 60)}m 前`;
+    return `${Math.floor(seconds / 3600)}h 前`;
 }
+
+// 多久没动静就算卡住了（用警告色提醒）
+export const QUIET_WARN_MS = 3 * 60 * 1000;
 
 // 已经结束的活：显示「用时 3m12s」，比空着更有信息量
 export function formatDoneDuration(job) {
@@ -263,7 +277,7 @@ export function workBadgeAgents(snapshot, now = Date.now()) {
         if (!previous || rank(job) > rank(previous)) bySource.set(source, job);
     });
 
-    return [...bySource.entries()]
+    const all = [...bySource.entries()]
         .map(([source, job]) => ({
             source,
             logo: sourceLogo(source),
@@ -271,8 +285,21 @@ export function workBadgeAgents(snapshot, now = Date.now()) {
             state: job.state,
             lamp: lampOf(job.state)
         }))
-        .sort((left, right) => (LAMP_ORDER[right.lamp] - LAMP_ORDER[left.lamp]) || left.source.localeCompare(right.source))
-        .slice(0, 4);
+        .sort((left, right) => (LAMP_ORDER[right.lamp] - LAMP_ORDER[left.lamp]) || left.source.localeCompare(right.source));
+
+    // 顶部只露 3 个平台，其余折算成 +N：芯片放大后 4 个就挤不下了
+    if (all.length <= MAX_BADGE_AGENTS) return all;
+
+    const shown = all.slice(0, MAX_BADGE_AGENTS);
+    const hidden = all.slice(MAX_BADGE_AGENTS);
+    shown.push({
+        source: `+${hidden.length}`,
+        overflow: hidden.length,
+        // 折叠芯片用最要紧的那条灯色，一眼知道剩下的里面有没有要看的
+        lamp: hidden.some((agent) => agent.lamp === 'alert') ? 'alert' : (hidden.some((agent) => agent.lamp === 'on') ? 'on' : 'off'),
+        hiddenNames: hidden.map((agent) => agent.source)
+    });
+    return shown;
 }
 
 // 多任务分栏：同时有 2 个及以上活跃任务时，给每个平台一栏；单任务或无任务返回空数组
@@ -315,6 +342,8 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
         waiting: job.state === 'waiting',
         // 等超过 30 秒就轻微脉动，提醒别再拖了
         urgent: job.state === 'waiting' && (now - (job.updatedAt || now)) >= 30 * 1000,
+        // 干活中但很久没上报，可能是卡死了
+        stale: job.state === 'working' && (now - (job.updatedAt || now)) >= QUIET_WARN_MS,
         detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 40)
     }));
 }

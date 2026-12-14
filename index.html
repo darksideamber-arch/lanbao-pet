@@ -59,7 +59,9 @@ img {
             /* 卡片自己的描边：深色下要收得很轻，否则像套了一圈亮边 */
             --card-edge: rgba(29, 29, 31, 0.12);
             /* 工作牌左侧状态色条宽度 */
-            --status-strip-width: 6px;
+            --status-strip-width: 3px;
+            /* 色条弧线要完整包住圆角：横向半径比色条宽，纵向半径跟卡片圆角走 */
+            --status-strip-radius: 8px;
             --shadow-card: none;
 
             /* ===== 圆角 ===== */
@@ -388,9 +390,9 @@ body {
     bottom: 0;
     width: var(--status-strip-width);
     background: var(--status-strip);
-    /* 左侧两角用与卡片相同的圆角半径：半径大于色条宽度时浏览器会按比例收缩，
-       弧线因此沿卡片左边缘包裹，越往下越宽直到变成直线，不会露出直角 */
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
+    /* 椭圆半径：横向 8px（>色条宽度，弧线才包裹得住）、纵向跟卡片圆角一致。
+       这样色条沿圆角弧线一路向内收，过了弧段自然过渡成直线 */
+    border-radius: var(--status-strip-radius) 0 0 var(--status-strip-radius) / var(--radius-md) 0 0 var(--radius-md);
     pointer-events: none;
 }
 
@@ -462,7 +464,7 @@ body {
 .work-badge-agents {
     display: none;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     flex-shrink: 0;
 }
 
@@ -477,16 +479,31 @@ body {
 .work-badge-agent {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 3px;
     line-height: 1;
+}
+
+/* 折叠芯片：+N */
+.work-badge-agent.is-overflow {
+    padding: 2px 5px 2px 3px;
+    border-radius: 7px;
+    background: var(--hairline);
+}
+
+.work-badge-agent-more {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-1);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
 }
 
 /* 平台图标：直接用各应用在 Dock 上的那枚图标，比 emoji 好认。
    描一圈极淡的边，白底图标（比如 DeepSeek）放到白色工作牌上才不会糊成一片 */
 .work-badge-agent-logo {
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
     object-fit: contain;
     vertical-align: -4px;
     box-shadow: 0 0 0 0.5px var(--hairline);
@@ -550,6 +567,12 @@ body {
     font-size: 10px;
     font-weight: 600;
     flex-shrink: 0;
+    transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* 悬停时箭头往前推一下，明确"这一行能点" */
+.work-badge-list-row.is-actionable:hover .work-badge-list-hint {
+    transform: translateX(2px);
 }
 
 /* 等超过 30 秒：提示轻微呼吸 */
@@ -560,6 +583,16 @@ body {
 @keyframes work-hint-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
+}
+
+/* 很久没动静：耗時转警告色，整行也压暗，提示可能卡住了 */
+.work-badge-list-elapsed.is-stale {
+    color: var(--state-waiting);
+    font-weight: 600;
+}
+
+.work-badge-list-row.is-stale .work-badge-list-left {
+    color: var(--state-waiting);
 }
 
 .work-badge-list-summary {
@@ -573,8 +606,8 @@ body {
 }
 
 .work-badge-lamp {
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: var(--lamp-off);
     /* 一圈描边让灯在深浅两套底上都有边界 */
