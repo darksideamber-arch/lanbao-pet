@@ -108,9 +108,13 @@ test('memory supports forgetting remembered content by natural language target',
         memory.addMemory('我喜欢吃辣');
         memory.addMemory('我每天早上都要先喝咖啡');
 
-        assert.equal(memory.shouldForgetUserText('把我喜欢吃辣忘掉'), true);
-        assert.equal(memory.extractForgetMemoryTarget('把我喜欢吃辣忘掉'), '我喜欢吃辣');
-        assert.equal(memory.extractForgetMemoryTarget('忘掉这件事'), '');
+        // 触发词必须是「忘记：」，普通说法不再误触发
+        assert.equal(memory.shouldForgetUserText('忘记：我喜欢吃辣'), true);
+        assert.equal(memory.shouldForgetUserText('忘记:我喜欢吃辣'), true, '半角冒号也认');
+        assert.equal(memory.shouldForgetUserText('把我喜欢吃辣忘掉'), false, '没带「忘记：」不算指令');
+        assert.equal(memory.shouldForgetUserText('忘掉这件事'), false);
+        assert.equal(memory.extractForgetMemoryTarget('忘记：我喜欢吃辣'), '我喜欢吃辣');
+        assert.equal(memory.extractForgetMemoryTarget('忘记：这件事'), '');
 
         const removedEntries = memory.forgetMemory('喜欢吃辣');
         const preferenceResult = memory.searchMemory('我喜欢吃什么');
@@ -151,8 +155,12 @@ test('memory supports pinning important content as long-term memory', () => {
 
         const pinnedMemory = loadFreshModule('../memory');
 
-        assert.equal(pinnedMemory.shouldPinUserText('把我最近在准备面试一定要记住'), true);
-        assert.equal(pinnedMemory.extractPinMemoryTarget('把我最近在准备面试一定要记住'), '我最近在准备面试');
+        // 触发词必须是「记住：」，聊天里的「你能记住吗」不能再钉住东西
+        assert.equal(pinnedMemory.shouldPinUserText('记住：我最近在准备面试'), true);
+        assert.equal(pinnedMemory.shouldPinUserText('记住:我最近在准备面试'), true, '半角冒号也认');
+        assert.equal(pinnedMemory.shouldPinUserText('把我最近在准备面试一定要记住'), false);
+        assert.equal(pinnedMemory.shouldPinUserText('我给你取名字你能记住吗'), false);
+        assert.equal(pinnedMemory.extractPinMemoryTarget('记住：我最近在准备面试'), '我最近在准备面试');
 
         const activeMemory = pinnedMemory.cleanupMemory();
         const pinnedEntry = pinnedMemory.pinMemory('我老板叫王总');

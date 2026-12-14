@@ -7,28 +7,10 @@ const SEARCH_RESULT_LIMIT = 5;
 const MEMORY_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const MEMORY_TOUCH_PERSIST_DELAY_MS = 1500;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PIN_COMMAND_PATTERNS = [
-    /记住/,
-    /记牢/,
-    /记清楚/,
-    /别忘/,
-    /务必记住/,
-    /一定要记住/
-];
-const FORGET_COMMAND_PATTERNS = [
-    /忘掉/,
-    /忘记/,
-    /忘了/,
-    /别记住/,
-    /不要记住/,
-    /别记得/,
-    /不要记得/,
-    /删掉/,
-    /删除/,
-    /清掉/,
-    /清除/,
-    /移除/
-];
+// 记忆指令：必须写成「记住：xxx」/「忘记：xxx」（冒号可全角或半角）。
+// 必须带冒号，聊天里随口一句「你能记住吗」「把这个忘掉」才不会被当成记忆操作。
+const PIN_TRIGGER_RE = /^(?:请|麻烦|拜托|帮我|你)?\s*记住[：:]/u;
+const FORGET_TRIGGER_RE = /^(?:请|麻烦|拜托|帮我|你)?\s*忘记[：:]/u;
 const GENERIC_FORGET_TARGETS = new Set([
     '这件事',
     '这件事情',
@@ -333,8 +315,7 @@ function shouldPinUserText(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
 
-    return PIN_COMMAND_PATTERNS.some((pattern) => pattern.test(trimmed)) &&
-        !FORGET_COMMAND_PATTERNS.some((pattern) => pattern.test(trimmed));
+    return PIN_TRIGGER_RE.test(trimmed) && !FORGET_TRIGGER_RE.test(trimmed);
 }
 
 function cleanupPinTarget(target) {
@@ -353,26 +334,15 @@ function extractPinMemoryTarget(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return '';
 
-    const patterns = [
-        /^(?:请|麻烦|拜托|帮我|你)?(?:把|将)?(.+?)(?:一定要记住|务必记住|记住|记牢|记清楚|别忘了|别忘)(?:吧|哈|呀|啦|好吗|行吗)?$/u,
-        /^(?:请|麻烦|拜托|帮我|你)?(?:一定要记住|务必记住|记住|记牢|记清楚|别忘了|别忘)(.+?)(?:吧|哈|呀|啦|了|好吗|行吗)?$/u
-    ];
-
-    for (const pattern of patterns) {
-        const match = trimmed.match(pattern);
-        if (match?.[1]) {
-            return cleanupPinTarget(match[1]);
-        }
-    }
-
-    return '';
+    const match = trimmed.match(/^(?:请|麻烦|拜托|帮我|你)?\s*记住[：:]\s*(.+)$/u);
+    return match?.[1] ? cleanupPinTarget(match[1]) : '';
 }
 
 function shouldForgetUserText(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return false;
 
-    return FORGET_COMMAND_PATTERNS.some((pattern) => pattern.test(trimmed));
+    return FORGET_TRIGGER_RE.test(trimmed);
 }
 
 function cleanupForgetTarget(target) {
@@ -391,19 +361,8 @@ function extractForgetMemoryTarget(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return '';
 
-    const patterns = [
-        /^(?:请|麻烦|拜托|帮我|你)?(?:把|将)?(.+?)(?:忘掉|忘记|忘了|删掉|删除|清掉|清除|移除)(?:吧|哈|呀|啦|好吗|行吗)?$/u,
-        /^(?:请|麻烦|拜托|帮我|你)?(?:忘掉|忘记|忘了|删掉|删除|清掉|清除|移除|别记住|不要记住|别记得|不要记得)(.+?)(?:吧|哈|呀|啦|了|好吗|行吗)?$/u
-    ];
-
-    for (const pattern of patterns) {
-        const match = trimmed.match(pattern);
-        if (match?.[1]) {
-            return cleanupForgetTarget(match[1]);
-        }
-    }
-
-    return '';
+    const match = trimmed.match(/^(?:请|麻烦|拜托|帮我|你)?\s*忘记[：:]\s*(.+)$/u);
+    return match?.[1] ? cleanupForgetTarget(match[1]) : '';
 }
 
 function findExistingMemoryIndex(memory, text) {
