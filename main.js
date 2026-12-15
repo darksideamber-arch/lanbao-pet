@@ -371,6 +371,11 @@ function applySettingsPatch(patch) {
         settings = saveSettings({ idleSleepMinutes: patch.idleSleepMinutes });
         notifySettingsChanged();
     }
+    if ('petForm' in patch) {
+        // 「性格」和形态是绑定的：换性格 = 换默认形态（渲染层收到 settings-changed 后会跟着换）
+        settings = saveSettings({ petForm: patch.petForm });
+        notifySettingsChanged();
+    }
     if ('doNotDisturb' in patch) {
         settings = saveSettings({ doNotDisturb: patch.doNotDisturb === true });
         syncDndVisibility();

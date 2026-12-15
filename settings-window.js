@@ -5,6 +5,7 @@ const api = window.electronAPI;
 
 const els = {
     version: document.getElementById('version'),
+    petForm: document.getElementById('sel-petForm'),
     scaleOptions: document.getElementById('scale-options'),
     followSpaces: document.getElementById('chk-followSpaces'),
     openAtLogin: document.getElementById('chk-openAtLogin'),
@@ -26,6 +27,14 @@ const els = {
     soundList: document.getElementById('sound-list')
 };
 
+// 性格 = 形态（和向导里的四张卡一一对应）
+const PERSONA_OPTIONS = [
+    { id: 'lanbao', name: '🐱 蓝宝猫喵' },
+    { id: 'caishen', name: '🧧 财神爷' },
+    { id: 'niuma', name: '🐴 牛马' },
+    { id: 'zhenhuan', name: '👑 甄嬛传' }
+];
+
 const SCALE_OPTIONS = [0.75, 1, 1.25, 1.5];
 const IDLE_OPTIONS = [3, 5, 10, 0];
 const REASON_LABELS = { locked: '锁屏', fullscreen: '全屏应用', game: '游戏' };
@@ -38,6 +47,16 @@ function buildScaleOptions() {
         button.dataset.scale = String(scale);
         button.textContent = `${Math.round(scale * 100)}%`;
         els.scaleOptions.appendChild(button);
+    });
+}
+
+function buildPersonaOptions() {
+    els.petForm.textContent = '';
+    PERSONA_OPTIONS.forEach((persona) => {
+        const option = document.createElement('option');
+        option.value = persona.id;
+        option.textContent = persona.name;
+        els.petForm.appendChild(option);
     });
 }
 
@@ -55,6 +74,8 @@ function render(state) {
     const settings = state?.settings || {};
 
     document.getElementById('version').textContent = state?.version ? `v${state.version}` : '';
+
+    els.petForm.value = settings.petForm || 'lanbao';
 
     [...els.scaleOptions.children].forEach((button) => {
         button.classList.toggle('active', Number(button.dataset.scale) === settings.scale);
@@ -248,6 +269,7 @@ function bind() {
         patch({ scale: Number(button.dataset.scale) });
     });
 
+    els.petForm.addEventListener('change', () => patch({ petForm: els.petForm.value }));
     els.followSpaces.addEventListener('change', () => patch({ followSpaces: els.followSpaces.checked }));
     els.openAtLogin.addEventListener('change', () => patch({ openAtLogin: els.openAtLogin.checked }));
     els.doNotDisturb.addEventListener('change', () => patch({ doNotDisturb: els.doNotDisturb.checked }));
@@ -303,6 +325,7 @@ function bind() {
 }
 
 buildScaleOptions();
+buildPersonaOptions();
 buildIdleOptions();
 bind();
 refresh();

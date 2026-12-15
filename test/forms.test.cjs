@@ -174,25 +174,43 @@ test('auto switching leaves the default form for a random alternate and always c
     assert.equal(pickRandomFormId('zhenhuan', () => 0) === 'zhenhuan', false, '不应该抽到被排除的形态');
 
     for (let attempt = 0; attempt < 50; attempt += 1) {
-        assert.notEqual(pickAutoSwitchTarget(DEFAULT_FORM_ID), DEFAULT_FORM_ID);
+        assert.notEqual(pickAutoSwitchTarget(DEFAULT_FORM_ID, DEFAULT_FORM_ID), DEFAULT_FORM_ID);
     }
 
     alternates.forEach((formId) => {
-        assert.equal(pickAutoSwitchTarget(formId), DEFAULT_FORM_ID);
+        assert.equal(pickAutoSwitchTarget(formId, DEFAULT_FORM_ID), DEFAULT_FORM_ID);
     });
 
-    assert.notEqual(pickAutoSwitchTarget('not-a-form', () => 0), DEFAULT_FORM_ID);
+    assert.notEqual(pickAutoSwitchTarget('not-a-form', DEFAULT_FORM_ID, () => 0), DEFAULT_FORM_ID);
+});
+
+test('「性格」选中的形态就是默认形态：它停留最久，别的形态保持一会儿就回来', async () => {
+    const { pickAutoSwitchTarget, resolveAutoSwitchDelay, FORM_ORDER, AUTO_FORM_SWITCH } = await forms;
+    const home = 'zhenhuan';
+    const others = FORM_ORDER.filter((formId) => formId !== home);
+
+    others.forEach((formId) => {
+        assert.equal(pickAutoSwitchTarget(formId, home), home, `${formId} 待一会儿就该变回默认形态 ${home}`);
+    });
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+        assert.notEqual(pickAutoSwitchTarget(home, home), home, '默认形态会变成别的形态串个门');
+    }
+
+    assert.equal(resolveAutoSwitchDelay(home, home, () => 0), AUTO_FORM_SWITCH.minDelayMs);
+    assert.equal(resolveAutoSwitchDelay(home, home, () => 1), AUTO_FORM_SWITCH.maxDelayMs);
+    assert.equal(resolveAutoSwitchDelay('lanbao', home, () => 0), AUTO_FORM_SWITCH.minDurationMs);
+    assert.equal(resolveAutoSwitchDelay('lanbao', home, () => 1), AUTO_FORM_SWITCH.maxDurationMs);
 });
 
 test('auto switch timing stays inside its windows and never flips too often', async () => {
     const { resolveAutoSwitchDelay, randomBetween, AUTO_FORM_SWITCH, DEFAULT_FORM_ID } = await forms;
     const { minDelayMs, maxDelayMs, minDurationMs, maxDurationMs } = AUTO_FORM_SWITCH;
 
-    assert.equal(resolveAutoSwitchDelay(DEFAULT_FORM_ID, () => 0), minDelayMs);
-    assert.equal(resolveAutoSwitchDelay(DEFAULT_FORM_ID, () => 1), maxDelayMs);
-    assert.equal(resolveAutoSwitchDelay('caishen', () => 0), minDurationMs);
-    assert.equal(resolveAutoSwitchDelay('caishen', () => 1), maxDurationMs);
-    assert.equal(resolveAutoSwitchDelay(undefined, () => 0), minDelayMs, '未知形态按默认形态处理');
+    assert.equal(resolveAutoSwitchDelay(DEFAULT_FORM_ID, DEFAULT_FORM_ID, () => 0), minDelayMs);
+    assert.equal(resolveAutoSwitchDelay(DEFAULT_FORM_ID, DEFAULT_FORM_ID, () => 1), maxDelayMs);
+    assert.equal(resolveAutoSwitchDelay('caishen', DEFAULT_FORM_ID, () => 0), minDurationMs);
+    assert.equal(resolveAutoSwitchDelay('caishen', DEFAULT_FORM_ID, () => 1), maxDurationMs);
+    assert.equal(resolveAutoSwitchDelay(undefined, DEFAULT_FORM_ID, () => 0), minDelayMs, '未知形态按默认形态处理');
 
     assert.ok(minDurationMs >= 60 * 1000, '变身至少保持一分钟');
     assert.ok(minDelayMs >= 60 * 1000, '两次变身之间至少间隔一分钟');

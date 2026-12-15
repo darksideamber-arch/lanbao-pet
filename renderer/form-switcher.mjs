@@ -9,7 +9,6 @@ import {
 } from './dom.mjs';
 import {
     AUTO_FORM_SWITCH,
-    DEFAULT_FORM_ID,
     FORM_TRANSFORM_OUT_MS,
     SPRITE_STATES,
     canSwitchFormAutomatically,
@@ -147,7 +146,7 @@ function runAutoSwitch() {
         return;
     }
 
-    switchForm(pickAutoSwitchTarget(state.currentForm));
+    switchForm(pickAutoSwitchTarget(state.currentForm, state.settings.petForm));
 }
 
 function scheduleNextAutoStep(formId) {
@@ -155,7 +154,7 @@ function scheduleNextAutoStep(formId) {
 
     if (state.formPinned) return;
 
-    scheduleAutoSwitch(resolveAutoSwitchDelay(formId));
+    scheduleAutoSwitch(resolveAutoSwitchDelay(formId, state.settings.petForm));
 }
 
 /**
@@ -177,7 +176,8 @@ export function switchForm(formId, { manual = false } = {}) {
         state.lastAutoTalkTime = Date.now();
     }
 
-    if (nextForm.id === DEFAULT_FORM_ID) {
+    // 变回「性格」对应的默认形态就恢复自动切换；手动变到别的形态则固定住
+    if (nextForm.id === getForm(state.settings.petForm).id) {
         state.formPinned = false;
     } else if (manual) {
         state.formPinned = true;

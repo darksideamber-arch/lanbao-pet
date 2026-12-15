@@ -672,9 +672,11 @@ export function pickRandomFormId(excludeFormId, random = Math.random) {
 }
 
 // 自动切换的目标：本体 → 随机其他形态；其他形态 → 回到本体
-export function pickAutoSwitchTarget(formId, random = Math.random) {
+// homeFormId 是用户在向导 / 设置里选的「性格」= 默认形态：它待得最久，别的形态偶尔来串门
+export function pickAutoSwitchTarget(formId, homeFormId = DEFAULT_FORM_ID, random = Math.random) {
     const form = getForm(formId);
-    return form.id === DEFAULT_FORM_ID ? pickRandomFormId(form.id, random) : DEFAULT_FORM_ID;
+    const home = getForm(homeFormId).id;
+    return form.id === home ? pickRandomFormId(home, random) : home;
 }
 
 export function randomBetween(min, max, random = Math.random) {
@@ -684,9 +686,10 @@ export function randomBetween(min, max, random = Math.random) {
 }
 
 // 本体停留多久再变身 / 变身后保持多久再变回
-export function resolveAutoSwitchDelay(formId, random = Math.random) {
+export function resolveAutoSwitchDelay(formId, homeFormId = DEFAULT_FORM_ID, random = Math.random) {
     const form = getForm(formId);
-    return form.id === DEFAULT_FORM_ID
+    const home = getForm(homeFormId).id;
+    return form.id === home
         ? randomBetween(AUTO_FORM_SWITCH.minDelayMs, AUTO_FORM_SWITCH.maxDelayMs, random)
         : randomBetween(AUTO_FORM_SWITCH.minDurationMs, AUTO_FORM_SWITCH.maxDurationMs, random);
 }
