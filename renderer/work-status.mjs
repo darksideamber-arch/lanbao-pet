@@ -170,12 +170,6 @@ function flushWorkAnnouncements(now = Date.now()) {
     const motion = workMotionName(pick.kind);
     if (motion) playMotion(motion);
 
-    // 出声：开工 / 等你确认 / 干完了 / 出错
-    if (pick.kind === 'start') playSound('start');
-    else if (pick.kind === 'waiting') playSound('confirm');
-    else if (pick.kind === 'done') playSound('done');
-    else if (pick.kind === 'error') playSound('error');
-
     if (pending.size > 0) retryLater();
     return true;
 }
@@ -417,11 +411,22 @@ export function applyWorkStatus(snapshot) {
     flushWorkAnnouncements();
 }
 
-// 主进程送来一件值得开口的事；现在不方便说就先攒着
+// 播报种类 → 提示音类别；「久跑提醒」（long）不响
+const WORK_SOUND_KINDS = Object.freeze({
+    start: 'start',
+    waiting: 'confirm',
+    done: 'done',
+    error: 'error'
+});
+
+// 主进程送来一件值得开口的事；现在不方便说就先攒着。
+// 提示音不跟「什么时候能开口」一起排队：一收到就响（勿扰 / 睡觉由 playSound 自己把关）。
+// 否则在打字、气泡没收起这些情况下，声音会被推迟好几秒，跟进度对不上。
 export function applyWorkAnnouncement(announcement) {
     const kind = announcement && typeof announcement === 'object' ? announcement.kind : null;
     if (!WORK_KINDS.includes(kind)) return;
 
+    if (state.presence === 'active') playSound(WORK_SOUND_KINDS[kind] || '');
     pending.add(kind);
     flushWorkAnnouncements();
     // 开工、等人、干完、出错都提示一下（尤其"干完"这一刻，状态快照里已经没活跃任务了）

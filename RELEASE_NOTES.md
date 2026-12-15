@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.7-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.7-x64.dmg`
-- Windows：`lanbao-pet-2.5.7-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.7-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.8-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.8-x64.dmg`
+- Windows：`lanbao-pet-2.5.8-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.8-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,12 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.8 更新内容
+
+- 🔊 **提示音跟上进度**：AI 开工 / 等你确认 / 干完了 / 出错 的播报一收到就立刻响，不再跟着气泡、打字这些「能不能开口」的条件排队
+- 🐛 修：自动勿扰退出后，渲染层还停在「勿扰中」→ 提示音被一直静音（自动勿扰状态变化现在会同步给渲染层）
+- （说明）DeepSeek Harness 的 hook 桥需要重启 DSH 才会生效：profile 里的 hooks 桥已升级到 0.3.0-rc.2 并补齐 peer 依赖
 
 ## v2.5.7 更新内容
 

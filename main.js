@@ -1350,7 +1350,9 @@ function startApp() {
         onChange: (next) => {
             autoDnd = next;
             syncDndVisibility();
-            refreshTray();
+            // 渲染层的 doNotDisturb 也要跟着更新：不然自动勿扰退出后它还一直以为在勿扰，
+            // 提示音会被一直静音（refreshTray 在 notifySettingsChanged 里）
+            notifySettingsChanged();
         },
         log: (error) => console.error('自动勿扰探测失败:', error?.message || String(error))
     });

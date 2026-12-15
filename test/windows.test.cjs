@@ -67,6 +67,9 @@ test('勿扰 = 整个隐藏；自动勿扰接上全屏 / 游戏 / 锁屏', () =>
 
     const settingsHtml = read('settings.html');
     assert.ok(settingsHtml.includes('id="chk-autoDoNotDisturb"'), '自动勿扰开关在设置窗口里');
+
+    const onChangeBlock = main.slice(main.indexOf('autoDndMonitor = createAutoDndMonitor'), main.indexOf('autoDndMonitor.start()'));
+    assert.ok(onChangeBlock.includes('notifySettingsChanged()'), '自动勿扰状态变化要通知渲染层，不然 doNotDisturb 会一直卡在 true');
 });
 
 test('勿扰时给「发送测试状态」开例外', () => {
@@ -127,7 +130,12 @@ test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响'
     const pet = read('renderer/pet-actions.mjs');
     const sounds = read('renderer/sounds.mjs');
 
-    assert.ok(work.includes("playSound('start')") && work.includes("playSound('confirm')") && work.includes("playSound('done')") && work.includes("playSound('error')"));
+    assert.ok(work.includes('WORK_SOUND_KINDS'), '要有播报种类 → 音效类别的映射');
+    for (const pair of ["start: 'start'", "waiting: 'confirm'", "done: 'done'", "error: 'error'"]) {
+        assert.ok(work.includes(pair), `映射里缺 ${pair}`);
+    }
+    assert.ok(work.includes("playSound(WORK_SOUND_KINDS[kind] || '')"), '收到播报就立刻响，不跟气泡/打字排队');
+    assert.ok(!work.includes("pick.kind === 'start'"), '不要在 flush 的说话时机才响');
     assert.ok(chat.includes("playSound('reply')"), '回复上屏完要响');
     assert.equal((pet.match(/playSound\('action'\)/g) || []).length, 2, '只剩吃饭和睡觉两处');
     const tapBlock = pet.slice(pet.indexOf('export function handlePetTap'), pet.indexOf('export function startSpiritLoop'));
