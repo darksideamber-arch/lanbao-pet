@@ -95,6 +95,10 @@ function render(state) {
 }
 
 function soundPreviewUrl(categoryId, file) {
+    // 开工 这类跨类别借用的音效，file 里会带目录：confirm/xxx.mp3
+    if (String(file).includes('/')) {
+        return `assets/sounds/${String(file).split('/').map(encodeURIComponent).join('/')}`;
+    }
     return `assets/sounds/${categoryId}/${encodeURIComponent(file)}`;
 }
 

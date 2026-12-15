@@ -8,7 +8,7 @@ const { DEFAULT_SETTINGS, normalizeSettings } = require('../settings');
 
 const ROOT = path.join(__dirname, '..');
 
-test('提示音目录：6 类、44 个文件都在，默认值在各自列表里', () => {
+test('提示音目录：6 类、62 个文件都在，默认值在各自列表里', () => {
     const categories = listSoundCategories();
 
     assert.deepEqual(SOUND_CATEGORY_IDS, ['start', 'confirm', 'done', 'error', 'reply', 'action']);
@@ -24,12 +24,13 @@ test('提示音目录：6 类、44 个文件都在，默认值在各自列表里
             `${category.id} 的默认音要在列表里`);
         for (const entry of category.files) {
             assert.ok(entry.name, `${entry.file} 要有显示名`);
-            assert.ok(fs.existsSync(path.join(ROOT, 'assets/sounds', category.id, entry.file)),
-                `缺文件 assets/sounds/${category.id}/${entry.file}`);
+            const relative = entry.file.includes('/') ? entry.file : `${category.id}/${entry.file}`;
+            assert.ok(fs.existsSync(path.join(ROOT, 'assets/sounds', relative)),
+                `缺文件 assets/sounds/${relative}`);
         }
     }
 
-    assert.equal(total, 44);
+    assert.equal(total, 62);
 });
 
 test('音色选择：未知类别忽略，非法文件名回到默认', () => {
@@ -68,4 +69,20 @@ test('播放中的 Audio 要一直有人引用着，防止被 GC 半路收走', 
     assert.ok(sounds.includes("addEventListener('ended'"), '播完再放掉引用');
     assert.ok(settingsWindow.includes('let previewAudio'), '试听也要留引用');
     assert.ok(settingsWindow.includes('previewAudio.pause()'), '新的试听先停掉上一个');
+});
+
+test('开工音效直接借用确认 / 干完了 / 出错 的音效，不另存一份文件', () => {
+    const categories = listSoundCategories();
+    const start = categories.find((category) => category.id === 'start');
+    const pools = categories.filter((category) => ['confirm', 'done', 'error'].includes(category.id));
+
+    assert.equal(start.files.length, pools.reduce((sum, category) => sum + category.files.length, 0));
+    assert.ok(start.files.every((entry) => /^(confirm|done|error)\//.test(entry.file)));
+    for (const category of pools) {
+        for (const entry of category.files) {
+            assert.ok(start.files.some((option) => option.file === `${category.id}/${entry.file}`),
+                `开工 里应该有 ${category.id}/${entry.file}`);
+        }
+    }
+    assert.equal(fs.existsSync(path.join(ROOT, 'assets/sounds/start')), false, '不再另建 start 文件夹');
 });

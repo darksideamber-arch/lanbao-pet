@@ -4,43 +4,115 @@
       "id": "start",
       "label": "开工",
       "hint": "AI 开始干活时",
-      "default": "cartoon_music-retro-video-game-coin-collect-508731.mp3",
+      "default": "done/cartoon_music-retro-video-game-coin-collect-508731.mp3",
       "files": [
         {
-          "file": "cartoon_music-retro-video-game-coin-collect-508731.mp3",
-          "name": "retro video game coin collect"
-        },
-        {
-          "file": "cartoon_music-airplane-announcement-chime-513488.mp3",
+          "file": "confirm/cartoon_music-airplane-announcement-chime-513488.mp3",
           "name": "airplane announcement chime"
         },
         {
-          "file": "cartoon_music-cartoon-game-upgrade-494470.mp3",
-          "name": "cartoon game upgrade"
+          "file": "confirm/dragon-studio-seal-approved-570445.mp3",
+          "name": "seal approved"
         },
         {
-          "file": "cartoon_music-arcade-game-achievement-bling-489759.mp3",
-          "name": "arcade game achievement bling"
+          "file": "confirm/freesound_community-cartoon-tap-tv-screen-92724.mp3",
+          "name": "cartoon tap tv screen"
         },
         {
-          "file": "cartoon_music-level-up-retro-video-game-533840.mp3",
-          "name": "level up retro video game"
-        },
-        {
-          "file": "universfield-new-notification-017-352293.mp3",
+          "file": "confirm/universfield-new-notification-017-352293.mp3",
           "name": "new notification 017"
         },
         {
-          "file": "universfield-new-notification-056-494256.mp3",
+          "file": "confirm/universfield-new-notification-056-494256.mp3",
           "name": "new notification 056"
         },
         {
-          "file": "universfield-new-notification-064-494547.mp3",
+          "file": "confirm/universfield-new-notification-064-494547.mp3",
           "name": "new notification 064"
         },
         {
-          "file": "universfield-game-bonus-144751.mp3",
+          "file": "done/cartoon_music-cartoon-game-upgrade-494470.mp3",
+          "name": "cartoon game upgrade"
+        },
+        {
+          "file": "done/cartoon_music-cat-meowing-happily-521675.mp3",
+          "name": "cat meowing happily"
+        },
+        {
+          "file": "done/cartoon_music-cha-ching-new-purchase-494486.mp3",
+          "name": "cha ching new purchase"
+        },
+        {
+          "file": "done/cartoon_music-cinematic-brand-intro-ding-amp-click-558693.mp3",
+          "name": "cinematic brand intro ding amp click"
+        },
+        {
+          "file": "done/cartoon_music-corporate-whoosh-transition-5-568003.mp3",
+          "name": "corporate whoosh transition 5"
+        },
+        {
+          "file": "done/cartoon_music-kids-game-victory-504518.mp3",
+          "name": "kids game victory"
+        },
+        {
+          "file": "done/cartoon_music-microsoft-windows-xp-shutdown-sound-effect-536970.mp3",
+          "name": "microsoft windows xp shutdown sound effect"
+        },
+        {
+          "file": "done/cartoon_music-mission-accomplished-meme-voice-amp-ding-489717.mp3",
+          "name": "mission accomplished meme voice amp ding"
+        },
+        {
+          "file": "done/cartoon_music-retro-video-game-coin-collect-508731.mp3",
+          "name": "retro video game coin collect"
+        },
+        {
+          "file": "done/dragon-studio-wow-423653-1.mp3",
+          "name": "wow 423653 (1)"
+        },
+        {
+          "file": "done/ejah_music-doorbell-office-chimes-410083.mp3",
+          "name": "doorbell office chimes"
+        },
+        {
+          "file": "done/ejah_music-heavenx27s-gates-short-430642.mp3",
+          "name": "heavenx27s gates short"
+        },
+        {
+          "file": "done/freesound_community-melancholy-ui-chime-47804.mp3",
+          "name": "melancholy ui chime"
+        },
+        {
+          "file": "done/miracle333-ara-ara-sound-effect-127279.mp3",
+          "name": "ara ara sound effect"
+        },
+        {
+          "file": "done/universfield-game-bonus-144751.mp3",
           "name": "game bonus"
+        },
+        {
+          "file": "done/universfield-simple-notification-152054.mp3",
+          "name": "simple notification"
+        },
+        {
+          "file": "error/cartoon_music-censor-beep-521696.mp3",
+          "name": "censor beep"
+        },
+        {
+          "file": "error/cartoon_music-wrong-buzzer-single-513021.mp3",
+          "name": "wrong buzzer single"
+        },
+        {
+          "file": "error/ejah_music-fbi-open-up-sound-effect-413792.mp3",
+          "name": "fbi open up sound effect"
+        },
+        {
+          "file": "error/freesound_community-onehmm-questionwav-14911.mp3",
+          "name": "onehmm questionwav"
+        },
+        {
+          "file": "error/soundshelfstudio-ui-error-pop-515668.mp3",
+          "name": "ui error pop"
         }
       ]
     },

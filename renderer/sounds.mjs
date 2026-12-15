@@ -21,6 +21,10 @@ function keepAlive(audio) {
 }
 
 export function soundFilePath(kind, file) {
+    // 有的类别（比如「开工」）直接借用别的类别的音效，file 里会带目录：confirm/xxx.mp3
+    if (String(file).includes('/')) {
+        return `assets/sounds/${String(file).split('/').map(encodeURIComponent).join('/')}`;
+    }
     return `assets/sounds/${kind}/${encodeURIComponent(file)}`;
 }
 
