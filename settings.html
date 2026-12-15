@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+    <title>蓝宝设置</title>
+    <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+    <main class="page">
+        <header class="top">
+            <h1>蓝宝设置</h1>
+            <span id="version" class="version"></span>
+        </header>
+
+        <section class="group">
+            <h2>外观</h2>
+            <div class="row">
+                <span class="label">大小</span>
+                <div id="scale-options" class="seg" role="group" aria-label="大小"></div>
+            </div>
+            <label class="row">
+                <span class="label">跟随所有桌面</span>
+                <input type="checkbox" id="chk-followSpaces">
+            </label>
+            <label class="row">
+                <span class="label">开机自启</span>
+                <input type="checkbox" id="chk-openAtLogin">
+            </label>
+        </section>
+
+        <section class="group">
+            <h2>勿扰</h2>
+            <label class="row">
+                <span class="row-text">
+                    <span class="label">勿扰模式</span>
+                    <span class="desc">开启后蓝宝整个隐藏，托盘图标出现小月亮；关掉就回来。</span>
+                </span>
+                <input type="checkbox" id="chk-doNotDisturb">
+            </label>
+            <label class="row">
+                <span class="row-text">
+                    <span class="label">自动勿扰</span>
+                    <span class="desc">全屏应用、玩游戏、锁屏时自动进入勿扰，退出就恢复。</span>
+                </span>
+                <input type="checkbox" id="chk-autoDoNotDisturb">
+            </label>
+            <p id="auto-dnd-note" class="note" hidden></p>
+            <div class="row">
+                <span class="label">离开后睡着</span>
+                <select id="sel-idleSleep" aria-label="离开后睡着"></select>
+            </div>
+        </section>
+
+        <section class="group">
+            <h2>AI 干活状态</h2>
+            <label class="row">
+                <span class="label">AI 干活状态联动</span>
+                <input type="checkbox" id="chk-workStatus">
+            </label>
+            <label class="row">
+                <span class="label">等待 / 出错时系统通知</span>
+                <input type="checkbox" id="chk-workNotify">
+            </label>
+            <p class="note">勿扰时通知静音；「发送测试状态」例外：会临时把它叫出来演示，结束再藏回去。</p>
+            <div class="row">
+                <button id="btn-demo" class="btn" type="button">发送测试状态</button>
+            </div>
+        </section>
+
+        <section class="group">
+            <h2>工具</h2>
+            <div class="links">
+                <button class="btn" type="button" data-action="open-guide">使用指南</button>
+                <button class="btn" type="button" data-action="open-memory">管理记忆</button>
+                <button class="btn" type="button" data-action="open-chat-log">聊天记录</button>
+                <button class="btn" type="button" data-action="open-setup">桌宠向导</button>
+                <button class="btn" type="button" data-action="open-config">打开配置文件</button>
+                <button class="btn" type="button" data-action="check-updates">检查更新</button>
+            </div>
+        </section>
+    </main>
+    <script src="settings-window.js"></script>
+</body>
+</html>

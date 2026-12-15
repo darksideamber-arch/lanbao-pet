@@ -1,0 +1,88 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+function read(rel) {
+    return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+test('设置窗口三件套存在，并打进包里', () => {
+    for (const file of ['settings.html', 'settings.css', 'settings-window.js']) {
+        assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
+    }
+    const pkg = JSON.parse(read('package.json'));
+    for (const file of ['settings.html', 'settings.css', 'settings-window.js']) {
+        assert.ok(pkg.build.files.includes(file), `build.files 缺 ${file}`);
+    }
+    assert.match(read('settings.html'), /<script src="settings-window\.js">/, '页面要加载设置窗口脚本');
+});
+
+test('设置窗口的 IPC 通道和菜单入口都接上了', () => {
+    const preload = read('preload.js');
+    const main = read('main.js');
+    const menus = read('menus.js');
+
+    for (const channel of ['settings-window-state', 'settings-window-set', 'settings-window-action']) {
+        assert.ok(preload.includes(`'${channel}'`), `preload 缺通道 ${channel}`);
+        assert.ok(main.includes(`ipcMain.handle('${channel}'`), `主进程缺 handler ${channel}`);
+    }
+    assert.ok(main.includes('function openSettingsWindow()'), '要有开设置窗口的函数');
+    assert.ok(main.includes('case ACTIONS.openSettings:'), '主进程要处理 openSettings');
+    assert.ok(menus.includes('openSettings:'), '要有 openSettings action');
+    assert.ok(menus.includes("label: '设置…'"), '菜单里要有「设置…」入口');
+});
+
+test('聊天记录窗口：页面、落盘、IPC 都在', () => {
+    for (const file of ['chat-history.html', 'chat-history.css', 'chat-history.js', 'chat-log.js']) {
+        assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
+    }
+    const pkg = JSON.parse(read('package.json'));
+    for (const file of ['chat-history.html', 'chat-history.css', 'chat-history.js', 'chat-log.js']) {
+        assert.ok(pkg.build.files.includes(file), `build.files 缺 ${file}`);
+    }
+
+    const main = read('main.js');
+    const preload = read('preload.js');
+    assert.ok(main.includes("ipcMain.handle('chat-log-list'"), '要有 chat-log-list');
+    assert.ok(main.includes("ipcMain.handle('chat-log-clear'"), '要有 chat-log-clear');
+    assert.ok(preload.includes("'chat-log-list'") && preload.includes("'chat-log-clear'"), 'preload 要放行聊天记录通道');
+    assert.ok(main.includes('appendChatExchange('), '聊天回复要写进聊天记录');
+    assert.ok(main.includes('function openChatLogWindow()'), '要有聊天记录窗口');
+    assert.ok(main.includes('case ACTIONS.openChatLog:'), '主进程要处理 openChatLog');
+});
+
+test('勿扰 = 整个隐藏；自动勿扰接上全屏 / 游戏 / 锁屏', () => {
+    const main = read('main.js');
+
+    assert.ok(main.includes('function isDndActive()'), '要有一个“现在是不是勿扰”的判断');
+    assert.ok(main.includes('function syncDndVisibility()'), '要有勿扰时隐藏 / 恢复的逻辑');
+    assert.ok(main.includes('if (target.isVisible()) {\n            hiddenByDnd = true;'), '进入勿扰要藏起来并记住');
+    assert.ok(main.includes('function createAutoDndMonitor(') || main.includes("require('./auto-dnd')"), '要接自动勿扰模块');
+    assert.ok(main.includes("powerMonitor.on('lock-screen'"), '锁屏要能进自动勿扰');
+    assert.ok(main.includes("powerMonitor.on('unlock-screen'"), '解锁要能退出自动勿扰');
+    assert.ok(main.includes('autoDndMonitor.start()'), '要启动自动勿扰监控');
+    assert.ok(main.includes('autoDoNotDisturb'), '要有自动勿扰开关');
+
+    const menus = read('menus.js');
+    assert.ok(menus.includes('toggleAutoDoNotDisturb'), '菜单里要有自动勿扰开关');
+});
+
+test('勿扰时给「发送测试状态」开例外', () => {
+    const main = read('main.js');
+    assert.ok(main.includes('workDemoBypassUntil'), '要有测试例外的时间窗');
+    assert.ok(main.includes('function runWorkDemo()'), '要有测试状态入口');
+    assert.match(main, /function maybeNotifyWorkAnnouncement[\s\S]*?isDndActive\(\) && Date\.now\(\) > workDemoBypassUntil/,
+        '勿扰要静音通知，但测试例外放行');
+});
+
+test('浅色模式卡片描边加深；工作牌多任务清单限高可滚动', () => {
+    const html = read('index.html');
+    const lightBlock = html.slice(html.indexOf(':root {'), html.indexOf('@media (prefers-color-scheme: dark)'));
+    assert.match(lightBlock, /--card-edge:\s*rgba\(29, 29, 31, 0\.2\d?\)/, '浅色描边要比原来的 0.12 深');
+
+    const multiList = html.match(/\.work-badge\.is-multi \.work-badge-list\s*\{[^}]*\}/)[0];
+    assert.match(multiList, /max-height:\s*\d+px/, '多任务清单要限高');
+    assert.match(multiList, /overflow-y:\s*auto/, '多任务清单要能滚');
+});

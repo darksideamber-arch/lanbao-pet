@@ -9,6 +9,7 @@ const ACTIONS = Object.freeze({
     cycleForm: 'cycle-form',
     setScale: 'set-scale',
     toggleDoNotDisturb: 'toggle-do-not-disturb',
+    toggleAutoDoNotDisturb: 'toggle-auto-do-not-disturb',
     toggleFollowSpaces: 'toggle-follow-spaces',
     setIdleSleep: 'set-idle-sleep',
     toggleOpenAtLogin: 'toggle-open-at-login',
@@ -22,6 +23,8 @@ const ACTIONS = Object.freeze({
     openConfig: 'open-config',
     openSetup: 'open-setup',
     openGuide: 'open-guide',
+    openSettings: 'open-settings',
+    openChatLog: 'open-chat-log',
     checkUpdates: 'check-updates',
     setDirectModel: 'set-direct-model',
     quit: 'quit'
@@ -70,6 +73,7 @@ function idleSleepSubmenu(settings) {
 function toggleItems(settings) {
     return [
         { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
+        { label: '自动勿扰', hint: '全屏 / 游戏 / 锁屏', type: 'checkbox', checked: settings.autoDoNotDisturb !== false, action: ACTIONS.toggleAutoDoNotDisturb },
         { label: '跟随所有桌面', type: 'checkbox', checked: settings.followSpaces !== false, action: ACTIONS.toggleFollowSpaces }
     ];
 }
@@ -96,8 +100,10 @@ function directModelSubmenu(directModel) {
 function chatAndConfigItems({ directModel = '' } = {}) {
     const modelItem = directModelSubmenu(directModel);
     return [
+        { label: '设置…', action: ACTIONS.openSettings },
         { label: '清空对话上下文', action: ACTIONS.clearChat },
         { label: '查看 / 管理记忆', action: ACTIONS.openMemory },
+        { label: '聊天记录', action: ACTIONS.openChatLog },
         ...(modelItem ? [modelItem] : []),
         { label: '打开配置文件', action: ACTIONS.openConfig },
         { label: '使用指南', action: ACTIONS.openGuide },

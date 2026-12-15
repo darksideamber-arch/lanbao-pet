@@ -19,7 +19,10 @@ const PET_FORM_IDS = Object.freeze(['lanbao', 'caishen', 'niuma', 'zhenhuan']);
 const DEFAULT_SETTINGS = Object.freeze({
     scale: 1,
     openAtLogin: false,
+    // 手动勿扰：开启后整个蓝宝隐藏，托盘图标带小月亮
     doNotDisturb: false,
+    // 自动勿扰：全屏应用 / 玩游戏 / 锁屏时自动进入勿扰，退出就恢复
+    autoDoNotDisturb: true,
     idleSleepMinutes: 5,
     // 跟随 macOS 所有桌面空间（Space）和全屏应用
     followSpaces: true,
@@ -86,6 +89,7 @@ function normalizeSettings(rawSettings) {
         scale: normalizeScale(raw.scale),
         openAtLogin: normalizeBoolean(raw.openAtLogin, DEFAULT_SETTINGS.openAtLogin),
         doNotDisturb: normalizeBoolean(raw.doNotDisturb, DEFAULT_SETTINGS.doNotDisturb),
+        autoDoNotDisturb: normalizeBoolean(raw.autoDoNotDisturb, DEFAULT_SETTINGS.autoDoNotDisturb),
         idleSleepMinutes: normalizeIdleSleepMinutes(raw.idleSleepMinutes),
         followSpaces: normalizeBoolean(raw.followSpaces, DEFAULT_SETTINGS.followSpaces),
         windowPosition: normalizeWindowPosition(raw.windowPosition),

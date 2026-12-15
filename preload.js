@@ -28,7 +28,13 @@ const invokeChannels = new Set([
     'setup-detect-tools',
     'setup-install-tool',
     'setup-finish',
-    'setup-open-guide'
+    'setup-open-guide',
+    // 设置窗口 / 聊天记录
+    'settings-window-state',
+    'settings-window-set',
+    'settings-window-action',
+    'chat-log-list',
+    'chat-log-clear'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([

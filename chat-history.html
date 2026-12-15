@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+    <title>蓝宝聊天记录</title>
+    <link rel="stylesheet" href="chat-history.css">
+</head>
+<body>
+    <header class="top">
+        <div>
+            <h1>聊天记录</h1>
+            <p id="count" class="count"></p>
+        </div>
+        <div class="top-actions">
+            <button id="btn-refresh" class="btn" type="button">刷新</button>
+            <button id="btn-clear" class="btn danger" type="button">清空记录</button>
+        </div>
+    </header>
+
+    <main id="list" class="list"></main>
+    <p id="empty" class="empty" hidden>还没有聊天记录。<br>和蓝宝聊两句，这里就会记下来。</p>
+
+    <script src="chat-history.js"></script>
+</body>
+</html>

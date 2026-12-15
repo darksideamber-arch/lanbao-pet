@@ -56,8 +56,8 @@ img {
 
             /* ===== 描边与阴影 ===== */
             --hairline: rgba(29, 29, 31, 0.12);
-            /* 卡片自己的描边：深色下要收得很轻，否则像套了一圈亮边 */
-            --card-edge: rgba(29, 29, 31, 0.12);
+            /* 卡片自己的描边：浅色白卡贴白底，12% 几乎看不见，调到能一眼看出边缘的深度 */
+            --card-edge: rgba(29, 29, 31, 0.20);
             /* 工作牌左侧状态色条宽度 */
             --status-strip-width: 3px;
             --shadow-card: none;
@@ -411,6 +411,11 @@ body {
     margin-top: 5px;
     padding-top: 4px;
     gap: 0;
+    /* 任务太多时别把卡片无限拉长：限高、内部滚动 */
+    max-height: 168px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 }
 
 .work-badge-list-row {
@@ -419,6 +424,8 @@ body {
     align-items: baseline;
     gap: 4px;
     padding: 4px 0;
+    /* 放在会滚动的列表里，不能被 flex 压扁 */
+    flex-shrink: 0;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;

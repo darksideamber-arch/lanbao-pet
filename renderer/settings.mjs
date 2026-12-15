@@ -6,7 +6,8 @@ import { isFormId } from './forms.mjs';
 export function applySettings(nextSettings) {
     const incoming = nextSettings && typeof nextSettings === 'object' ? nextSettings : {};
 
-    state.settings.doNotDisturb = incoming.doNotDisturb === true;
+    // 手动勿扰或自动勿扰（全屏 / 游戏 / 锁屏）都会让渲染层进入“安静”状态
+    state.settings.doNotDisturb = incoming.doNotDisturb === true || incoming.dndActive === true;
 
     const petName = typeof incoming.petName === 'string' ? incoming.petName.trim() : '';
     if (petName) {

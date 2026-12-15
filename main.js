@@ -46,11 +46,15 @@ const { createWorkStatusService } = require('./work-status-service');
 const { HOOK_TOOLS, inspectAllHookStatuses, inspectHookStatus, installHook, uninstallHook } = require('./hook-installer');
 const { ACTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
 const { createTray, toMenuItems } = require('./tray');
+const { createAutoDndMonitor, createAutoDndProbe } = require('./auto-dnd');
+const { appendChatExchange, clearChatLog, loadChatLog } = require('./chat-log');
 
 let win;
 let memoryWin = null;
 let setupWin = null;
 let guideWin = null;
+let settingsWin = null;
+let chatLogWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -66,6 +70,14 @@ let windowMotion = null;
 let workStatusService = null;
 let updater = null;
 let i18n = createI18n({ locale: 'zh-CN' });
+// 自动勿扰：全屏应用 / 游戏 / 锁屏（见 auto-dnd.js）
+let autoDndMonitor = null;
+let autoDnd = { active: false, reasons: [] };
+// 窗口是被“勿扰”藏起来的（区别于用户自己点了隐藏）
+let hiddenByDnd = false;
+// 测试状态是用户主动点的：给它一小段时间的勿扰例外
+let workDemoBypassUntil = 0;
+let workDemoRevealTimer = null;
 
 // ==========================
 // 窗口、设置与快捷操作的公共部分
@@ -81,10 +93,36 @@ function sendToRenderer(channel, payload) {
     target.webContents.send(channel, payload);
 }
 
+// 勿扰 = 手动开关 或 自动勿扰（全屏 / 游戏 / 锁屏）
+function isDndActive() {
+    return Boolean(settings.doNotDisturb || autoDnd.active);
+}
+
 // 渲染层只关心和它有关的几项
 function publicSettings(nextSettings) {
     const { scale, doNotDisturb, petName, petForm } = nextSettings;
-    return { scale, doNotDisturb, petName, petForm };
+    return { scale, doNotDisturb, petName, petForm, dndActive: isDndActive() };
+}
+
+// 勿扰 = 整个蓝宝隐藏：进入时藏起来，退出时把原来那只叫回来（用户自己手动隐藏过的不动）
+function syncDndVisibility() {
+    const target = activeWindow();
+    if (!target) return;
+
+    if (isDndActive()) {
+        if (target.isVisible()) {
+            hiddenByDnd = true;
+            target.hide();
+            refreshTray();
+        }
+        return;
+    }
+
+    if (hiddenByDnd) {
+        hiddenByDnd = false;
+        target.show();
+        refreshTray();
+    }
 }
 
 function showSystemNotification(title, body, { onClick } = {}) {
@@ -95,7 +133,9 @@ function showSystemNotification(title, body, { onClick } = {}) {
 }
 
 function maybeNotifyWorkAnnouncement(announcement) {
-    if (!settings.workNotify || settings.doNotDisturb) return;
+    if (!settings.workNotify) return;
+    // 勿扰时静默，但「发送测试状态」是用户主动点的，给它一次例外
+    if (isDndActive() && Date.now() > workDemoBypassUntil) return;
     if (announcement?.kind !== 'waiting' && announcement?.kind !== 'error') return;
 
     const job = announcement.job || {};
@@ -118,6 +158,8 @@ function getMenuOptions() {
     const hookPath = resolveHookScriptPath();
     return {
         visible: isPetVisible(),
+        dnd: isDndActive(),
+        autoDnd: autoDnd.reasons.slice(),
         statusPort: workStatusService?.info().port ?? null,
         hookStatuses: inspectAllHookStatuses(),
         hookAvailable: Boolean(hookPath),
@@ -241,6 +283,139 @@ function openGuideWindow() {
     guideWin.loadFile('guide.html');
     guideWin.on('closed', () => {
         guideWin = null;
+    });
+}
+
+function openSettingsWindow() {
+    if (settingsWin && !settingsWin.isDestroyed()) {
+        settingsWin.show();
+        settingsWin.focus();
+        return;
+    }
+
+    settingsWin = new BrowserWindow({
+        width: 540,
+        height: 800,
+        title: '蓝宝设置',
+        resizable: true,
+        minimizable: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    settingsWin.setMenuBarVisibility(false);
+    settingsWin.loadFile('settings.html');
+    settingsWin.on('closed', () => {
+        settingsWin = null;
+    });
+}
+
+function openChatLogWindow() {
+    if (chatLogWin && !chatLogWin.isDestroyed()) {
+        chatLogWin.show();
+        chatLogWin.focus();
+        return;
+    }
+
+    chatLogWin = new BrowserWindow({
+        width: 480,
+        height: 620,
+        title: '蓝宝聊天记录',
+        resizable: true,
+        minimizable: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    chatLogWin.setMenuBarVisibility(false);
+    chatLogWin.loadFile('chat-history.html');
+    chatLogWin.on('closed', () => {
+        chatLogWin = null;
+    });
+}
+
+// 设置窗口用的一份完整状态（不含任何密钥）
+function settingsWindowState() {
+    return {
+        settings: { ...settings },
+        version: app.getVersion(),
+        packaged: app.isPackaged,
+        autoDnd: { active: autoDnd.active, reasons: autoDnd.reasons.slice() }
+    };
+}
+
+// 设置窗口改设置：逐项走和菜单同一套副作用
+function applySettingsPatch(patch) {
+    if (!patch || typeof patch !== 'object') return;
+
+    if ('scale' in patch) setScale(patch.scale);
+    if ('idleSleepMinutes' in patch) {
+        settings = saveSettings({ idleSleepMinutes: patch.idleSleepMinutes });
+        notifySettingsChanged();
+    }
+    if ('doNotDisturb' in patch) {
+        settings = saveSettings({ doNotDisturb: patch.doNotDisturb === true });
+        syncDndVisibility();
+        notifySettingsChanged();
+    }
+    if ('autoDoNotDisturb' in patch) {
+        settings = saveSettings({ autoDoNotDisturb: patch.autoDoNotDisturb === true });
+        autoDndMonitor?.refresh();
+        notifySettingsChanged();
+    }
+    if ('followSpaces' in patch) {
+        settings = saveSettings({ followSpaces: patch.followSpaces === true });
+        applyFollowSpaces();
+        notifySettingsChanged();
+    }
+    if ('openAtLogin' in patch) {
+        const value = patch.openAtLogin === true;
+        if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: value });
+        settings = saveSettings({ openAtLogin: value });
+        notifySettingsChanged();
+    }
+    if ('workStatus' in patch) {
+        settings = saveSettings({ workStatus: patch.workStatus === true });
+        notifySettingsChanged();
+        syncWorkStatus().catch((error) => {
+            console.error('AI 干活状态联动启动失败:', error);
+        });
+    }
+    if ('workNotify' in patch) {
+        settings = saveSettings({ workNotify: patch.workNotify === true });
+        notifySettingsChanged();
+    }
+}
+
+function registerWindowIpc() {
+    ipcMain.handle('settings-window-state', () => settingsWindowState());
+    ipcMain.handle('settings-window-set', (_event, patch) => {
+        applySettingsPatch(patch);
+        return settingsWindowState();
+    });
+    ipcMain.handle('settings-window-action', (_event, action) => {
+        const allowed = new Set([
+            ACTIONS.openGuide,
+            ACTIONS.openMemory,
+            ACTIONS.openChatLog,
+            ACTIONS.openSettings,
+            ACTIONS.openSetup,
+            ACTIONS.openConfig,
+            ACTIONS.checkUpdates,
+            ACTIONS.runWorkDemo
+        ]);
+        if (!allowed.has(action)) return { ok: false };
+        handleMenuAction(action);
+        return { ok: true };
+    });
+    ipcMain.handle('chat-log-list', () => loadChatLog());
+    ipcMain.handle('chat-log-clear', () => {
+        clearChatLog();
+        return [];
     });
 }
 
@@ -444,7 +619,12 @@ function focusWorkTool({ source = '' } = {}) {
 }
 
 function notifySettingsChanged() {
-    sendToRenderer('settings-changed', publicSettings(settings));
+    const payload = publicSettings(settings);
+    sendToRenderer('settings-changed', payload);
+    // 设置窗口开着时也同步一下（菜单里改了开关，窗口里的勾选要跟着变）
+    if (settingsWin && !settingsWin.isDestroyed()) {
+        settingsWin.webContents.send('settings-changed', payload);
+    }
     refreshTray();
 }
 
@@ -453,6 +633,7 @@ function isPetVisible() {
 }
 
 function showPet() {
+    hiddenByDnd = false;
     const target = activeWindow() || createWindow();
     target.show();
     refreshTray();
@@ -462,6 +643,7 @@ function hidePet() {
     const target = activeWindow();
     if (!target) return;
 
+    hiddenByDnd = false;
     target.hide();
     refreshTray();
 }
@@ -502,6 +684,40 @@ function setScale(scale) {
     notifySettingsChanged();
 }
 
+// 托盘 / 菜单里的「发送测试状态」：用户主动点它，勿扰时也算例外
+// 勿扰正在把蓝宝藏起来：临时把它叫出来演示一遍，演示完（约 16 秒）再藏回去
+function runWorkDemo() {
+    if (!workStatusService) return;
+
+    workDemoBypassUntil = Date.now() + 16000;
+    clearTimeout(workDemoRevealTimer);
+
+    const target = activeWindow();
+    let revealedForDemo = false;
+    if (isDndActive()) {
+        if (target && !target.isVisible()) {
+            target.show();
+            revealedForDemo = true;
+            refreshTray();
+        }
+        workDemoRevealTimer = setTimeout(() => {
+            workDemoRevealTimer = null;
+            if (!isDndActive()) return;
+            const current = activeWindow();
+            if (current && current.isVisible()) {
+                hiddenByDnd = true;
+                current.hide();
+                refreshTray();
+            }
+        }, 16500);
+    } else if (!isPetVisible()) {
+        showPet();
+    }
+
+    workStatusService.runDemo();
+    if (revealedForDemo) refreshTray();
+}
+
 function handleMenuAction(action, value) {
     switch (action) {
         case ACTIONS.toggleVisibility:
@@ -515,6 +731,12 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.toggleDoNotDisturb:
             settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
+            syncDndVisibility();
+            notifySettingsChanged();
+            break;
+        case ACTIONS.toggleAutoDoNotDisturb:
+            settings = saveSettings({ autoDoNotDisturb: !settings.autoDoNotDisturb });
+            autoDndMonitor?.refresh();
             notifySettingsChanged();
             break;
         case ACTIONS.toggleFollowSpaces:
@@ -565,8 +787,7 @@ function handleMenuAction(action, value) {
             break;
         }
         case ACTIONS.runWorkDemo:
-            if (!isPetVisible()) showPet();
-            workStatusService?.runDemo();
+            runWorkDemo();
             break;
         case ACTIONS.copyWorkStatusSetup:
             clipboard.writeText(workStatusService?.buildSetupText() || '');
@@ -585,6 +806,12 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.openGuide:
             openGuideWindow();
+            break;
+        case ACTIONS.openSettings:
+            openSettingsWindow();
+            break;
+        case ACTIONS.openChatLog:
+            openChatLogWindow();
             break;
         case ACTIONS.checkUpdates:
             if (!updater?.checkNow()) {
@@ -839,7 +1066,7 @@ async function askOpenClawStream(messages, onPartial, options = {}) {
 // ⭐ 核心：AI对话
 // ==========================
 // formId 是渲染层当前的形态，决定用哪套人设
-ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => {
+async function produceChatResponse(_event, userText, chatHistory, formId) {
     if (typeof userText !== "string") {
         console.error("userText 类型错误:", userText);
         return "你在跟我玩什么抽象输入？";
@@ -920,6 +1147,17 @@ ipcMain.handle("get-response", async (_event, userText, chatHistory, formId) => 
         }[kind] || 'networkDown';
         return personalize(persona.replies[replyKey] || persona.replies.networkDown);
     }
+}
+
+// 外层包一圈：不管回复是成功、兜底还是“记住了/忘掉了”这类指令，都记进聊天记录
+ipcMain.handle("get-response", async (event, userText, chatHistory, formId) => {
+    const reply = await produceChatResponse(event, userText, chatHistory, formId);
+    try {
+        appendChatExchange(userText, reply);
+    } catch (error) {
+        console.error('写聊天记录失败:', error?.message || String(error));
+    }
+    return reply;
 });
 
 ipcMain.on("set-ignore-mouse-events", (_event, ignore, options = {}) => {
@@ -1052,6 +1290,7 @@ function startApp() {
     settings = loadSettings();
     i18n = createI18n({ locale: normalizeLocale(app.getLocale()) });
     registerSetupIpc();
+    registerWindowIpc();
 
     // 有托盘之后默认不在程序坞和 ⌘Tab 里出现
     if (process.platform === 'darwin' && app.dock) {
@@ -1091,11 +1330,31 @@ function startApp() {
         settings,
         packaged: app.isPackaged,
         visible: true,
+        dnd: isDndActive(),
         hookStatuses: inspectAllHookStatuses(),
         hookAvailable: Boolean(hookPath),
         directModel: currentDirectModel(),
         onAction: handleMenuAction
     });
+
+    // 自动勿扰：全屏应用 / 玩游戏 / 锁屏时自动进入勿扰
+    autoDndMonitor = createAutoDndMonitor({
+        probe: createAutoDndProbe(),
+        isEnabled: () => settings.autoDoNotDisturb !== false,
+        onChange: (next) => {
+            autoDnd = next;
+            syncDndVisibility();
+            refreshTray();
+        },
+        log: (error) => console.error('自动勿扰探测失败:', error?.message || String(error))
+    });
+    autoDndMonitor.start();
+    powerMonitor.on('lock-screen', () => autoDndMonitor?.setLocked(true));
+    powerMonitor.on('unlock-screen', () => autoDndMonitor?.setLocked(false));
+    powerMonitor.on('suspend', () => autoDndMonitor?.setLocked(true));
+    powerMonitor.on('resume', () => autoDndMonitor?.setLocked(false));
+    // 启动时就是勿扰：直接把蓝宝藏好
+    syncDndVisibility();
 
     // AI 干活状态联动：接收器只监听本机回环地址，状态变化和播报都转给渲染层去表演
     workStatusService = createWorkStatusService({
