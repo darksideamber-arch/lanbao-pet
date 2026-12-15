@@ -8,7 +8,7 @@ const { DEFAULT_SETTINGS, normalizeSettings } = require('../settings');
 
 const ROOT = path.join(__dirname, '..');
 
-test('提示音目录：7 类、68 个文件都在，默认值在各自列表里', () => {
+test('提示音目录：7 类、65 个文件都在，默认值在各自列表里', () => {
     const categories = listSoundCategories();
 
     assert.deepEqual(SOUND_CATEGORY_IDS, ['start', 'confirm', 'done', 'error', 'reply', 'action', 'tap']);
@@ -30,7 +30,7 @@ test('提示音目录：7 类、68 个文件都在，默认值在各自列表里
         }
     }
 
-    assert.equal(total, 68);
+    assert.equal(total, 65);
 });
 
 test('音色选择：未知类别忽略，非法文件名回到默认', () => {

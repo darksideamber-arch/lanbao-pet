@@ -300,31 +300,19 @@
       "id": "tap",
       "label": "点一下",
       "hint": "点一下蓝宝（摸摸）时",
-      "default": "floraphonic-happy-pop-1-185286.mp3",
+      "default": "reply/cartoon_music-ui-bubble-click-512963.mp3",
       "files": [
         {
-          "file": "floraphonic-happy-pop-1-185286.mp3",
-          "name": "happy pop 1"
+          "file": "reply/cartoon_music-ui-bubble-click-512963.mp3",
+          "name": "ui bubble click"
         },
         {
-          "file": "floraphonic-happy-pop-2-185287.mp3",
-          "name": "happy pop 2"
+          "file": "johnnybacon156-ui-liquid-bubble-pop-626079.mp3",
+          "name": "ui liquid bubble pop"
         },
         {
-          "file": "floraphonic-happy-pop-3-185288.mp3",
-          "name": "happy pop 3"
-        },
-        {
-          "file": "universfield-bubble-pop-07-487896.mp3",
-          "name": "bubble pop 07"
-        },
-        {
-          "file": "chisper-cartoon-pop-645322.mp3",
-          "name": "cartoon pop"
-        },
-        {
-          "file": "chisper-message-pop-638350.mp3",
-          "name": "message pop"
+          "file": "universfield-bubble-popping-229138.mp3",
+          "name": "bubble popping"
         }
       ]
     }
