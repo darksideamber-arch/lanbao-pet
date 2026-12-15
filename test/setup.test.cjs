@@ -17,7 +17,7 @@ test('设置里有 setupCompleted：默认 false，且能被 normalize 保留', 
 
 test('preload 暴露了桌宠向导的 IPC 通道', () => {
     const src = read('preload.js');
-    for (const channel of ['setup-get-state', 'setup-save-config', 'setup-save-profile',
+    for (const channel of ['setup-get-state', 'setup-get-sounds', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',
                            'setup-finish']) {
         assert.ok(src.includes(`'${channel}'`), `缺少通道 ${channel}`);
@@ -26,7 +26,7 @@ test('preload 暴露了桌宠向导的 IPC 通道', () => {
 
 test('主进程注册了桌宠向导的 handler 和首次自动弹出', () => {
     const src = read('main.js');
-    for (const channel of ['setup-get-state', 'setup-save-config', 'setup-save-profile',
+    for (const channel of ['setup-get-state', 'setup-get-sounds', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',
                            'setup-finish']) {
         assert.ok(src.includes(`ipcMain.handle('${channel}'`), `缺少 handler ${channel}`);
@@ -146,7 +146,7 @@ test('「设置窗口」在向导里单独一页，接在「蓝宝怎么玩」�
     const js = read('setup.js');
 
     assert.ok(html.includes('id="step-settings"'), '要有独立的设置窗口页');
-    assert.ok(html.includes('② 设置窗口'), '设置页编号是 ②');
+    assert.ok(html.includes('③ 设置窗口'), '设置页编号是 ③');
     for (const keyword of ['外观', '勿扰', '提示音', 'AI 对话', 'AI 干活状态', '工具']) {
         assert.ok(html.includes(`set-name">${keyword}`), `设置页里应列出「${keyword}」这一组`);
     }
@@ -155,8 +155,9 @@ test('「设置窗口」在向导里单独一页，接在「蓝宝怎么玩」�
     assert.ok(js.includes("document.getElementById('step-settings')"), 'show() 要认这一页的 id');
 
     assert.ok(html.indexOf('id="step-play"') < html.indexOf('id="step-settings"'), '排在「蓝宝怎么玩」之后');
+    assert.ok(html.indexOf('id="step-sounds"') < html.indexOf('id="step-settings"'), '排在「提示音」之后');
     assert.ok(html.indexOf('id="step-settings"') < html.indexOf('id="step-api"'), '排在「会聊天」之前');
-    assert.ok(html.includes('③ 让蓝宝会聊天') && html.includes('④ 让蓝宝看着 AI 干活'), '后面的编号要顺延');
+    assert.ok(html.includes('④ 让蓝宝会聊天') && html.includes('⑤ 让蓝宝看着 AI 干活'), '后面的编号要顺延');
 });
 
 test('向导换页回到顶部，第二步起不显示大图 hero（否则内容放不下）', () => {
@@ -200,4 +201,31 @@ test('改设置不会把当前形态拨回「性格」；启动时先读设置�
     assert.ok(events.includes('await loadInitialState()'), '先读完设置，再让 form-switcher 摆形态');
     assert.ok(events.includes('adoptFormSetting(state.settings.petForm)'), '设置里换了性格要跟着换形态');
     assert.ok(switcher.includes('export function adoptFormSetting'), '要有 adoptFormSetting');
+});
+
+test('「提示音」在向导里单独一页：7 个场景可试听', () => {
+    const html = read('setup.html');
+    const js = read('setup.js');
+    const main = read('main.js');
+
+    assert.ok(html.includes('id="step-sounds"'), '要有独立的提示音页');
+    assert.ok(html.includes('② 提示音'), '提示音页编号是 ②');
+    assert.ok(html.includes('sound-showcase'), '要有场景列表容器');
+    assert.ok(html.includes('试听'), '要能试听');
+    assert.ok(html.indexOf('id="step-play"') < html.indexOf('id="step-sounds"'), '排在「蓝宝怎么玩」之后');
+    assert.ok(html.indexOf('id="step-sounds"') < html.indexOf('id="step-settings"'), '排在「设置窗口」之前');
+
+    assert.ok(js.includes("show('sounds')"), '要能切到提示音这一页');
+    assert.ok(js.includes('setup-get-sounds'), '要向主进程要提示音目录');
+    assert.ok(js.includes('playSoundPreview'), '要能播放试听');
+    assert.ok(main.includes("ipcMain.handle('setup-get-sounds'"), '主进程要提供 setup-get-sounds');
+});
+
+test('向导不能「先不用，只当桌宠」跳过', () => {
+    const html = read('setup.html');
+    const js = read('setup.js');
+
+    assert.ok(!html.includes('btn-skip'), '跳过按钮要删掉');
+    assert.ok(!html.includes('先不用，只当桌宠'), '不能再有跳过的文案');
+    assert.ok(!js.includes('btn-skip'), '跳过按钮的监听也要删掉');
 });

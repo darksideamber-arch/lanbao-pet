@@ -529,6 +529,13 @@ function registerSetupIpc() {
         };
     });
 
+    // 向导「提示音」页：列出 7 个场景 + 当前选的音色（页面上点 🔊 试听）
+    ipcMain.handle('setup-get-sounds', () => ({
+        categories: listSoundCategories(),
+        picks: settings.soundPicks || {},
+        volume: settings.soundVolume
+    }));
+
     ipcMain.handle('setup-save-profile', (_event, payload) => {
         settings = saveSettings({
             petName: payload?.petName,

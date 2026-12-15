@@ -22,6 +22,7 @@ const invokeChannels = new Set([
     'toggle-memory-pin',
     // 桌宠向导
     'setup-get-state',
+    'setup-get-sounds',
     'setup-save-config',
     'setup-save-profile',
     'setup-test-connection',

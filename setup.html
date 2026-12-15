@@ -11,7 +11,7 @@
         <header class="hero">
             <img class="hero-pet" src="assets/sprites/pet_idle.webp" alt="蓝宝">
             <h1 id="hero-title">欢迎蓝宝到家</h1>
-            <p class="sub">跟着走一遍：认识它 → 看看设置 → 让它会聊天 → 还能看着你的 AI 干活</p>
+            <p class="sub">跟着走一遍：认识它 → 听听提示音 → 看看设置 → 让它会聊天 → 还能看着你的 AI 干活</p>
         </header>
 
         <!-- 第 0 步：起名 + 选性格 -->
@@ -25,7 +25,6 @@
             <p class="hint">选中的性格就是它的形态，不会自己变；想换形态可以按 🎭 变身，或在 设置… → 外观 → 性格 里换。</p>
             <div class="row-actions">
                 <button id="btn-start" class="btn primary">下一步</button>
-                <button id="btn-skip" class="btn ghost">先不用，只当桌宠</button>
             </div>
         </section>
 
@@ -89,15 +88,31 @@
             </div>
         </section>
 
-        <!-- 第 2 步：设置窗口介绍 -->
+        <!-- 第 2 步：提示音 -->
+        <section id="step-sounds" class="step" hidden>
+            <h2>② 提示音</h2>
+            <p class="sub">蓝宝的一大亮点：AI 的每一步、每次互动，都有声音应你一声——点 🔊 先听听看</p>
+
+            <ul id="sound-showcase" class="sound-showcase"></ul>
+
+            <p class="hint">7 个场景、65 个音色可选：设置… → 提示音 → 逐类换音色 / 试听 / 调音量；每一类还能单独选「静音」。</p>
+            <p class="hint">勿扰（手动或自动）和睡觉时不响；同一类别 800ms 内不重复响。</p>
+
+            <div class="row-actions">
+                <button id="btn-sounds-back" class="btn ghost">上一步</button>
+                <button id="btn-sounds-next" class="btn primary">下一步</button>
+            </div>
+        </section>
+
+        <!-- 第 3 步：设置窗口介绍 -->
         <section id="step-settings" class="step" hidden>
-            <h2>② 设置窗口</h2>
+            <h2>③ 设置窗口</h2>
             <p class="sub">右键蓝宝（或菜单栏托盘）→「设置…」：原来一大串菜单设置，现在都收在这扇窗口里</p>
 
             <ul class="settings-list">
                 <li><span class="set-name">外观</span><span class="set-desc">大小 75%–150%、跟随所有桌面、开机自启</span></li>
                 <li><span class="set-name">勿扰</span><span class="set-desc">勿扰模式、自动勿扰（全屏 / 游戏 / 锁屏）、离开后睡着</span></li>
-                <li><span class="set-name">提示音</span><span class="set-desc">总开关、音量，6 个场景换音色 + 试听</span></li>
+                <li><span class="set-name">提示音</span><span class="set-desc">总开关、音量，7 个场景换音色 / 静音 + 试听</span></li>
                 <li><span class="set-name">AI 对话</span><span class="set-desc">切换模型、清空对话上下文</span></li>
                 <li><span class="set-name">AI 干活状态</span><span class="set-desc">联动、系统通知、一键接入工具、发送测试状态、复制接入配置</span></li>
                 <li><span class="set-name">工具</span><span class="set-desc">使用指南、管理记忆、聊天记录、桌宠向导、打开配置文件、检查更新</span></li>
@@ -114,7 +129,7 @@
 
         <!-- 第 3 步：填接口 -->
         <section id="step-api" class="step" hidden>
-            <h2>③ 让蓝宝会聊天</h2>
+            <h2>④ 让蓝宝会聊天</h2>
             <p class="sub">填 DeepSeek 或任意 OpenAI 兼容接口；Key 只存在你本机</p>
             <label class="field">
                 <span>API 地址</span>
@@ -139,7 +154,7 @@
 
         <!-- 第 4 步：AI 联动 -->
         <section id="step-hooks" class="step" hidden>
-            <h2>④ 让蓝宝看着 AI 干活</h2>
+            <h2>⑤ 让蓝宝看着 AI 干活</h2>
             <p class="sub">接上后，蓝宝会在这些工具开工 / 等你确认 / 出错时表演</p>
             <ul id="tool-list" class="tool-list"></ul>
             <button id="btn-hooks-all" class="btn line">一键全部接入</button>

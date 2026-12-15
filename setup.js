@@ -1,4 +1,4 @@
-// 桌宠向导：起名选性格 → 怎么玩 → 填接口 → AI 联动。
+// 桌宠向导：起名选性格 → 怎么玩 → 提示音 → 设置窗口 → 填接口 → AI 联动。
 // 通过 preload 暴露的 electronAPI.invoke 与主进程通信，不直接碰 Node。
 'use strict';
 
@@ -7,6 +7,8 @@ const api = window.electronAPI;
 const els = {
     welcome: document.getElementById('step-welcome'),
     play: document.getElementById('step-play'),
+    sounds: document.getElementById('step-sounds'),
+    soundShowcase: document.getElementById('sound-showcase'),
     settings: document.getElementById('step-settings'),
     apiStep: document.getElementById('step-api'),
     hooks: document.getElementById('step-hooks'),
@@ -50,6 +52,7 @@ function updateHeroPet() {
 function show(step) {
     els.welcome.hidden = step !== 'welcome';
     els.play.hidden = step !== 'play';
+    els.sounds.hidden = step !== 'sounds';
     els.settings.hidden = step !== 'settings';
     els.apiStep.hidden = step !== 'api';
     els.hooks.hidden = step !== 'hooks';
@@ -212,6 +215,77 @@ async function installAll() {
     els.hooksAll.disabled = false;
 }
 
+// ---------- 提示音页：列出 7 个场景，点 🔊 试听当前音色（没有就播默认的） ----------
+let soundCategories = [];
+let soundPicks = {};
+let soundVolume = 0.6;
+
+function soundFileUrl(categoryId, file) {
+    const raw = String(file || '');
+    if (!raw) return '';
+    // 有的类别借别的类别的音效，file 里会带目录：reply/xxx.mp3
+    if (raw.includes('/')) return `assets/sounds/${raw.split('/').map(encodeURIComponent).join('/')}`;
+    return `assets/sounds/${encodeURIComponent(categoryId)}/${encodeURIComponent(raw)}`;
+}
+
+function playSoundPreview(categoryId) {
+    const category = soundCategories.find((item) => item.id === categoryId);
+    if (!category) return;
+    const picked = typeof soundPicks[categoryId] === 'string' ? soundPicks[categoryId] : '';
+    const file = picked || category.default;
+    const url = soundFileUrl(categoryId, file);
+    if (!url) return;
+    try {
+        const audio = new Audio(url);
+        audio.volume = Math.min(1, Math.max(0, Number(soundVolume) || 0.6));
+        const played = audio.play();
+        if (played && typeof played.catch === 'function') played.catch(() => {});
+    } catch (error) {
+        console.error('试听提示音失败:', error);
+    }
+}
+
+function renderSoundShowcase() {
+    els.soundShowcase.textContent = '';
+    for (const category of soundCategories) {
+        const row = document.createElement('li');
+        row.className = 'sound-row';
+        row.dataset.sound = category.id;
+
+        const label = document.createElement('span');
+        label.className = 'snd-label';
+        label.textContent = category.label;
+
+        const hint = document.createElement('span');
+        hint.className = 'snd-hint';
+        hint.textContent = category.hint || '';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'snd-play';
+        button.textContent = '🔊 试听';
+        button.setAttribute('aria-label', `试听「${category.label}」`);
+        button.addEventListener('click', () => playSoundPreview(category.id));
+
+        row.append(label, hint, button);
+        els.soundShowcase.appendChild(row);
+    }
+}
+
+async function loadSoundShowcase() {
+    try {
+        const result = await api.invoke('setup-get-sounds');
+        soundCategories = Array.isArray(result?.categories) ? result.categories : [];
+        soundPicks = result?.picks && typeof result.picks === 'object' ? result.picks : {};
+        const volume = Number(result?.volume);
+        if (Number.isFinite(volume)) soundVolume = Math.min(1, Math.max(0, volume));
+    } catch (error) {
+        console.error('读取提示音目录失败:', error);
+        soundCategories = [];
+    }
+    renderSoundShowcase();
+}
+
 async function init() {
     let state = {};
     try {
@@ -231,6 +305,7 @@ async function init() {
     if (PERSONAS.some((persona) => persona.id === state.petForm)) selectedForm = state.petForm;
     updateHeroTitle();
     renderPersonas();
+    await loadSoundShowcase();
 
     show('welcome');
 
@@ -240,13 +315,11 @@ async function init() {
         await saveProfile();
         show('play');
     });
-    document.getElementById('btn-skip').addEventListener('click', async () => {
-        await saveProfile();
-        await finish();
-    });
     document.getElementById('btn-play-back').addEventListener('click', () => show('welcome'));
-    document.getElementById('btn-play-next').addEventListener('click', () => show('settings'));
-    document.getElementById('btn-settings-back').addEventListener('click', () => show('play'));
+    document.getElementById('btn-play-next').addEventListener('click', () => show('sounds'));
+    document.getElementById('btn-sounds-back').addEventListener('click', () => show('play'));
+    document.getElementById('btn-sounds-next').addEventListener('click', () => show('settings'));
+    document.getElementById('btn-settings-back').addEventListener('click', () => show('sounds'));
     document.getElementById('btn-settings-next').addEventListener('click', () => show('api'));
     document.getElementById('btn-api-back').addEventListener('click', () => show('settings'));
 
