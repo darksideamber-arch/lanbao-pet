@@ -20,6 +20,7 @@ import {
 import { shouldStayQuiet } from './presence.mjs';
 import { playPatMotion } from './window-drag.mjs';
 import { workTapLine } from './work-status.mjs';
+import { playSound } from './sounds.mjs';
 
 export function autoTalk() {
     const now = Date.now();
@@ -60,6 +61,7 @@ export function eatAction() {
     state.spirit += 5;
     updateSpiritUI();
     showBubble(pickRandom(lines.quotes.eat));
+    playSound('action');
 
     state.actionTimeout = setTimeout(() => {
         state.isEating = false;
@@ -82,6 +84,8 @@ export function forceSleep() {
 export function handleManualSleep() {
     stopSleepRecovery();
     clearActionTimeout();
+    // 先响再睡：playSound 在 isSleeping 时不响
+    playSound('action');
     state.isSleeping = true;
     switchImg('sleep');
     showBubble(pickRandom(getActiveForm().lines.quotes.sleep));
@@ -214,6 +218,7 @@ export function handleHeartClick() {
     if (state.isSleeping) return;
 
     petOnce();
+    playSound('action');
 }
 
 // 轻点身体 = 摸头：和点爱心是同一件事，另外压一下再弹回来。
@@ -223,6 +228,7 @@ export function handlePetTap() {
 
     playPatMotion();
     petOnce(workTapLine());
+    playSound('action');
 }
 
 export function startSpiritLoop() {

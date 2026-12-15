@@ -11,6 +11,7 @@ import {
     switchImg
 } from './ui.mjs';
 import { closeDanglingMarkdown, createRevealController, isRevealPending } from './typewriter.mjs';
+import { playSound } from './sounds.mjs';
 
 // “在想事情”由三样东西一起演：头顶的 💭、气泡里跳动的三个小点、身体的轻轻摇
 function setThinking(thinking) {
@@ -29,6 +30,7 @@ const reveal = createRevealController({
     onReveal: (visibleText, { done }) => {
         // source 标明这是用户问出来的回复：之后干活状态的播报会多让它一会儿（见 renderer/work-status.mjs）
         showBubble(closeDanglingMarkdown(visibleText), null, { keepUserBubble: true, typing: !done, source: 'chat' });
+        if (done) playSound('reply');
     }
 });
 

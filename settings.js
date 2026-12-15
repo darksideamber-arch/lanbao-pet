@@ -1,6 +1,7 @@
 // 用户设置的读写与校验。设置保存在 Electron userData 目录下的 settings.json，
 // 测试时用 LANBAO_DATA_DIR 指到临时目录即可隔离。
 const { loadJson, saveJson } = require('./storage');
+const { normalizeSoundPicks } = require('./sounds');
 
 const SETTINGS_FILE = 'settings.json';
 
@@ -15,6 +16,9 @@ const IDLE_SLEEP_OPTIONS = [3, 5, 10, 0];
 
 // 桌宠的性格（形态）可选值，和 renderer/forms.mjs 的 FORMS、personas.js 的 PERSONAS 一一对应
 const PET_FORM_IDS = Object.freeze(['lanbao', 'caishen', 'niuma', 'zhenhuan']);
+
+// 提示音默认选中的音色（来自 assets/sounds/manifest.json 各类别的 default）
+const DEFAULT_SOUND_PICKS = Object.freeze(normalizeSoundPicks(null));
 
 const DEFAULT_SETTINGS = Object.freeze({
     scale: 1,
@@ -32,6 +36,11 @@ const DEFAULT_SETTINGS = Object.freeze({
     workStatus: true,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
     workNotify: true,
+    // 提示音：AI 等你确认 / 干完了 / 出错、回复完、吃饭睡觉摸摸时响一声
+    soundEnabled: true,
+    soundVolume: 0.6,
+    // 每个提示音类别当前选中的音色（类别 id → 文件名）
+    soundPicks: DEFAULT_SOUND_PICKS,
     // 桌宠向导里定的昵称与性格
     petName: '蓝宝',
     petForm: 'lanbao',
@@ -73,6 +82,12 @@ function normalizeWindowPosition(value) {
     return { x: Math.round(x), y: Math.round(y) };
 }
 
+function normalizeSoundVolume(value) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return DEFAULT_SETTINGS.soundVolume;
+    return Math.round(Math.min(1, Math.max(0, parsed)) * 100) / 100;
+}
+
 function normalizePetName(value) {
     const name = String(value == null ? '' : value).trim().slice(0, 12);
     return name || DEFAULT_SETTINGS.petName;
@@ -95,6 +110,9 @@ function normalizeSettings(rawSettings) {
         windowPosition: normalizeWindowPosition(raw.windowPosition),
         workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
         workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify),
+        soundEnabled: normalizeBoolean(raw.soundEnabled, DEFAULT_SETTINGS.soundEnabled),
+        soundVolume: normalizeSoundVolume(raw.soundVolume),
+        soundPicks: normalizeSoundPicks(raw.soundPicks),
         petName: normalizePetName(raw.petName),
         petForm: normalizePetForm(raw.petForm),
         setupCompleted: normalizeBoolean(raw.setupCompleted, DEFAULT_SETTINGS.setupCompleted)
@@ -113,6 +131,7 @@ function saveSettings(patch) {
 
 module.exports = {
     DEFAULT_SETTINGS,
+    DEFAULT_SOUND_PICKS,
     IDLE_SLEEP_OPTIONS,
     PET_FORM_IDS,
     SCALE_MAX,

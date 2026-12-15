@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const { SOUND_CATEGORY_IDS, listSoundCategories, normalizeSoundPicks } = require('../sounds');
+const { DEFAULT_SETTINGS, normalizeSettings } = require('../settings');
+
+const ROOT = path.join(__dirname, '..');
+
+test('提示音目录：5 类、35 个文件都在，默认值在各自列表里', () => {
+    const categories = listSoundCategories();
+
+    assert.deepEqual(SOUND_CATEGORY_IDS, ['confirm', 'done', 'error', 'reply', 'action']);
+    assert.deepEqual(categories.map((category) => category.id), [...SOUND_CATEGORY_IDS]);
+
+    let total = 0;
+    for (const category of categories) {
+        assert.ok(category.label, `${category.id} 要有显示名`);
+        assert.ok(category.files.length > 0, `${category.id} 不能是空的`);
+        total += category.files.length;
+
+        assert.ok(category.files.some((entry) => entry.file === category.default),
+            `${category.id} 的默认音要在列表里`);
+        for (const entry of category.files) {
+            assert.ok(entry.name, `${entry.file} 要有显示名`);
+            assert.ok(fs.existsSync(path.join(ROOT, 'assets/sounds', category.id, entry.file)),
+                `缺文件 assets/sounds/${category.id}/${entry.file}`);
+        }
+    }
+
+    assert.equal(total, 35);
+});
+
+test('音色选择：未知类别忽略，非法文件名回到默认', () => {
+    const defaults = normalizeSoundPicks(null);
+    assert.deepEqual(Object.keys(defaults).sort(), [...SOUND_CATEGORY_IDS].sort());
+
+    const picks = normalizeSoundPicks({ confirm: 'nope.mp3', done: 'universfield-game-bonus-144751.mp3', stranger: 'x' });
+    assert.equal(picks.confirm, defaults.confirm, '不存在的文件回默认');
+    assert.equal(picks.done, 'universfield-game-bonus-144751.mp3', '合法的选择要保留');
+    assert.equal(picks.stranger, undefined, '未知类别不进来');
+
+    // 类别混用（把 done 的文件填到 confirm）也不行
+    const crossed = normalizeSoundPicks({ confirm: defaults.done });
+    assert.equal(crossed.confirm, defaults.confirm);
+});
+
+test('设置默认带提示音；音量会被夹到 0–1', () => {
+    assert.equal(DEFAULT_SETTINGS.soundEnabled, true);
+    assert.equal(DEFAULT_SETTINGS.soundVolume, 0.6);
+    assert.deepEqual(DEFAULT_SETTINGS.soundPicks, normalizeSoundPicks(null));
+
+    const loud = normalizeSettings({ soundVolume: 99 });
+    assert.equal(loud.soundVolume, 1);
+    const quiet = normalizeSettings({ soundVolume: -2 });
+    assert.equal(quiet.soundVolume, 0);
+    assert.equal(normalizeSettings({ soundEnabled: false }).soundEnabled, false);
+    assert.equal(normalizeSettings({}).soundEnabled, true);
+});

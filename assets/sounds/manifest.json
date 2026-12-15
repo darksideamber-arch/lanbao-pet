@@ -1,0 +1,184 @@
+{
+  "categories": [
+    {
+      "id": "confirm",
+      "label": "等你确认",
+      "hint": "AI 停下来等你点头时",
+      "default": "dragon-studio-seal-approved-570445.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-airplane-announcement-chime-513488.mp3",
+          "name": "airplane announcement chime"
+        },
+        {
+          "file": "dragon-studio-seal-approved-570445.mp3",
+          "name": "seal approved"
+        },
+        {
+          "file": "freesound_community-cartoon-tap-tv-screen-92724.mp3",
+          "name": "cartoon tap tv screen"
+        },
+        {
+          "file": "universfield-new-notification-017-352293.mp3",
+          "name": "new notification 017"
+        },
+        {
+          "file": "universfield-new-notification-056-494256.mp3",
+          "name": "new notification 056"
+        },
+        {
+          "file": "universfield-new-notification-064-494547.mp3",
+          "name": "new notification 064"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "label": "干完了",
+      "hint": "AI 把活干完时",
+      "default": "cartoon_music-kids-game-victory-504518.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-cartoon-game-upgrade-494470.mp3",
+          "name": "cartoon game upgrade"
+        },
+        {
+          "file": "cartoon_music-cat-meowing-happily-521675.mp3",
+          "name": "cat meowing happily"
+        },
+        {
+          "file": "cartoon_music-cha-ching-new-purchase-494486.mp3",
+          "name": "cha ching new purchase"
+        },
+        {
+          "file": "cartoon_music-cinematic-brand-intro-ding-amp-click-558693.mp3",
+          "name": "cinematic brand intro ding amp click"
+        },
+        {
+          "file": "cartoon_music-corporate-whoosh-transition-5-568003.mp3",
+          "name": "corporate whoosh transition 5"
+        },
+        {
+          "file": "cartoon_music-kids-game-victory-504518.mp3",
+          "name": "kids game victory"
+        },
+        {
+          "file": "cartoon_music-microsoft-windows-xp-shutdown-sound-effect-536970.mp3",
+          "name": "microsoft windows xp shutdown sound effect"
+        },
+        {
+          "file": "cartoon_music-mission-accomplished-meme-voice-amp-ding-489717.mp3",
+          "name": "mission accomplished meme voice amp ding"
+        },
+        {
+          "file": "cartoon_music-retro-video-game-coin-collect-508731.mp3",
+          "name": "retro video game coin collect"
+        },
+        {
+          "file": "dragon-studio-wow-423653-1.mp3",
+          "name": "wow 423653 (1)"
+        },
+        {
+          "file": "ejah_music-doorbell-office-chimes-410083.mp3",
+          "name": "doorbell office chimes"
+        },
+        {
+          "file": "ejah_music-heavenx27s-gates-short-430642.mp3",
+          "name": "heavenx27s gates short"
+        },
+        {
+          "file": "freesound_community-melancholy-ui-chime-47804.mp3",
+          "name": "melancholy ui chime"
+        },
+        {
+          "file": "miracle333-ara-ara-sound-effect-127279.mp3",
+          "name": "ara ara sound effect"
+        },
+        {
+          "file": "universfield-game-bonus-144751.mp3",
+          "name": "game bonus"
+        },
+        {
+          "file": "universfield-simple-notification-152054.mp3",
+          "name": "simple notification"
+        }
+      ]
+    },
+    {
+      "id": "error",
+      "label": "出错",
+      "hint": "AI 出错了",
+      "default": "cartoon_music-wrong-buzzer-single-513021.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-censor-beep-521696.mp3",
+          "name": "censor beep"
+        },
+        {
+          "file": "cartoon_music-wrong-buzzer-single-513021.mp3",
+          "name": "wrong buzzer single"
+        },
+        {
+          "file": "ejah_music-fbi-open-up-sound-effect-413792.mp3",
+          "name": "fbi open up sound effect"
+        },
+        {
+          "file": "freesound_community-onehmm-questionwav-14911.mp3",
+          "name": "onehmm questionwav"
+        },
+        {
+          "file": "soundshelfstudio-ui-error-pop-515668.mp3",
+          "name": "ui error pop"
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "label": "回复完",
+      "hint": "蓝宝的聊天回复上屏结束",
+      "default": "dragon-studio-ding-sfx-570436.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-pop-ui-double-508713.mp3",
+          "name": "pop ui double"
+        },
+        {
+          "file": "cartoon_music-ui-bubble-click-512963.mp3",
+          "name": "ui bubble click"
+        },
+        {
+          "file": "dragon-studio-ding-sfx-570436.mp3",
+          "name": "ding sfx"
+        },
+        {
+          "file": "ejah_music-live-chat-sound-effect-438913.mp3",
+          "name": "live chat sound effect"
+        },
+        {
+          "file": "freesound_gamestudio-button-394464.mp3",
+          "name": "button"
+        },
+        {
+          "file": "soundshelfstudio-ui-swipe-confirm-522221.mp3",
+          "name": "ui swipe confirm"
+        }
+      ]
+    },
+    {
+      "id": "action",
+      "label": "吃饭 / 睡觉 / 摸摸",
+      "hint": "你点侧栏的 🍱 💤 或摸摸它时",
+      "default": "cartoon_music-arcade-game-achievement-bling-489759.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-arcade-game-achievement-bling-489759.mp3",
+          "name": "arcade game achievement bling"
+        },
+        {
+          "file": "cartoon_music-level-up-retro-video-game-533840.mp3",
+          "name": "level up retro video game"
+        }
+      ]
+    }
+  ]
+}

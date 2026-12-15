@@ -105,3 +105,36 @@ test('原来在托盘里的设置都搬进了设置窗口', () => {
     assert.ok(main.includes('directModel: currentDirectModel()'), '要下发当前模型');
     assert.match(main, /ipcMain\.handle\('settings-window-action', \(_event, action, value\)/, '设置窗口动作要能带 value');
 });
+
+test('设置窗口有「提示音」：总开关、音量、每类音色可选可试听', () => {
+    const html = read('settings.html');
+    const js = read('settings-window.js');
+    const main = read('main.js');
+
+    for (const id of ['chk-soundEnabled', 'rng-soundVolume', 'sound-volume-value', 'sound-list']) {
+        assert.ok(html.includes(`id="${id}"`), `设置窗口里缺 ${id}`);
+    }
+    assert.ok(js.includes('renderSoundList'), '要渲染每个类别的音色列表');
+    assert.ok(js.includes('试听'), '每个类别要有试听按钮');
+    assert.ok(js.includes("soundPicks: { [category.id]: select.value }"), '选音色要能写回设置');
+    assert.ok(main.includes('sounds: listSoundCategories()'), 'settingsWindowState 要下发提示音目录');
+    assert.ok(main.includes('soundPicks: { ...soundPicks }'), 'publicSettings 要把音色选择送给渲染层');
+});
+
+test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响', () => {
+    const work = read('renderer/work-status.mjs');
+    const chat = read('renderer/chat-actions.mjs');
+    const pet = read('renderer/pet-actions.mjs');
+    const sounds = read('renderer/sounds.mjs');
+
+    assert.ok(work.includes("playSound('confirm')") && work.includes("playSound('done')") && work.includes("playSound('error')"));
+    assert.ok(chat.includes("playSound('reply')"), '回复上屏完要响');
+    assert.equal((pet.match(/playSound\('action'\)/g) || []).length, 4, '吃 / 睡 / 摸头 / 点爱心 四处');
+    assert.ok(sounds.includes('settings.doNotDisturb'), '勿扰不响');
+    assert.ok(sounds.includes('state.isSleeping'), '睡觉不响');
+    assert.ok(sounds.includes('soundEnabled === false'), '总开关关掉不响');
+
+    const pkg = JSON.parse(read('package.json'));
+    assert.ok(pkg.build.files.includes('sounds.js'));
+    assert.ok(pkg.build.files.includes('assets/sounds/**/*'));
+});

@@ -19,5 +19,13 @@ export function applySettings(nextSettings) {
         state.currentForm = incoming.petForm;
     }
 
+    // 提示音：开关、音量、每个类别选的音色
+    state.settings.soundEnabled = incoming.soundEnabled !== false;
+    const volume = Number(incoming.soundVolume);
+    state.settings.soundVolume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.6;
+    if (incoming.soundPicks && typeof incoming.soundPicks === 'object') {
+        state.settings.soundPicks = { ...incoming.soundPicks };
+    }
+
     return { ...state.settings };
 }

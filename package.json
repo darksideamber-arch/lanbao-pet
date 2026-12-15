@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "check": "node --check main.js && node --check personas.js && node --check openclaw.js && node --check settings.js && node --check presence.js && node --check drag-physics.js && node --check window-motion.js && node --check menus.js && node --check tray.js && node --check work-status.js && node --check status-server.js && node --check work-status-service.js && node --check hook-installer.js && node --check updater.js && node --check locales/i18n.js && node --check renderer.js && node --check renderer/app.mjs && node --check renderer/state.mjs && node --check renderer/dom.mjs && node --check renderer/ui.mjs && node --check renderer/actions.mjs && node --check renderer/chat-actions.mjs && node --check renderer/pet-actions.mjs && node --check renderer/ui-shell-events.mjs && node --check renderer/window-drag.mjs && node --check renderer/events.mjs && node --check renderer/forms.mjs && node --check renderer/guards.mjs && node --check renderer/bubble-text.mjs && node --check renderer/form-switcher.mjs && node --check renderer/idle-motion.mjs && node --check renderer/motion.mjs && node --check renderer/presence.mjs && node --check renderer/typewriter.mjs && node --check renderer/settings.mjs && node --check renderer/work-lines.mjs && node --check renderer/work-status.mjs && node --check preload.js && node --check setup.js && node --check storage.js && node --check memory.js && node --check auto-dnd.js && node --check chat-log.js && node --check settings-window.js && node --check chat-history.js",
+    "check": "node --check main.js && node --check personas.js && node --check openclaw.js && node --check settings.js && node --check presence.js && node --check drag-physics.js && node --check window-motion.js && node --check menus.js && node --check tray.js && node --check work-status.js && node --check status-server.js && node --check work-status-service.js && node --check hook-installer.js && node --check updater.js && node --check locales/i18n.js && node --check renderer.js && node --check renderer/app.mjs && node --check renderer/state.mjs && node --check renderer/dom.mjs && node --check renderer/ui.mjs && node --check renderer/actions.mjs && node --check renderer/chat-actions.mjs && node --check renderer/pet-actions.mjs && node --check renderer/ui-shell-events.mjs && node --check renderer/window-drag.mjs && node --check renderer/events.mjs && node --check renderer/forms.mjs && node --check renderer/guards.mjs && node --check renderer/bubble-text.mjs && node --check renderer/form-switcher.mjs && node --check renderer/idle-motion.mjs && node --check renderer/motion.mjs && node --check renderer/presence.mjs && node --check renderer/typewriter.mjs && node --check renderer/settings.mjs && node --check renderer/work-lines.mjs && node --check renderer/work-status.mjs && node --check preload.js && node --check setup.js && node --check storage.js && node --check memory.js && node --check auto-dnd.js && node --check chat-log.js && node --check settings-window.js && node --check chat-history.js && node --check sounds.js && node --check renderer/sounds.mjs",
     "test": "node --test test/*.test.cjs",
     "icons": "zsh ./scripts/generate-icons.sh",
     "sprites": "python3 scripts/optimize-sprites.py",
@@ -70,7 +70,9 @@
       "settings-window.js",
       "chat-history.html",
       "chat-history.css",
-      "chat-history.js"
+      "chat-history.js",
+      "sounds.js",
+      "assets/sounds/**/*"
     ],
     "extraMetadata": {
       "main": "main.js"

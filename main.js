@@ -32,6 +32,7 @@ const {
 } = require('./openclaw');
 const { buildSystemPrompt, getPersona } = require('./personas');
 const { loadSettings, normalizeSettings, saveSettings } = require('./settings');
+const { listSoundCategories } = require('./sounds');
 const { createUpdateChecker } = require('./updater');
 const { createI18n, normalizeLocale } = require('./locales/i18n');
 const { createPresenceMonitor } = require('./presence');
@@ -101,8 +102,17 @@ function isDndActive() {
 
 // 渲染层只关心和它有关的几项
 function publicSettings(nextSettings) {
-    const { scale, doNotDisturb, petName, petForm } = nextSettings;
-    return { scale, doNotDisturb, petName, petForm, dndActive: isDndActive() };
+    const { scale, doNotDisturb, petName, petForm, soundEnabled, soundVolume, soundPicks } = nextSettings;
+    return {
+        scale,
+        doNotDisturb,
+        petName,
+        petForm,
+        dndActive: isDndActive(),
+        soundEnabled,
+        soundVolume,
+        soundPicks: { ...soundPicks }
+    };
 }
 
 // 勿扰 = 整个蓝宝隐藏：进入时藏起来，退出时把原来那只叫回来（用户自己手动隐藏过的不动）
@@ -355,7 +365,8 @@ function settingsWindowState() {
             installed: hookStatuses[tool] === true
         })),
         hookAvailable: Boolean(resolveHookScriptPath()),
-        statusPort: workStatusService?.info().port ?? null
+        statusPort: workStatusService?.info().port ?? null,
+        sounds: listSoundCategories()
     };
 }
 
@@ -398,6 +409,19 @@ function applySettingsPatch(patch) {
     }
     if ('workNotify' in patch) {
         settings = saveSettings({ workNotify: patch.workNotify === true });
+        notifySettingsChanged();
+    }
+    if ('soundEnabled' in patch) {
+        settings = saveSettings({ soundEnabled: patch.soundEnabled === true });
+        notifySettingsChanged();
+    }
+    if ('soundVolume' in patch) {
+        settings = saveSettings({ soundVolume: patch.soundVolume });
+        notifySettingsChanged();
+    }
+    if ('soundPicks' in patch) {
+        // 一次可能只改了一个类别：和现有选择合并后交给 normalize 校验
+        settings = saveSettings({ soundPicks: { ...settings.soundPicks, ...(patch.soundPicks || {}) } });
         notifySettingsChanged();
     }
 }

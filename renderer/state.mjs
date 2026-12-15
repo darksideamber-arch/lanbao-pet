@@ -77,7 +77,10 @@ export const state = {
     // 主进程下发的设置里，渲染层用得到的部分（见 settings.mjs）
     settings: {
         doNotDisturb: false,
-        petName: '蓝宝'
+        petName: '蓝宝',
+        soundEnabled: true,
+        soundVolume: 0.6,
+        soundPicks: {}
     },
     chatHistory: [],
     lovePoints: initialLovePoints,

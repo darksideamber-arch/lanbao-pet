@@ -9,6 +9,7 @@
 - **拖拽物理与摸头互动**：惯性滑行、撞边回弹、贴边吸附、记住上次桌面位置、默认跨桌面空间（Space）跟随
 - **在场感知**：发呆、自动睡着回血、锁屏/合盖全停、回到工位问好
 - **菜单栏托盘与右键菜单**：只留最常用的几项（显示/隐藏、勿扰模式、设置、退出）；大小、自动勿扰、模型、一键接入工具等都收在「设置…」窗口里
+- **提示音**：AI 等你确认 / 干完了 / 出错、回复完、吃饭·睡觉·摸摸时响一声；设置里可开关、调音量，并从 5 类 35 个音效里给每类换音色（勿扰时不响）
 
 如果你想看面向使用者的说明，可以直接看 [使用说明.md](./使用说明.md)。
 
@@ -311,7 +312,10 @@ npm run install:mac
   "scale": 1,
   "openAtLogin": false,
   "doNotDisturb": false,
-  "idleSleepMinutes": 5
+  "idleSleepMinutes": 5,
+  "soundEnabled": true,
+  "soundVolume": 0.6,
+  "soundPicks": { "confirm": "dragon-studio-seal-approved-570445.mp3" }
 }
 ```
 
@@ -319,6 +323,7 @@ npm run install:mac
 - `openAtLogin`：开机自启，只在打包后的 app 里生效
 - `doNotDisturb`：勿扰模式
 - `idleSleepMinutes`：离开多久后睡着，3 / 5 / 10 分钟，`0` 表示从不
+- `soundEnabled` / `soundVolume` / `soundPicks`：提示音开关、音量（0–1）、每个类别选的音色（音色列表见 `assets/sounds/manifest.json`）
 
 也可以手改。不合法的值会被拉回最接近的合法档位（“从不”需要显式写 `0`）。
 

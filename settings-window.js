@@ -19,7 +19,11 @@ const els = {
     clearChat: document.getElementById('btn-clear-chat'),
     hookList: document.getElementById('hook-list'),
     copySetup: document.getElementById('btn-copy-setup'),
-    setupPort: document.getElementById('setup-port')
+    setupPort: document.getElementById('setup-port'),
+    soundEnabled: document.getElementById('chk-soundEnabled'),
+    soundVolume: document.getElementById('rng-soundVolume'),
+    soundVolumeValue: document.getElementById('sound-volume-value'),
+    soundList: document.getElementById('sound-list')
 };
 
 const SCALE_OPTIONS = [0.75, 1, 1.25, 1.5];
@@ -74,6 +78,11 @@ function render(state) {
         els.autoDndNote.hidden = true;
     }
 
+    els.soundEnabled.checked = settings.soundEnabled !== false;
+    els.soundVolume.value = String(Math.round(Number(settings.soundVolume ?? 0.6) * 100));
+    els.soundVolumeValue.textContent = `${els.soundVolume.value}%`;
+
+    renderSoundList(state);
     renderDirectModel(state);
     renderHooks(state);
 
@@ -83,6 +92,71 @@ function render(state) {
     els.setupPort.textContent = canCopy
         ? `当前监听 127.0.0.1:${statusPort}`
         : '联动没开启、或接收器还没连上时不能复制。';
+}
+
+function soundPreviewUrl(categoryId, file) {
+    return `assets/sounds/${categoryId}/${encodeURIComponent(file)}`;
+}
+
+// 试听：用当前滑杆的音量放一下，方便边调边听
+function previewSound(categoryId, file) {
+    if (!file) return;
+    try {
+        const audio = new Audio(soundPreviewUrl(categoryId, file));
+        audio.volume = Math.min(1, Math.max(0, Number(els.soundVolume.value) / 100));
+        const played = audio.play();
+        if (played && typeof played.catch === 'function') played.catch(() => {});
+    } catch (error) {
+        console.error('试听失败:', error);
+    }
+}
+
+function renderSoundList(state) {
+    const categories = Array.isArray(state?.sounds) ? state.sounds : [];
+    const picks = state?.settings?.soundPicks || {};
+    els.soundList.textContent = '';
+
+    categories.forEach((category) => {
+        const row = document.createElement('div');
+        row.className = 'row sound-row';
+
+        const text = document.createElement('span');
+        text.className = 'row-text';
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = category.label;
+        const hint = document.createElement('span');
+        hint.className = 'desc';
+        hint.textContent = category.hint || '';
+        text.append(label, hint);
+
+        const controls = document.createElement('span');
+        controls.className = 'sound-controls';
+
+        const select = document.createElement('select');
+        select.className = 'sound-select';
+        select.setAttribute('aria-label', `${category.label} 提示音`);
+        (category.files || []).forEach((entry) => {
+            const option = document.createElement('option');
+            option.value = entry.file;
+            option.textContent = entry.name || entry.file;
+            select.appendChild(option);
+        });
+        select.value = picks[category.id] || category.default || '';
+        select.addEventListener('change', () => {
+            patch({ soundPicks: { [category.id]: select.value } });
+        });
+
+        const preview = document.createElement('button');
+        preview.type = 'button';
+        preview.className = 'btn';
+        preview.textContent = '试听';
+        preview.addEventListener('click', () => previewSound(category.id, select.value));
+
+        controls.append(select, preview);
+        row.append(text, controls);
+        els.soundList.appendChild(row);
+    });
 }
 
 function renderDirectModel(state) {
@@ -170,6 +244,14 @@ function bind() {
 
     els.demoButton.addEventListener('click', () => {
         api.invoke('settings-window-action', 'run-work-demo').catch((error) => console.error(error));
+    });
+
+    els.soundEnabled.addEventListener('change', () => patch({ soundEnabled: els.soundEnabled.checked }));
+    els.soundVolume.addEventListener('input', () => {
+        els.soundVolumeValue.textContent = `${els.soundVolume.value}%`;
+    });
+    els.soundVolume.addEventListener('change', () => {
+        patch({ soundVolume: Number(els.soundVolume.value) / 100 });
     });
 
     els.directModel.addEventListener('change', async () => {

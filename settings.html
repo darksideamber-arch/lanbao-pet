@@ -53,6 +53,25 @@
         </section>
 
         <section class="group">
+            <h2>提示音</h2>
+            <label class="row">
+                <span class="row-text">
+                    <span class="label">提示音</span>
+                    <span class="desc">AI 状态变化和互动时响一声；勿扰时不响。</span>
+                </span>
+                <input type="checkbox" id="chk-soundEnabled">
+            </label>
+            <div class="row">
+                <span class="label">音量</span>
+                <span class="volume-wrap">
+                    <input type="range" id="rng-soundVolume" min="0" max="100" step="5" aria-label="提示音音量">
+                    <span id="sound-volume-value" class="volume-value"></span>
+                </span>
+            </div>
+            <div id="sound-list"></div>
+        </section>
+
+        <section class="group">
             <h2>AI 对话</h2>
             <div class="row">
                 <span class="label">切换模型</span>

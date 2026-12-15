@@ -172,3 +172,34 @@ select {
 }
 
 .hook-list .row:first-child { border-top: none; }
+
+.volume-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.volume-wrap input[type="range"] {
+    width: 130px;
+    accent-color: var(--accent);
+}
+
+.volume-value {
+    min-width: 34px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--ink-2);
+}
+
+.sound-row { align-items: center; }
+
+.sound-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sound-select {
+    max-width: 190px;
+}
