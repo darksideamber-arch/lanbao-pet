@@ -118,6 +118,7 @@ test('设置窗口有「提示音」：总开关、音量、每类音色可选�
         assert.ok(html.includes(`id="${id}"`), `设置窗口里缺 ${id}`);
     }
     assert.ok(js.includes('renderSoundList'), '要渲染每个类别的音色列表');
+    assert.ok(js.includes('静音'), '每一类的下拉里要有「静音」选项');
     assert.ok(js.includes('试听'), '每个类别要有试听按钮');
     assert.ok(js.includes("soundPicks: { [category.id]: select.value }"), '选音色要能写回设置');
     assert.ok(main.includes('sounds: listSoundCategories()'), 'settingsWindowState 要下发提示音目录');

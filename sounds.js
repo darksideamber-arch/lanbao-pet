@@ -18,12 +18,17 @@ function listSoundCategories() {
 
 // 把设置里存的 soundPicks 修成一份完整的“类别 → 文件”映射：
 // 未知的类别丢掉；文件不在这个类别的目录里就回到该类别的默认音。
+// 空字符串 = 用户给这一类选了「静音」，要原样保留，不能当成没填。
 function normalizeSoundPicks(rawPicks) {
     const raw = rawPicks && typeof rawPicks === 'object' && !Array.isArray(rawPicks) ? rawPicks : {};
     const picks = {};
 
     for (const category of manifest.categories) {
-        const candidate = typeof raw[category.id] === 'string' ? raw[category.id] : '';
+        const candidate = typeof raw[category.id] === 'string' ? raw[category.id] : null;
+        if (candidate === '') {
+            picks[category.id] = '';
+            continue;
+        }
         const known = category.files.some((entry) => entry.file === candidate);
         picks[category.id] = known ? candidate : category.default;
     }

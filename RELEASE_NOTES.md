@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.11-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.11-x64.dmg`
-- Windows：`lanbao-pet-2.5.11-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.11-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.12-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.12-x64.dmg`
+- Windows：`lanbao-pet-2.5.12-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.12-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,11 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.12 更新内容
+
+- 🔇 **每个音效类别都能选「静音」**：设置 → 提示音 → 对应场景的下拉最上面就是「静音」；某个场景不想有声音就选它（不影响别的场景）
+- 📦 安装包瘦身：开启 electron-builder `compression: maximum` —— macOS arm64 dmg 97.4 → 88.9 MB
 
 ## v2.5.11 更新内容
 

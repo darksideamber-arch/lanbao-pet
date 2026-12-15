@@ -171,13 +171,20 @@ function renderSoundList(state) {
         const select = document.createElement('select');
         select.className = 'sound-select';
         select.setAttribute('aria-label', `${category.label} 提示音`);
+
+        // 每一类都可以选「静音」：不想这个场景有声音就不打扰
+        const muteOption = document.createElement('option');
+        muteOption.value = '';
+        muteOption.textContent = '静音';
+        select.appendChild(muteOption);
+
         (category.files || []).forEach((entry) => {
             const option = document.createElement('option');
             option.value = entry.file;
             option.textContent = entry.name || entry.file;
             select.appendChild(option);
         });
-        select.value = picks[category.id] || category.default || '';
+        select.value = Object.prototype.hasOwnProperty.call(picks, category.id) ? picks[category.id] : (category.default || '');
         select.addEventListener('change', () => {
             patch({ soundPicks: { [category.id]: select.value } });
         });

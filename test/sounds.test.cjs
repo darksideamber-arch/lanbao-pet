@@ -86,3 +86,16 @@ test('开工音效直接借用确认 / 干完了 / 出错 的音效，不另存�
     }
     assert.equal(fs.existsSync(path.join(ROOT, 'assets/sounds/start')), false, '不再另建 start 文件夹');
 });
+
+test('每个音效类别都可以选「静音」：空字符串会被保留', () => {
+    const defaults = normalizeSoundPicks(null);
+    assert.ok(defaults.confirm, '默认还是有声的');
+
+    const picks = normalizeSoundPicks({ confirm: '', error: '' });
+    assert.equal(picks.confirm, '', '静音要原样保留');
+    assert.equal(picks.error, '');
+    assert.equal(picks.done, defaults.done, '没动过的类别保持默认');
+
+    // 不是静音、也不是合法文件 → 还是回默认
+    assert.equal(normalizeSoundPicks({ confirm: 'nope.mp3' }).confirm, defaults.confirm);
+});
