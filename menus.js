@@ -101,7 +101,7 @@ function chatAndConfigItems({ directModel = '' } = {}) {
         ...(modelItem ? [modelItem] : []),
         { label: '打开配置文件', action: ACTIONS.openConfig },
         { label: '使用指南', action: ACTIONS.openGuide },
-        { label: '重新配置 / 首次设置向导', action: ACTIONS.openSetup },
+        { label: '重新配置 / 桌宠向导', action: ACTIONS.openSetup },
         { label: '检查更新', action: ACTIONS.checkUpdates }
     ];
 }

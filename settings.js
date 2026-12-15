@@ -29,10 +29,10 @@ const DEFAULT_SETTINGS = Object.freeze({
     workStatus: true,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
     workNotify: true,
-    // 首次配置向导里定的昵称与性格
+    // 桌宠向导里定的昵称与性格
     petName: '蓝宝',
     petForm: 'lanbao',
-    // 首次配置向导是否已经走完（填了 Key、接入工具，或明确点了「稍后再说」）
+    // 桌宠向导是否已经走完（填了 Key、接入工具，或明确点了「稍后再说」）
     setupCompleted: false
 });
 

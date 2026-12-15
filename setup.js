@@ -1,4 +1,4 @@
-// 首次配置向导：三步（欢迎 → 填接口 → AI 联动）。
+// 桌宠向导：起名选性格 → 怎么玩 → 填接口 → AI 联动。
 // 通过 preload 暴露的 electronAPI.invoke 与主进程通信，不直接碰 Node。
 'use strict';
 

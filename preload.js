@@ -20,7 +20,7 @@ const invokeChannels = new Set([
     'list-memories',
     'delete-memory-by-id',
     'toggle-memory-pin',
-    // 首次配置向导
+    // 桌宠向导
     'setup-get-state',
     'setup-save-config',
     'setup-save-profile',

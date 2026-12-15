@@ -15,7 +15,7 @@ test('设置里有 setupCompleted：默认 false，且能被 normalize 保留', 
     assert.equal(normalizeSettings({ setupCompleted: true }).setupCompleted, true);
 });
 
-test('preload 暴露了首次配置的 IPC 通道', () => {
+test('preload 暴露了桌宠向导的 IPC 通道', () => {
     const src = read('preload.js');
     for (const channel of ['setup-get-state', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',
@@ -24,7 +24,7 @@ test('preload 暴露了首次配置的 IPC 通道', () => {
     }
 });
 
-test('主进程注册了配置向导的 handler 和首次自动弹出', () => {
+test('主进程注册了桌宠向导的 handler 和首次自动弹出', () => {
     const src = read('main.js');
     for (const channel of ['setup-get-state', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',

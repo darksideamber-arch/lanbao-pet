@@ -245,7 +245,7 @@ function openGuideWindow() {
 }
 
 // ==========================
-// 首次配置向导
+// 桌宠向导
 // ==========================
 function isApiConfigured() {
     const cfg = getOpenClawConfig();
@@ -264,7 +264,7 @@ function openSetupWindow() {
     setupWin = new BrowserWindow({
         width: 620,
         height: 720,
-        title: '蓝宝 · 首次配置',
+        title: '蓝宝 · 桌宠向导',
         resizable: false,
         minimizable: false,
         maximizable: false,
@@ -1065,7 +1065,7 @@ function startApp() {
 
     createWindow();
 
-    // 第一次运行（还没配置过 API、也没跳过向导）时，弹出配置向导；配好的老用户不打扰
+    // 第一次运行（还没配置过 API、也没跳过向导）时，弹出桌宠向导；配好的老用户不打扰
     if (!settings.setupCompleted && !isApiConfigured()) {
         openSetupWindow();
     }
