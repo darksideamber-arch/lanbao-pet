@@ -319,7 +319,7 @@ test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', 
     const html = readProjectFile('index.html');
 
     assert.match(html, /\.work-badge\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '工作牌要有描边');
-    assert.match(html, /#pet-input\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '输入框要有描边');
+    assert.match(html, /#pet-input\s*\{[\s\S]*?border:\s*1\.5px solid var\(--card-edge\)/, '输入框的描边要更粗（1.5px）');
     assert.match(html, /\.btn-apple\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '侧栏按钮要有描边');
     assert.match(html, /\.life-system\s*\{[\s\S]*?border:\s*1px solid var\(--card-edge\)/, '精力条卡片要有描边');
 
