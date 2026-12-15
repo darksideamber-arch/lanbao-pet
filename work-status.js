@@ -148,10 +148,22 @@ function firstText(...values) {
     return '';
 }
 
+// Codex 的「向你提问」request_user_input_async、Claude Code 的 AskUserQuestion：
+// 不是权限弹窗，但一调用就说明它在等用户回答 —— 这个 PreToolUse 就该算「等你确认」。
+function isWaitingToolName(toolName) {
+    return /(?:request_user_input|askuserquestion|ask_user_question)/i.test(String(toolName || ''));
+}
+
 // 正在调用的工具，写成人能看懂的一句话，比如 “Bash：npm test”
 function describeToolUse(toolName, toolInput) {
     const input = isPlainObject(toolInput) ? toolInput : {};
+    const firstQuestion = Array.isArray(input.questions) && isPlainObject(input.questions[0])
+        ? input.questions[0]
+        : null;
     const target = firstText(
+        firstQuestion?.question,
+        firstQuestion?.title,
+        input.question,
         input.description,
         input.command,
         input.CommandLine,
@@ -161,7 +173,7 @@ function describeToolUse(toolName, toolInput) {
         input.pattern,
         input.query
     );
-    const label = cleanText(toolName, 40) || '工具';
+    const label = isWaitingToolName(toolName) ? '提问' : (cleanText(toolName, 40) || '工具');
     return target ? `${label}：${truncate(target, 60)}` : label;
 }
 
@@ -195,10 +207,28 @@ function hookToStatusEvent(tool, rawPayload) {
 
     switch (name) {
         case 'UserPromptSubmit':
-        case 'PreInvocation':
-            return createEvent({ state: 'working', source, id, task: firstText(rawPayload.prompt, rawPayload.lastUserInput) });
+        case 'PreInvocation': {
+            const prompt = firstText(rawPayload.prompt, rawPayload.lastUserInput);
+            // Codex 提问渠道的回答会包成 <send_user_message_question_reply>… 再塞回成一条“用户消息”：
+            // 这不是新任务，别把那串 JSON 当任务名（沿用上一轮的任务名）。
+            // 任何一条用户消息都说明用户开口了 → 挂着的提问可以结束了（questionResolved）。
+            if (prompt.trimStart().startsWith('<send_user_message_question_reply>')) {
+                return { ...createEvent({ state: 'working', source, id }), questionResolved: true };
+            }
+            return { ...createEvent({ state: 'working', source, id, task: prompt }), questionResolved: true };
+        }
         case 'PreToolUse':
+            // Codex 的 request_user_input_async / Claude Code 的 AskUserQuestion：它在等人回答，不是在干活
+            if (isWaitingToolName(toolName)) {
+                return {
+                    ...createEvent({ state: 'waiting', source, id, detail: describeToolUse(toolName, input) }),
+                    questionPending: true
+                };
+            }
+            return createEvent({ state: 'working', source, id, detail: describeToolUse(toolName, input) });
         case 'PostToolUse':
+            // 提问工具一返回就只是「已收到」——它在等用户回答，不是干完了，忽略
+            if (isWaitingToolName(toolName)) return null;
             return createEvent({ state: 'working', source, id, detail: describeToolUse(toolName, input) });
         case 'PermissionRequest':
             // 工作牌上写出是哪个工具在等批准，比如 “Bash：npm test”
@@ -300,11 +330,16 @@ function createWorkTracker({ now = Date.now } = {}) {
         if (!isWorkState(event.state)) return [];
 
         const previous = jobs.get(event.key) || null;
+        // Codex 的 request_user_input_async 是“异步提问”：工具立刻返回，但它还挂着等你回答。
+        // 在用户回答（下一次 UserPromptSubmit）之前，这一轮一直算「等你确认」——
+        // 不能被后来那些 working / done 的事件盖回去，不然“等你确认”一晃就没了。
+        const awaitingAnswer = Boolean(previous?.awaitingAnswer) && event.questionResolved !== true;
+        const state = awaitingAnswer ? 'waiting' : event.state;
         // 上一条还处在“干活 / 等确认”，说明这次事件属于同一轮；否则（没有记录，或上一轮已经结束）是新的一轮
         const sameTurn = Boolean(previous) && isActiveState(previous.state);
         const wasWaiting = previous?.state === 'waiting';
         const wasFinishedAs = previous && !isActiveState(previous.state) ? previous.state : null;
-        const isActive = isActiveState(event.state);
+        const isActive = isActiveState(state);
         const hadOtherActive = hasActiveJobs(event.key);
         const announcements = [];
 
@@ -312,11 +347,13 @@ function createWorkTracker({ now = Date.now } = {}) {
             key: event.key,
             source: event.source,
             id: event.id,
-            state: event.state,
+            state,
+            // 还挂着一个等用户回答的提问吗（Codex 的 request_user_input_async 是异步的，工具早返回了）
+            awaitingAnswer: event.questionPending === true || awaitingAnswer,
             // “还在干活”的事件不带任务名时，沿用这一轮开始时的任务名
             task: event.task || (sameTurn ? previous.task : ''),
-            // 结束后不再显示干活途中调用的工具
-            detail: event.detail || (sameTurn && isActive ? previous.detail : ''),
+            // 结束后不再显示干活途中调用的工具；用户刚回了话（新 prompt / 回答了提问）也别留着上一条工具
+            detail: event.detail || (sameTurn && isActive && !event.questionResolved ? previous.detail : ''),
             startedAt: sameTurn ? previous.startedAt : (isActive ? time : null),
             finishedAt: isActive ? null : time,
             updatedAt: time,
@@ -327,21 +364,21 @@ function createWorkTracker({ now = Date.now } = {}) {
         };
 
         // 第一件活开工时说一声；已经有别的活在干时不再重复
-        if (event.state === 'working' && !sameTurn && !hadOtherActive) {
+        if (state === 'working' && !sameTurn && !hadOtherActive) {
             announcements.push({ kind: 'start', job: toPublicJob(job, () => time), at: time });
         }
 
         // 进入“等确认”时提醒；同一轮里反复等确认，隔一阵才再提醒一次
-        if (event.state === 'waiting' && !wasWaiting && (job.waitingAnnouncedAt === null || time - job.waitingAnnouncedAt >= WAITING_REMIND_INTERVAL_MS)) {
+        if (state === 'waiting' && !wasWaiting && (job.waitingAnnouncedAt === null || time - job.waitingAnnouncedAt >= WAITING_REMIND_INTERVAL_MS)) {
             job.waitingAnnouncedAt = time;
             announcements.push({ kind: 'waiting', job: toPublicJob(job, () => time), at: time });
         }
 
         // 干完 / 出错：只有状态真的变了才播报。几秒就结束的短活不庆祝，免得每问一句蓝宝都蹦一下
-        if (!isActive && wasFinishedAs !== event.state) {
+        if (!isActive && wasFinishedAs !== state) {
             const durationMs = job.startedAt === null ? null : time - job.startedAt;
-            if (event.state === 'error' || durationMs === null || durationMs >= QUICK_JOB_MS) {
-                announcements.push({ kind: event.state, job: toPublicJob(job, () => time), at: time });
+            if (state === 'error' || durationMs === null || durationMs >= QUICK_JOB_MS) {
+                announcements.push({ kind: state, job: toPublicJob(job, () => time), at: time });
             }
         }
 

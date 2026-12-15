@@ -102,7 +102,8 @@ test('hook events from Codex, Claude Code and WorkBuddy are translated into work
         source: { key: 'codex', label: 'Codex' },
         id: 's1',
         task: '把登录页改成蓝色',
-        detail: ''
+        detail: '',
+        questionResolved: true
     });
 
     const toolUse = hookToStatusEvent('workbuddy', {
@@ -521,4 +522,95 @@ test('DeepSeek Harness hook events are translated properly', () => {
     assert.equal(dsh.source.label, 'DeepSeek Harness');
     assert.equal(dsh.state, 'working');
     assert.equal(dsh.task, '排查内存泄漏');
+});
+
+test('Codex 的提问工具 / Claude 的 AskUserQuestion 在 PreToolUse 时就算「等你确认」', () => {
+    const session = { session_id: 's1' };
+    const question = hookToStatusEvent('codex', {
+        ...session,
+        hook_event_name: 'PreToolUse',
+        tool_name: 'request_user_input_async',
+        tool_input: { questions: [{ title: 'LV6 的鲨鱼基础伤害用多少？', options: ['40 点', '30 点'] }] }
+    });
+    assert.equal(question.state, 'waiting', '提问弹出来时是「等你确认」，不能还当正在干活');
+    assert.equal(question.detail, '提问：LV6 的鲨鱼基础伤害用多少？');
+
+    const ask = hookToStatusEvent('claude-code', {
+        ...session,
+        hook_event_name: 'PreToolUse',
+        tool_name: 'AskUserQuestion',
+        tool_input: { questions: [{ question: '用哪个方案？' }] }
+    });
+    assert.equal(ask.state, 'waiting');
+    assert.equal(ask.detail, '提问：用哪个方案？');
+
+    // 提问工具的 PostToolUse 只是“已收到”，忽略（还等着用户回答）
+    assert.equal(hookToStatusEvent('codex', { ...session, hook_event_name: 'PostToolUse', tool_name: 'request_user_input_async' }), null);
+
+    // 提问回答被 Codex 重新当“用户消息”塞回来时，不能当新任务
+    const reply = hookToStatusEvent('codex', {
+        ...session,
+        hook_event_name: 'UserPromptSubmit',
+        prompt: '<send_user_message_question_reply>\n[{"question":"用哪个方案？","answer":"30 点"}]\n</send_user_message_question_reply>\n'
+    });
+    assert.equal(reply.state, 'working');
+    assert.equal(reply.task, '', '提问的回答不当新任务名（沿用原来的任务）');
+});
+
+test('提问事件在 tracker 里从 working 变 waiting 并产生播报，回答后任务名不被 JSON 顶掉', () => {
+    const clock = createClock();
+    const tracker = createWorkTracker({ now: () => clock.value });
+    tracker.apply(hookToStatusEvent('codex', { session_id: 's1', hook_event_name: 'UserPromptSubmit', prompt: '做游戏' }));
+    clock.advance(1000);
+
+    const announcements = tracker.apply(hookToStatusEvent('codex', {
+        session_id: 's1',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'request_user_input_async',
+        tool_input: { questions: [{ title: '用哪个方案？' }] }
+    }));
+    assert.deepEqual(announcements.map((entry) => entry.kind), ['waiting']);
+    assert.equal(tracker.snapshot().state, 'waiting');
+
+    tracker.apply(hookToStatusEvent('codex', {
+        session_id: 's1',
+        hook_event_name: 'UserPromptSubmit',
+        prompt: '<send_user_message_question_reply>\n[]\n</send_user_message_question_reply>'
+    }));
+    assert.equal(tracker.snapshot().jobs[0].task, '做游戏', '回答后还是原来的任务名');
+});
+
+test('异步提问：一旦弹出就一直是「等你确认」，直到用户回答（期间 working / Stop 都盖不掉）', () => {
+    const clock = createClock();
+    const tracker = createWorkTracker({ now: () => clock.value });
+    const say = (payload) => hookToStatusEvent('codex', { session_id: 's1', ...payload });
+
+    tracker.apply(say({ hook_event_name: 'UserPromptSubmit', prompt: '做游戏' }));
+    clock.advance(1000);
+
+    const asked = say({
+        hook_event_name: 'PreToolUse',
+        tool_name: 'request_user_input_async',
+        tool_input: { questions: [{ title: '用哪个方案？' }] }
+    });
+    assert.equal(asked.questionPending, true);
+    assert.deepEqual(tracker.apply(asked).map((entry) => entry.kind), ['waiting']);
+
+    // 异步工具立刻返回、模型还继续干了点活：状态必须一直是 waiting，也不能重复播报
+    clock.advance(1000);
+    assert.deepEqual(tracker.apply(say({ hook_event_name: 'PostToolUse', tool_name: 'request_user_input_async' })), []);
+    assert.equal(tracker.snapshot().state, 'waiting');
+    assert.deepEqual(tracker.apply(say({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' } })), []);
+    assert.equal(tracker.snapshot().state, 'waiting');
+    assert.deepEqual(tracker.apply(say({ hook_event_name: 'Stop' })), [], '提问还挂着的时候 Stop 不该播“干完了”');
+    assert.equal(tracker.snapshot().state, 'waiting');
+
+    // 用户回答 → 下一轮接着干活，不再 waiting
+    clock.advance(1000);
+    tracker.apply(say({
+        hook_event_name: 'UserPromptSubmit',
+        prompt: '<send_user_message_question_reply>\n[]\n</send_user_message_question_reply>'
+    }));
+    assert.equal(tracker.snapshot().state, 'working');
+    assert.equal(tracker.snapshot().jobs[0].task, '做游戏');
 });

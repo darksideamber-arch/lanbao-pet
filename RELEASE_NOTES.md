@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.13-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.13-x64.dmg`
-- Windows：`lanbao-pet-2.5.13-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.13-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.14-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.14-x64.dmg`
+- Windows：`lanbao-pet-2.5.14-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.14-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,14 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.14 更新内容
+
+- 🐛 修：Codex 弹出提问（`request_user_input_async`）时蓝宝没反应 —— 现在这种「向你提问」的 PreToolUse 算**等你确认**，工作牌会亮
+  - 它是异步提问（工具马上返回、人还没答）：状态会一直保持「等你确认」，中间 working / Stop 都盖不掉，直到你回答
+  - 同样处理 Claude Code 的 `AskUserQuestion`
+  - 提问的回答不再被当成任务名（不会把那串 `<send_user_message_question_reply>` JSON 显示出来）
+- 新增 236 个测试
 
 ## v2.5.13 更新内容
 
