@@ -155,34 +155,14 @@ function workStatusItems(settings, { statusPort = null, hookStatuses = {}, hookA
     ];
 }
 
-// 菜单栏托盘：全部设置都在这里
-function buildTrayTemplate(settings, {
-    packaged = false,
-    visible = true,
-    statusPort = null,
-    hookStatuses = {},
-    hookAvailable = false,
-    directModel = ''
-} = {}) {
+// 菜单栏托盘：只留最常用的几项（显示/隐藏、勿扰、设置、退出）
+// 其它设置都收进「设置…」窗口，托盘不再摊开一大串
+function buildTrayTemplate(settings, { visible = true } = {}) {
     return [
         visibilityItem({ visible }),
-        scaleSubmenu(settings),
+        { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
         { type: 'separator' },
-        ...toggleItems(settings),
-        idleSleepSubmenu(settings),
-        { type: 'separator' },
-        ...workStatusItems(settings, { statusPort, hookStatuses, hookAvailable }),
-        { type: 'separator' },
-        ...chatAndConfigItems({ directModel }),
-        { type: 'separator' },
-        {
-            label: '开机自启',
-            type: 'checkbox',
-            checked: settings.openAtLogin,
-            // 开发模式下登记的会是 Electron 自己，所以只有打包后的 app 才允许改
-            enabled: packaged,
-            action: ACTIONS.toggleOpenAtLogin
-        },
+        { label: '设置…', action: ACTIONS.openSettings },
         { type: 'separator' },
         { label: '退出蓝宝', action: ACTIONS.quit }
     ];

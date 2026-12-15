@@ -53,6 +53,21 @@
         </section>
 
         <section class="group">
+            <h2>AI 对话</h2>
+            <div class="row">
+                <span class="label">切换模型</span>
+                <select id="sel-directModel" aria-label="切换模型"></select>
+            </div>
+            <div class="row">
+                <span class="row-text">
+                    <span class="label">清空对话上下文</span>
+                    <span class="desc">清空后当前对话从头开始（聊天记录还在）。</span>
+                </span>
+                <button id="btn-clear-chat" class="btn" type="button">清空</button>
+            </div>
+        </section>
+
+        <section class="group">
             <h2>AI 干活状态</h2>
             <label class="row">
                 <span class="label">AI 干活状态联动</span>
@@ -63,9 +78,15 @@
                 <input type="checkbox" id="chk-workNotify">
             </label>
             <p class="note">勿扰时通知静音；「发送测试状态」例外：会临时把它叫出来演示，结束再藏回去。</p>
+
+            <p class="field-label">一键接入工具</p>
+            <ul id="hook-list" class="hook-list"></ul>
+
             <div class="row">
                 <button id="btn-demo" class="btn" type="button">发送测试状态</button>
+                <button id="btn-copy-setup" class="btn" type="button">复制接入配置</button>
             </div>
+            <p id="setup-port" class="note"></p>
         </section>
 
         <section class="group">

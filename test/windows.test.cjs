@@ -86,3 +86,22 @@ test('浅色模式卡片描边加深；工作牌多任务清单限高可滚动',
     assert.match(multiList, /max-height:\s*\d+px/, '多任务清单要限高');
     assert.match(multiList, /overflow-y:\s*auto/, '多任务清单要能滚');
 });
+
+test('原来在托盘里的设置都搬进了设置窗口', () => {
+    const html = read('settings.html');
+    const js = read('settings-window.js');
+    const main = read('main.js');
+
+    for (const id of ['sel-directModel', 'hook-list', 'btn-copy-setup', 'btn-clear-chat',
+        'chk-openAtLogin', 'sel-idleSleep', 'chk-doNotDisturb', 'chk-autoDoNotDisturb',
+        'chk-followSpaces', 'chk-workStatus', 'chk-workNotify']) {
+        assert.ok(html.includes(`id="${id}"`), `设置窗口里缺 ${id}`);
+    }
+    for (const action of ['set-direct-model', 'toggle-hook-install', 'copy-work-status-setup', 'clear-chat']) {
+        assert.ok(js.includes(action), `设置窗口要能触发 ${action}`);
+    }
+
+    assert.ok(main.includes('hookTools:'), 'settingsWindowState 要下发工具接入状态');
+    assert.ok(main.includes('directModel: currentDirectModel()'), '要下发当前模型');
+    assert.match(main, /ipcMain\.handle\('settings-window-action', \(_event, action, value\)/, '设置窗口动作要能带 value');
+});

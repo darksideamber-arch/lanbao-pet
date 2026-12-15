@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const {
     ACTIONS,
     TOGGLE_VISIBILITY_ACCELERATOR,
@@ -22,33 +24,27 @@ function checkedValues(item) {
     return item.submenu.filter((option) => option.checked).map((option) => option.value);
 }
 
-test('the tray template reflects the current settings', () => {
-    const settings = {
-        ...DEFAULT_SETTINGS,
-        scale: 1.25,
-        doNotDisturb: true,
-        idleSleepMinutes: 0,
-        openAtLogin: true
-    };
-    const template = buildTrayTemplate(settings, { packaged: true, visible: false });
-    const items = byLabel(template);
+test('托盘只留最常用的几项：显示/隐藏、勿扰、设置、退出', () => {
+    const settings = { ...DEFAULT_SETTINGS, doNotDisturb: true };
+    const items = byLabel(buildTrayTemplate(settings, { visible: false }));
 
     assert.equal(items['显示蓝宝'].action, ACTIONS.toggleVisibility, '隐藏着的时候菜单项应该是“显示”');
     assert.equal(items['隐藏蓝宝'], undefined);
     assert.equal(items['显示蓝宝'].hint, '⌘⇧9');
 
-    assert.deepEqual(checkedValues(items['大小']), [1.25]);
-    assert.equal(items['大小'].submenu.length, 4);
-    assert.ok(items['大小'].submenu.every((option) => option.type === 'radio' && option.action === ACTIONS.setScale));
-
     assert.equal(items['勿扰模式'].type, 'checkbox');
     assert.equal(items['勿扰模式'].checked, true);
-    assert.deepEqual(checkedValues(items['离开后睡着']), [0]);
-    assert.equal(items['离开后睡着'].submenu.at(-1).label, '从不');
+    assert.equal(items['勿扰模式'].action, ACTIONS.toggleDoNotDisturb);
 
-    assert.equal(items['开机自启'].enabled, true);
-    assert.equal(items['开机自启'].checked, true);
+    assert.equal(items['设置…'].action, ACTIONS.openSettings);
     assert.equal(items['退出蓝宝'].action, ACTIONS.quit);
+
+    // 其余设置都搬去设置窗口，托盘里不再摊开一大串
+    for (const label of ['大小', '离开后睡着', '跟随所有桌面', '自动勿扰',
+        'AI 干活状态联动', '一键接入工具', '发送测试状态', '复制接入配置',
+        '使用指南', '检查更新', '开机自启', '清空对话上下文', '聊天记录']) {
+        assert.equal(items[label], undefined, `托盘里不该再有「${label}」`);
+    }
 });
 
 test('the visibility label flips with visibility', () => {
@@ -57,19 +53,16 @@ test('the visibility label flips with visibility', () => {
     assert.equal(visible['显示蓝宝'], undefined);
 });
 
-test('open at login is disabled when running from source', () => {
-    const fromSource = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { packaged: false }));
-    const packaged = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { packaged: true }));
-
-    assert.equal(fromSource['开机自启'].enabled, false);
-    assert.equal(packaged['开机自启'].enabled, true);
-    assert.equal(packaged['开机自启'].checked, DEFAULT_SETTINGS.openAtLogin);
+test('开机自启搬到了设置窗口里（托盘里不再有）', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'settings.html'), 'utf8');
+    assert.ok(html.includes('id="chk-openAtLogin"'), '设置窗口里要有开机自启开关');
+    assert.equal(byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { visible: true }))['开机自启'], undefined);
 });
 
-test('AI work status linking is a checkbox in the tray, and the setup can only be copied while the receiver is listening', () => {
+test('AI work status lives in the context menu, and the setup can only be copied while the receiver is listening', () => {
     const settings = { ...DEFAULT_SETTINGS, workStatus: false };
 
-    const off = byLabel(buildTrayTemplate(settings, { statusPort: 47931 }));
+    const off = byLabel(buildContextMenuTemplate(settings, { statusPort: 47931 }));
     assert.equal(off['AI 干活状态联动'].type, 'checkbox');
     assert.equal(off['AI 干活状态联动'].checked, false);
     assert.equal(off['AI 干活状态联动'].action, ACTIONS.toggleWorkStatus);
@@ -78,7 +71,7 @@ test('AI work status linking is a checkbox in the tray, and the setup can only b
     assert.equal(off['复制接入配置'].enabled, false, '联动关着时没有可复制的接入配置');
     assert.equal(off['复制接入配置'].hint, '');
 
-    const on = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, {
+    const on = byLabel(buildContextMenuTemplate(DEFAULT_SETTINGS, {
         statusPort: 47931,
         hookStatuses: { codex: true, 'claude-code': false, workbuddy: false },
         hookAvailable: true
@@ -97,11 +90,11 @@ test('AI work status linking is a checkbox in the tray, and the setup can only b
     assert.equal(on['复制接入配置'].action, ACTIONS.copyWorkStatusSetup);
 
     // 开关是开着的，但端口还没连上（比如正在启动）：同样复制不了
-    const starting = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { statusPort: null }));
+    const starting = byLabel(buildContextMenuTemplate(DEFAULT_SETTINGS, { statusPort: null }));
     assert.equal(starting['复制接入配置'].enabled, false);
     assert.equal(starting['发送测试状态'].enabled, false);
 
-    const elsewhere = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { statusPort: 51234 }));
+    const elsewhere = byLabel(buildContextMenuTemplate(DEFAULT_SETTINGS, { statusPort: 51234 }));
     assert.equal(elsewhere['复制接入配置'].hint, '127.0.0.1:51234', '换了端口，地址也跟着换');
 });
 

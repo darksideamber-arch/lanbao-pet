@@ -37,6 +37,7 @@ const { createI18n, normalizeLocale } = require('./locales/i18n');
 const { createPresenceMonitor } = require('./presence');
 const { createWindowMotion } = require('./window-motion');
 const {
+    TOOL_LABELS,
     describeWorkSnapshot,
     idleWorkSnapshot,
     normalizeStatusPort,
@@ -44,7 +45,7 @@ const {
 } = require('./work-status');
 const { createWorkStatusService } = require('./work-status-service');
 const { HOOK_TOOLS, inspectAllHookStatuses, inspectHookStatus, installHook, uninstallHook } = require('./hook-installer');
-const { ACTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
+const { ACTIONS, DIRECT_MODEL_OPTIONS, TOGGLE_VISIBILITY_ACCELERATOR, buildContextMenuTemplate } = require('./menus');
 const { createTray, toMenuItems } = require('./tray');
 const { createAutoDndMonitor, createAutoDndProbe } = require('./auto-dnd');
 const { appendChatExchange, clearChatLog, loadChatLog } = require('./chat-log');
@@ -340,11 +341,21 @@ function openChatLogWindow() {
 
 // 设置窗口用的一份完整状态（不含任何密钥）
 function settingsWindowState() {
+    const hookStatuses = inspectAllHookStatuses();
     return {
         settings: { ...settings },
         version: app.getVersion(),
         packaged: app.isPackaged,
-        autoDnd: { active: autoDnd.active, reasons: autoDnd.reasons.slice() }
+        autoDnd: { active: autoDnd.active, reasons: autoDnd.reasons.slice() },
+        directModel: currentDirectModel(),
+        directModelOptions: DIRECT_MODEL_OPTIONS.slice(),
+        hookTools: HOOK_TOOLS.map((tool) => ({
+            tool,
+            label: TOOL_LABELS[tool] || tool,
+            installed: hookStatuses[tool] === true
+        })),
+        hookAvailable: Boolean(resolveHookScriptPath()),
+        statusPort: workStatusService?.info().port ?? null
     };
 }
 
@@ -397,7 +408,7 @@ function registerWindowIpc() {
         applySettingsPatch(patch);
         return settingsWindowState();
     });
-    ipcMain.handle('settings-window-action', (_event, action) => {
+    ipcMain.handle('settings-window-action', (_event, action, value) => {
         const allowed = new Set([
             ACTIONS.openGuide,
             ACTIONS.openMemory,
@@ -406,10 +417,14 @@ function registerWindowIpc() {
             ACTIONS.openSetup,
             ACTIONS.openConfig,
             ACTIONS.checkUpdates,
-            ACTIONS.runWorkDemo
+            ACTIONS.runWorkDemo,
+            ACTIONS.toggleHookInstall,
+            ACTIONS.setDirectModel,
+            ACTIONS.copyWorkStatusSetup,
+            ACTIONS.clearChat
         ]);
         if (!allowed.has(action)) return { ok: false };
-        handleMenuAction(action);
+        handleMenuAction(action, value);
         return { ok: true };
     });
     ipcMain.handle('chat-log-list', () => loadChatLog());
