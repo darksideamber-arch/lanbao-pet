@@ -24,9 +24,9 @@ const els = {
 
 // 四种性格 = 四套形态，和主进程 personas.js / 渲染层 forms.mjs 一一对应
 const PERSONAS = [
-    { id: 'lanbao', name: '蓝宝猫喵', desc: '傲娇毒舌，嘴硬心软', emoji: '🐱' },
+    { id: 'lanbao', name: '蓝宝猫喵', desc: '毒舌猫管家：嘴狠心软，做事认真', emoji: '🐱' },
     { id: 'caishen', name: '财神爷', desc: '喜庆招财，护短', emoji: '🧧' },
-    { id: 'niuma', name: '牛马', desc: '打工人，摆烂吐槽', emoji: '🐴' },
+    { id: 'niuma', name: '牛马', desc: '唯唯诺诺的受气包，好好好', emoji: '🐴' },
     { id: 'zhenhuan', name: '甄嬛传', desc: '宫廷娘娘，半文半白', emoji: '👑' }
 ];
 

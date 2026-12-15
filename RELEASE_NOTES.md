@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.5-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.5-x64.dmg`
-- Windows：`lanbao-pet-2.5.5-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.5-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.6-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.6-x64.dmg`
+- Windows：`lanbao-pet-2.5.6-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.6-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,13 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.6 更新内容
+
+- 💬 **回复更短、更少 AI 味**：默认 1～2 句、能一句说清就一句；不客套、不总结、默认不列点
+- 🐱 **蓝宝猫喵**：毒舌更明显、说话尖锐，但做事认真、关心主人 —— 心里把自己当成主人的猫管家
+- 🐴 **牛马**：改成唯唯诺诺的受气包，什么都说「好好好」「行行行」，非常喜欢和关心主人
+- 📝 向导里的性格描述同步更新
 
 ## v2.5.5 更新内容
 
