@@ -35,11 +35,12 @@ test('主进程注册了桌宠向导的 handler 和首次自动弹出', () => {
     assert.ok(src.includes('!settings.setupCompleted && !isApiConfigured()'), '首次运行要自动弹出');
 });
 
-test('菜单里有「重新配置」入口，主进程处理 openSetup', () => {
+test('设置窗口里有「桌宠向导」入口，主进程处理 openSetup', () => {
     const menus = read('menus.js');
     const main = read('main.js');
+    const settingsHtml = read('settings.html');
     assert.ok(menus.includes('openSetup:'), '要有 openSetup action');
-    assert.ok(menus.includes('重新配置'), '菜单项要有「重新配置」');
+    assert.ok(settingsHtml.includes('data-action="open-setup"'), '设置窗口里要有桌宠向导入口');
     assert.ok(main.includes('case ACTIONS.openSetup:'), '主进程要处理 openSetup');
 });
 
@@ -86,7 +87,7 @@ test('内置使用指南：guide.html 存在并打进包，菜单与主进程都
     assert.ok(html, '要有 guide.html');
     assert.ok(pkg.build.files.includes('guide.html'), 'guide.html 要打进包');
     assert.ok(menus.includes('openGuide:'), '要有 openGuide action');
-    assert.ok(menus.includes('使用指南'), '菜单项要有「使用指南」');
+    assert.ok(read('settings.html').includes('使用指南'), '设置窗口里要有「使用指南」入口');
     assert.ok(main.includes('function openGuideWindow()'), '主进程要能打开指南窗口');
     assert.ok(main.includes('case ACTIONS.openGuide:'), '主进程要处理 openGuide');
 });

@@ -1,9 +1,6 @@
 // 托盘菜单和右键菜单的模板：纯数据，不含任何 Electron 对象或回调。
 // 每一项的 action 是字符串，由 tray.js / main.js 绑定到真正的操作。
 
-const { IDLE_SLEEP_OPTIONS, SCALE_OPTIONS } = require('./settings');
-const { HOOK_RECIPES, TOOL_LABELS } = require('./work-status');
-
 const ACTIONS = Object.freeze({
     toggleVisibility: 'toggle-visibility',
     cycleForm: 'cycle-form',
@@ -44,117 +41,6 @@ function visibilityItem({ visible }) {
     };
 }
 
-function scaleSubmenu(settings) {
-    return {
-        label: '大小',
-        submenu: SCALE_OPTIONS.map((scale) => ({
-            label: `${Math.round(scale * 100)}%`,
-            type: 'radio',
-            checked: settings.scale === scale,
-            action: ACTIONS.setScale,
-            value: scale
-        }))
-    };
-}
-
-function idleSleepSubmenu(settings) {
-    return {
-        label: '离开后睡着',
-        submenu: IDLE_SLEEP_OPTIONS.map((minutes) => ({
-            label: minutes === 0 ? '从不' : `${minutes} 分钟`,
-            type: 'radio',
-            checked: settings.idleSleepMinutes === minutes,
-            action: ACTIONS.setIdleSleep,
-            value: minutes
-        }))
-    };
-}
-
-function toggleItems(settings) {
-    return [
-        { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
-        { label: '自动勿扰', hint: '全屏 / 游戏 / 锁屏', type: 'checkbox', checked: settings.autoDoNotDisturb !== false, action: ACTIONS.toggleAutoDoNotDisturb },
-        { label: '跟随所有桌面', type: 'checkbox', checked: settings.followSpaces !== false, action: ACTIONS.toggleFollowSpaces }
-    ];
-}
-
-function directModelSubmenu(directModel) {
-    if (!directModel) return null;
-
-    const options = DIRECT_MODEL_OPTIONS.includes(directModel)
-        ? DIRECT_MODEL_OPTIONS
-        : [directModel, ...DIRECT_MODEL_OPTIONS];
-
-    return {
-        label: '切换模型',
-        submenu: options.map((model) => ({
-            label: model,
-            type: 'radio',
-            checked: directModel === model,
-            action: ACTIONS.setDirectModel,
-            value: model
-        }))
-    };
-}
-
-function chatAndConfigItems({ directModel = '' } = {}) {
-    const modelItem = directModelSubmenu(directModel);
-    return [
-        { label: '设置…', action: ACTIONS.openSettings },
-        { label: '清空对话上下文', action: ACTIONS.clearChat },
-        { label: '查看 / 管理记忆', action: ACTIONS.openMemory },
-        { label: '聊天记录', action: ACTIONS.openChatLog },
-        ...(modelItem ? [modelItem] : []),
-        { label: '打开配置文件', action: ACTIONS.openConfig },
-        { label: '使用指南', action: ACTIONS.openGuide },
-        { label: '重新配置 / 桌宠向导', action: ACTIONS.openSetup },
-        { label: '检查更新', action: ACTIONS.checkUpdates }
-    ];
-}
-
-function hookInstallSubmenu({ hookStatuses = {}, hookAvailable = false } = {}) {
-    return {
-        label: '一键接入工具',
-        submenu: Object.keys(HOOK_RECIPES).map((tool) => ({
-            label: TOOL_LABELS[tool] || tool,
-            type: 'checkbox',
-            checked: hookStatuses[tool] === true,
-            enabled: hookAvailable,
-            action: ACTIONS.toggleHookInstall,
-            value: tool
-        }))
-    };
-}
-
-// AI 干活状态联动：开关、系统通知、一键写入 Hook、发送测试状态、复制接入配置。
-// statusPort 是蓝宝此刻真正监听的端口；联动没开、或还没连上端口时传 null。
-function workStatusItems(settings, { statusPort = null, hookStatuses = {}, hookAvailable = false } = {}) {
-    const enabled = settings.workStatus === true;
-    const running = enabled && statusPort !== null;
-    return [
-        { label: 'AI 干活状态联动', type: 'checkbox', checked: enabled, action: ACTIONS.toggleWorkStatus },
-        {
-            label: '等待/出错时系统通知',
-            type: 'checkbox',
-            checked: settings.workNotify !== false,
-            enabled,
-            action: ACTIONS.toggleWorkNotify
-        },
-        hookInstallSubmenu({ hookStatuses, hookAvailable }),
-        {
-            label: '发送测试状态',
-            enabled: running,
-            action: ACTIONS.runWorkDemo
-        },
-        {
-            label: '复制接入配置',
-            hint: running ? `127.0.0.1:${statusPort}` : '',
-            enabled: running,
-            action: ACTIONS.copyWorkStatusSetup
-        }
-    ];
-}
-
 // 菜单栏托盘：只留最常用的几项（显示/隐藏、勿扰、设置、退出）
 // 其它设置都收进「设置…」窗口，托盘不再摊开一大串
 function buildTrayTemplate(settings, { visible = true } = {}) {
@@ -168,26 +54,15 @@ function buildTrayTemplate(settings, { visible = true } = {}) {
     ];
 }
 
-// 右键菜单：常用设置 + 折叠的 AI 干活状态子菜单（避免刘海屏找不到顶部托盘图标）
-function buildContextMenuTemplate(settings, {
-    visible = true,
-    statusPort = null,
-    hookStatuses = {},
-    hookAvailable = false,
-    directModel = ''
-} = {}) {
+// 右键菜单：和托盘一样瘦身 —— 变身、勿扰、设置、显示/隐藏、退出
+// 其它设置都收进「设置…」窗口
+function buildContextMenuTemplate(settings, { visible = true } = {}) {
     return [
         { label: '变身一次', action: ACTIONS.cycleForm },
         { type: 'separator' },
-        scaleSubmenu(settings),
-        ...toggleItems(settings),
-        idleSleepSubmenu(settings),
+        { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
         { type: 'separator' },
-        {
-            label: 'AI 干活状态',
-            submenu: workStatusItems(settings, { statusPort, hookStatuses, hookAvailable })
-        },
-        ...chatAndConfigItems({ directModel }),
+        { label: '设置…', action: ACTIONS.openSettings },
         { type: 'separator' },
         visibilityItem({ visible }),
         { label: '退出蓝宝', action: ACTIONS.quit }
