@@ -77,10 +77,15 @@
                 <li><span class="g-icon">💬</span><span><b>点一下它</b>：摸摸头，说一句</span></li>
                 <li><span class="g-icon">⌨️</span><span><b>在输入框打字</b>：聊天，回车发送</span></li>
                 <li><span class="g-icon">🖐</span><span><b>按住拖</b>：放任意角落，松手滑行、贴边</span></li>
-                <li><span class="g-icon">🖱</span><span><b>右键</b>：变身、大小、勿扰、记忆、AI 联动</span></li>
+                <li><span class="g-icon">🖱</span><span><b>右键</b>：变身一次、勿扰、设置…、显示 / 隐藏、退出</span></li>
                 <li><span class="g-icon">📋</span><span><b>AI 干活时</b>头顶会亮工作牌</span></li>
                 <li><span class="g-icon">⌘</span><span><b>⌘⇧9</b> 显示 / 隐藏（Windows 是 Ctrl+Shift+9）</span></li>
             </ul>
+
+            <p class="field-label">还有一扇「设置…」窗口</p>
+            <p class="hint">右键蓝宝（或托盘菜单）→「设置…」：大小、跟随所有桌面、开机自启、自动勿扰、离开后睡着、切换模型、提示音、一键接入工具、聊天记录、检查更新，都收在这扇窗口里。</p>
+            <p class="hint">🔔 提示音：AI 开工 / 等你确认 / 干完了 / 出错、回复完、吃饭和睡觉时响一声；可以总开关、调音量，还能从 6 类 62 个音效里给每一类换音色（可试听）。勿扰时不响。</p>
+            <p class="hint">🌙 勿扰：勾上就整个藏起来（托盘图标旁会有小月亮）；全屏应用、玩游戏、锁屏时会自动勿扰，退出来就恢复。</p>
 
             <div class="row-actions">
                 <button id="btn-play-back" class="btn ghost">上一步</button>
@@ -106,6 +111,7 @@
             </label>
             <button id="btn-test" class="btn line">测试连接</button>
             <div id="test-result" class="result" role="status"></div>
+            <p class="hint">聊过的对话会记在「设置… → 聊天记录」里（最近 200 条，可清空）。</p>
             <div class="row-actions">
                 <button id="btn-api-back" class="btn ghost">上一步</button>
                 <button id="btn-api-next" class="btn primary">下一步</button>
@@ -129,6 +135,7 @@
             </ul>
             <p class="hint">「等你确认」那行点「去确认 ›」会切到对应窗口；× 只是暂时收起，来新任务会自己再出现。</p>
             <p class="hint">聊完想让它记住点事：说「记住：xxx」长期记住，说「忘记：xxx」删掉（冒号必须有）。</p>
+            <p class="hint">想先看效果：右键 →「设置…」→「发送测试状态」；提示音与系统通知也在这儿开关。</p>
 
             <div class="row-actions">
                 <button id="btn-guide" class="btn ghost">查看完整使用指南</button>
