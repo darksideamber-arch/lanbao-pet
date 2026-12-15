@@ -127,7 +127,7 @@ test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响'
     const pet = read('renderer/pet-actions.mjs');
     const sounds = read('renderer/sounds.mjs');
 
-    assert.ok(work.includes("playSound('confirm')") && work.includes("playSound('done')") && work.includes("playSound('error')"));
+    assert.ok(work.includes("playSound('start')") && work.includes("playSound('confirm')") && work.includes("playSound('done')") && work.includes("playSound('error')"));
     assert.ok(chat.includes("playSound('reply')"), '回复上屏完要响');
     assert.equal((pet.match(/playSound\('action'\)/g) || []).length, 2, '只剩吃饭和睡觉两处');
     const tapBlock = pet.slice(pet.indexOf('export function handlePetTap'), pet.indexOf('export function startSpiritLoop'));

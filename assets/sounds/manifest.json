@@ -1,6 +1,50 @@
 {
   "categories": [
     {
+      "id": "start",
+      "label": "开工",
+      "hint": "AI 开始干活时",
+      "default": "cartoon_music-retro-video-game-coin-collect-508731.mp3",
+      "files": [
+        {
+          "file": "cartoon_music-retro-video-game-coin-collect-508731.mp3",
+          "name": "retro video game coin collect"
+        },
+        {
+          "file": "cartoon_music-airplane-announcement-chime-513488.mp3",
+          "name": "airplane announcement chime"
+        },
+        {
+          "file": "cartoon_music-cartoon-game-upgrade-494470.mp3",
+          "name": "cartoon game upgrade"
+        },
+        {
+          "file": "cartoon_music-arcade-game-achievement-bling-489759.mp3",
+          "name": "arcade game achievement bling"
+        },
+        {
+          "file": "cartoon_music-level-up-retro-video-game-533840.mp3",
+          "name": "level up retro video game"
+        },
+        {
+          "file": "universfield-new-notification-017-352293.mp3",
+          "name": "new notification 017"
+        },
+        {
+          "file": "universfield-new-notification-056-494256.mp3",
+          "name": "new notification 056"
+        },
+        {
+          "file": "universfield-new-notification-064-494547.mp3",
+          "name": "new notification 064"
+        },
+        {
+          "file": "universfield-game-bonus-144751.mp3",
+          "name": "game bonus"
+        }
+      ]
+    },
+    {
       "id": "confirm",
       "label": "等你确认",
       "hint": "AI 停下来等你点头时",

@@ -170,8 +170,9 @@ function flushWorkAnnouncements(now = Date.now()) {
     const motion = workMotionName(pick.kind);
     if (motion) playMotion(motion);
 
-    // 出声：等你确认 / 干完了 / 出错
-    if (pick.kind === 'waiting') playSound('confirm');
+    // 出声：开工 / 等你确认 / 干完了 / 出错
+    if (pick.kind === 'start') playSound('start');
+    else if (pick.kind === 'waiting') playSound('confirm');
     else if (pick.kind === 'done') playSound('done');
     else if (pick.kind === 'error') playSound('error');
 
