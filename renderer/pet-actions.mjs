@@ -43,6 +43,7 @@ export function autoTalk() {
     state.lastAutoTalkTime = now;
 }
 
+// 提示音 'action' 只在吃饭和睡觉时响；摸头、拖拽、点爱心不响
 export function eatAction() {
     const { lines } = getActiveForm();
 
@@ -218,7 +219,6 @@ export function handleHeartClick() {
     if (state.isSleeping) return;
 
     petOnce();
-    playSound('action');
 }
 
 // 轻点身体 = 摸头：和点爱心是同一件事，另外压一下再弹回来。
@@ -228,7 +228,6 @@ export function handlePetTap() {
 
     playPatMotion();
     petOnce(workTapLine());
-    playSound('action');
 }
 
 export function startSpiritLoop() {

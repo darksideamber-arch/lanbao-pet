@@ -166,8 +166,8 @@
     },
     {
       "id": "action",
-      "label": "吃饭 / 睡觉 / 摸摸",
-      "hint": "你点侧栏的 🍱 💤 或摸摸它时",
+      "label": "吃饭 / 睡觉",
+      "hint": "你点侧栏的 🍱 或 💤 时",
       "default": "cartoon_music-arcade-game-achievement-bling-489759.mp3",
       "files": [
         {
