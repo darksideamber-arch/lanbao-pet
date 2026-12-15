@@ -81,7 +81,8 @@ test('starting opens the receiver, records the real port in workStatus.json and 
     assert.equal(fs.statSync(statusFilePath(dataDir)).mode & 0o777, 0o600, '令牌只允许本机当前用户读取');
     assert.equal(STATUS_FILE, 'workStatus.json');
 
-    assert.deepEqual(service.snapshot(), { state: 'idle', activeCount: 0, jobs: [], updatedAt: service.snapshot().updatedAt });
+    const idleSnapshot = service.snapshot();
+    assert.deepEqual(idleSnapshot, { state: 'idle', activeCount: 0, jobs: [], updatedAt: idleSnapshot.updatedAt });
     assert.equal(updates.length, 0, '启动本身不算一次状态变化');
 });
 
