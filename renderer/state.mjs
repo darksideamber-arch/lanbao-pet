@@ -66,7 +66,6 @@ export const state = {
     lastTriggeredMinute: '',
     lastCoffeePromptDate: '',
     currentForm: DEFAULT_FORM_ID,
-    formPinned: false,
     isDragging: false,
     isTransforming: false,
     // 在场状态：active / away / sleep / locked（见 presence.mjs）

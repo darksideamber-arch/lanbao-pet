@@ -10,15 +10,6 @@ export const FORM_ORDER = ['lanbao', 'caishen', 'niuma', 'zhenhuan'];
 // 每个形态都要给这六个状态各指定一张图；单图形态可以全部指向同一张
 export const SPRITE_STATES = ['idle', 'serve', 'coffee', 'eat', 'sleep'];
 
-// 自动切换节奏：蓝宝本体停留 3-6 分钟后变成随机形态，保持 2-4 分钟再变回
-export const AUTO_FORM_SWITCH = {
-    minDelayMs: 3 * 60 * 1000,
-    maxDelayMs: 6 * 60 * 1000,
-    minDurationMs: 2 * 60 * 1000,
-    maxDurationMs: 4 * 60 * 1000,
-    retryMs: 15 * 1000
-};
-
 // 变身动效前半段（缩小淡出）时长，结束后才真正换图
 export const FORM_TRANSFORM_OUT_MS = 220;
 
@@ -662,41 +653,6 @@ export function getForm(formId) {
 export function nextFormId(formId) {
     const currentIndex = FORM_ORDER.indexOf(getForm(formId).id);
     return FORM_ORDER[(currentIndex + 1) % FORM_ORDER.length];
-}
-
-// 在除 excludeFormId 之外的形态里随机挑一个
-export function pickRandomFormId(excludeFormId, random = Math.random) {
-    const candidates = FORM_ORDER.filter((formId) => formId !== getForm(excludeFormId).id);
-    const randomIndex = Math.min(candidates.length - 1, Math.floor(random() * candidates.length));
-    return candidates[randomIndex];
-}
-
-// 自动切换的目标：本体 → 随机其他形态；其他形态 → 回到本体
-// homeFormId 是用户在向导 / 设置里选的「性格」= 默认形态：它待得最久，别的形态偶尔来串门
-export function pickAutoSwitchTarget(formId, homeFormId = DEFAULT_FORM_ID, random = Math.random) {
-    const form = getForm(formId);
-    const home = getForm(homeFormId).id;
-    return form.id === home ? pickRandomFormId(home, random) : home;
-}
-
-export function randomBetween(min, max, random = Math.random) {
-    const lower = Math.min(min, max);
-    const upper = Math.max(min, max);
-    return Math.min(upper, Math.floor(lower + random() * (upper - lower + 1)));
-}
-
-// 本体停留多久再变身 / 变身后保持多久再变回
-export function resolveAutoSwitchDelay(formId, homeFormId = DEFAULT_FORM_ID, random = Math.random) {
-    const form = getForm(formId);
-    const home = getForm(homeFormId).id;
-    return form.id === home
-        ? randomBetween(AUTO_FORM_SWITCH.minDelayMs, AUTO_FORM_SWITCH.maxDelayMs, random)
-        : randomBetween(AUTO_FORM_SWITCH.minDurationMs, AUTO_FORM_SWITCH.maxDurationMs, random);
-}
-
-// 睡觉、思考、正在输入时不打断
-export function canSwitchFormAutomatically({ isSleeping, isThinking, isInputFocused } = {}) {
-    return !isSleeping && !isThinking && !isInputFocused;
 }
 
 // 所有形态用到的图片文件（去重），用于启动时预加载

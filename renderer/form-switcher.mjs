@@ -8,32 +8,20 @@ import {
     sleepButton
 } from './dom.mjs';
 import {
-    AUTO_FORM_SWITCH,
     FORM_TRANSFORM_OUT_MS,
     SPRITE_STATES,
-    canSwitchFormAutomatically,
     getForm,
     isFormId,
     listFormSpriteFiles,
-    nextFormId,
-    pickAutoSwitchTarget,
-    resolveAutoSwitchDelay
+    nextFormId
 } from './forms.mjs';
 import { state } from './state.mjs';
 import { pickRandom, showBubble } from './ui.mjs';
 
-let autoSwitchTimer = null;
 let transformTimer = null;
 // 正在变身（或已经变成）的目标形态，避免换图间隙里重复触发
 let targetFormId = null;
 const preloadedSprites = [];
-
-function clearAutoSwitchTimer() {
-    if (!autoSwitchTimer) return;
-
-    clearTimeout(autoSwitchTimer);
-    autoSwitchTimer = null;
-}
 
 function setButtonLabel(button, label) {
     button.textContent = label.icon;
@@ -127,42 +115,11 @@ function playTransformAnimation(onSwapped) {
     }, FORM_TRANSFORM_OUT_MS);
 }
 
-function scheduleAutoSwitch(delayMs) {
-    clearAutoSwitchTimer();
-    autoSwitchTimer = setTimeout(runAutoSwitch, delayMs);
-}
-
-function runAutoSwitch() {
-    autoSwitchTimer = null;
-
-    const allowed = canSwitchFormAutomatically({
-        isSleeping: state.isSleeping,
-        isThinking: state.isThinking,
-        isInputFocused: document.activeElement === input
-    });
-
-    if (!allowed) {
-        scheduleAutoSwitch(AUTO_FORM_SWITCH.retryMs);
-        return;
-    }
-
-    switchForm(pickAutoSwitchTarget(state.currentForm, state.settings.petForm));
-}
-
-function scheduleNextAutoStep(formId) {
-    clearAutoSwitchTimer();
-
-    if (state.formPinned) return;
-
-    scheduleAutoSwitch(resolveAutoSwitchDelay(formId, state.settings.petForm));
-}
-
 /**
- * 切换形态。
- * manual 为 true 表示用户手动点的“变身”，此时选中的形态会被固定，不再自动切走；
- * 变回蓝宝本体后恢复自动切换。
+ * 切换形态 —— 只有手动点「变身」按钮 / 右键「变身一次」才会走到这里。
+ * 不做任何自动换形态：向导 / 设置里选的「性格」就是它一直保持的样子。
  */
-export function switchForm(formId, { manual = false } = {}) {
+export function switchForm(formId) {
     const nextForm = getForm(formId);
     const currentId = targetFormId ?? state.currentForm;
     if (nextForm.id === currentId) return false;
@@ -176,28 +133,18 @@ export function switchForm(formId, { manual = false } = {}) {
         state.lastAutoTalkTime = Date.now();
     }
 
-    // 变回「性格」对应的默认形态就恢复自动切换；手动变到别的形态则固定住
-    if (nextForm.id === getForm(state.settings.petForm).id) {
-        state.formPinned = false;
-    } else if (manual) {
-        state.formPinned = true;
-    }
-
-    scheduleNextAutoStep(nextForm.id);
     return true;
 }
 
 // 侧栏“变身”按钮：蓝宝 → 财神爷 → 牛马 → 甄嬛传 → 蓝宝
 export function cycleForm() {
-    return switchForm(nextFormId(targetFormId ?? state.currentForm), { manual: true });
+    return switchForm(nextFormId(targetFormId ?? state.currentForm));
 }
 
-// 设置里改了「性格」：直接把对应形态落到界面上（不播变身动画，也不锁死自动切换）
+// 设置里改了「性格」：直接把对应形态落到界面上（不播变身动画）
 export function adoptFormSetting(formId) {
     if (!isFormId(formId)) return false;
     applyForm(formId);
-    state.formPinned = false;
-    scheduleNextAutoStep(formId);
     return true;
 }
 
@@ -205,5 +152,4 @@ export function startFormSwitcher() {
     applyForm(state.currentForm);
     setTimeout(preloadFormSprites, PRELOAD_DELAY_MS);
     petStage.addEventListener('animationend', handleTransformInEnd);
-    scheduleNextAutoStep(state.currentForm);
 }

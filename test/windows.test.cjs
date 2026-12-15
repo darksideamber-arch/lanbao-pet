@@ -151,7 +151,7 @@ test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响'
     assert.ok(pkg.build.files.includes('assets/sounds/**/*'));
 });
 
-test('设置窗口能换「性格」：和形态绑定，也决定自动变身的默认形态', () => {
+test('设置窗口能换「性格」：和形态绑定，换完形态也换', () => {
     const html = read('settings.html');
     const js = read('settings-window.js');
     const main = read('main.js');
@@ -163,7 +163,21 @@ test('设置窗口能换「性格」：和形态绑定，也决定自动变身�
     assert.ok(main.includes("if ('petForm' in patch)"), 'settings-window-set 要处理 petForm');
     assert.ok(main.includes('saveSettings({ petForm: patch.petForm })'));
 
-    assert.ok(switcher.includes('pickAutoSwitchTarget(state.currentForm, state.settings.petForm)'), '默认形态 = 性格');
-    assert.ok(switcher.includes('resolveAutoSwitchDelay(formId, state.settings.petForm)'));
-    assert.ok(switcher.includes('getForm(state.settings.petForm).id'), '变回性格的形态才恢复自动切换');
+    assert.ok(switcher.includes('export function adoptFormSetting'), '换性格要把形态也换过去');
+    assert.ok(read('renderer/events.mjs').includes('adoptFormSetting(state.settings.petForm)'), '设置变化时 adopt');
+});
+
+test('形态不自动切换：只有手动「变身」才换', () => {
+    const switcher = read('renderer/form-switcher.mjs');
+    const formSource = read('renderer/forms.mjs');
+    const stateSource = read('renderer/state.mjs');
+
+    assert.ok(!switcher.includes('scheduleNextAutoStep'), '不能有自动换形态的调度');
+    assert.ok(!switcher.includes('runAutoSwitch'), '不能有自动换形态的定时器');
+    assert.ok(!formSource.includes('AUTO_FORM_SWITCH'), '自动切换的节奏配置也清掉');
+    assert.ok(!stateSource.includes('formPinned'), '手动固定的状态不再需要');
+
+    assert.ok(switcher.includes('export function cycleForm()'), '手动变身按钮还在');
+    assert.ok(switcher.includes('switchForm(nextFormId('), 'cycleForm 走手动轮换');
+    assert.ok(switcher.includes('export function adoptFormSetting'), '设置里改性格还是能换形态');
 });

@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.10-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.10-x64.dmg`
-- Windows：`lanbao-pet-2.5.10-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.10-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.11-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.11-x64.dmg`
+- Windows：`lanbao-pet-2.5.11-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.11-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,12 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.11 更新内容
+
+- 🚫 **去掉形态自动切换**：不再每 3-6 分钟自己变身，只有点 🎭 变身按钮 / 右键「变身一次」才会换形态
+- 向导 / 设置里选的「性格」就是它一直保持的形态（想换：设置… → 外观 → 性格）
+- 清理了自动切换的定时器 / 配置与相关文档
 
 ## v2.5.10 更新内容
 
