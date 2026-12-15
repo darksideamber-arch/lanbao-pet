@@ -285,6 +285,8 @@ body {
     gap: 6px;
     box-sizing: border-box;
     width: 210px;
+    /* 窗口比预期窄时（缩放/系统缩放等）不许把卡片挤出左边界——窄了就跟着缩 */
+    max-width: calc(100vw - 44px);
     margin-bottom: 4px;
     padding: 5px 10px 5px calc(var(--status-strip-width) + 5px);
     border-radius: var(--radius-md);
@@ -401,6 +403,7 @@ body {
     /* 窗口宽 300、右侧侧栏占 36，多任务卡片最多只能 264；原来 268 会把整块挤出窗口左侧，
        左侧 3px 色条被窗口裁掉，看起来就是“变高/变宽后色条变细没了” */
     width: 256px;
+    max-width: calc(100vw - 44px);
 }
 
 .work-badge.is-multi .work-badge-list {

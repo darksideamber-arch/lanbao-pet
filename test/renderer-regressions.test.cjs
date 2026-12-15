@@ -351,3 +351,12 @@ test('左侧色条用单条 inset 阴影，沿圆角等宽延伸（不随卡片�
         assert.match(html, new RegExp(`work-badge\\[data-state="${state}"\\]\\s*\\{\\s*--status-strip:`), `${state} 要设置色条颜色`);
     }
 });
+
+test('窗口比预期窄的时候，工作牌会自动收窄而不是被挤出左边界', () => {
+    const html = readProjectFile('index.html');
+    const badge = html.match(/\.work-badge\s*\{[^}]*\}/)[0];
+    const multi = html.match(/\.work-badge\.is-multi\s*\{[^}]*\}/)[0];
+
+    assert.match(badge, /max-width:\s*calc\(100vw - 44px\)/, '单任务卡片要能收窄');
+    assert.match(multi, /max-width:\s*calc\(100vw - 44px\)/, '多任务卡片也要能收窄');
+});
