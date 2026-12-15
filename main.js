@@ -165,17 +165,9 @@ function currentDirectModel() {
     return cfg.mode === 'direct' ? String(cfg.model || '').trim() : '';
 }
 
+// 菜单只剩「显示 / 隐藏 + 勿扰」两个会用到的状态
 function getMenuOptions() {
-    const hookPath = resolveHookScriptPath();
-    return {
-        visible: isPetVisible(),
-        dnd: isDndActive(),
-        autoDnd: autoDnd.reasons.slice(),
-        statusPort: workStatusService?.info().port ?? null,
-        hookStatuses: inspectAllHookStatuses(),
-        hookAvailable: Boolean(hookPath),
-        directModel: currentDirectModel()
-    };
+    return { visible: isPetVisible(), dnd: isDndActive() };
 }
 
 function refreshTray() {
@@ -561,7 +553,8 @@ function registerSetupIpc() {
         }
 
         data.apiBaseUrl = baseUrl;
-        data.apiKey = apiKey;
+        // 输入框里留空 = 保持已经保存的 Key（placeholder 也是这么写的），别把钥匙抹掉
+        if (apiKey) data.apiKey = apiKey;
         data.apiModel = apiModel;
 
         fs.mkdirSync(path.dirname(targetPath), { recursive: true });
@@ -572,8 +565,17 @@ function registerSetupIpc() {
 
     ipcMain.handle('setup-test-connection', async (_event, payload) => {
         const baseUrl = normalizeBaseUrl(String(payload?.apiBaseUrl || '').trim());
-        const apiKey = String(payload?.apiKey || '').trim();
+        let apiKey = String(payload?.apiKey || '').trim();
         const apiModel = String(payload?.apiModel || '').trim();
+
+        // 留空就试着用已经保存的 Key
+        if (!apiKey) {
+            try {
+                apiKey = String(JSON.parse(fs.readFileSync(resolveEditableConfigPath(), 'utf8')).apiKey || '').trim();
+            } catch (error) {
+                apiKey = '';
+            }
+        }
 
         if (!baseUrl || !apiKey || !apiModel) {
             return { ok: false, kind: 'notConfigured', message: '请先把地址、Key、模型都填上再测' };
@@ -765,45 +767,9 @@ function handleMenuAction(action, value) {
         case ACTIONS.cycleForm:
             sendToRenderer('context-action', { action });
             break;
-        case ACTIONS.setScale:
-            setScale(value);
-            break;
         case ACTIONS.toggleDoNotDisturb:
             settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
             syncDndVisibility();
-            notifySettingsChanged();
-            break;
-        case ACTIONS.toggleAutoDoNotDisturb:
-            settings = saveSettings({ autoDoNotDisturb: !settings.autoDoNotDisturb });
-            autoDndMonitor?.refresh();
-            notifySettingsChanged();
-            break;
-        case ACTIONS.toggleFollowSpaces:
-            settings = saveSettings({ followSpaces: !settings.followSpaces });
-            applyFollowSpaces();
-            notifySettingsChanged();
-            break;
-        case ACTIONS.setIdleSleep:
-            settings = saveSettings({ idleSleepMinutes: value });
-            notifySettingsChanged();
-            break;
-        case ACTIONS.toggleOpenAtLogin:
-            if (app.isPackaged) {
-                app.setLoginItemSettings({ openAtLogin: !settings.openAtLogin });
-            }
-            settings = saveSettings({ openAtLogin: !settings.openAtLogin });
-            notifySettingsChanged();
-            break;
-        case ACTIONS.toggleWorkStatus:
-            settings = saveSettings({ workStatus: !settings.workStatus });
-            notifySettingsChanged();
-            // 改完设置再开或关接收器；期间菜单里的地址先显示为“未连接”
-            syncWorkStatus().catch((error) => {
-                console.error('AI 干活状态联动启动失败:', error);
-            });
-            break;
-        case ACTIONS.toggleWorkNotify:
-            settings = saveSettings({ workNotify: !settings.workNotify });
             notifySettingsChanged();
             break;
         case ACTIONS.toggleHookInstall: {
@@ -1367,12 +1333,8 @@ function startApp() {
     const hookPath = resolveHookScriptPath();
     tray = createTray({
         settings,
-        packaged: app.isPackaged,
         visible: true,
         dnd: isDndActive(),
-        hookStatuses: inspectAllHookStatuses(),
-        hookAvailable: Boolean(hookPath),
-        directModel: currentDirectModel(),
         onAction: handleMenuAction
     });
 

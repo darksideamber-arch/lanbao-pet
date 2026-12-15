@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.3-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.3-x64.dmg`
-- Windows：`lanbao-pet-2.5.3-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.3-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.4-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.4-x64.dmg`
+- Windows：`lanbao-pet-2.5.4-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.4-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,15 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.4 更新内容
+
+- 🧭 **桌宠向导新增「② 设置窗口」一页**：外观 / 勿扰 / 提示音 / AI 对话 / AI 干活状态 / 工具，一页看全「设置…」里有什么；后面的「让蓝宝会聊天」「让蓝宝看着 AI 干活」顺延为 ③ / ④
+- 🐱 **选性格时，向导顶部的蓝宝形象跟着换**：蓝宝猫喵 / 财神爷 / 牛马 / 甄嬛传 用各自对应的精灵图
+- 📏 向导不再需要滚动：第二步起收起顶部大图，换页自动回到顶部
+- 🐛 **修复：向导里 API Key 留空点「下一步」会把已保存的 Key 抹掉**；现在留空 = 不修改，测试连接也会沿用已存的 Key
+- 🧹 内部清理：菜单瘦身后删掉不再用的 action 分支与托盘参数
+- 📝 文档：README / 使用指南补上「设置窗口」这一页
 
 ## v2.5.3 更新内容
 

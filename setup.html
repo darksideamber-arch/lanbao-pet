@@ -11,7 +11,7 @@
         <header class="hero">
             <img class="hero-pet" src="assets/sprites/pet_idle.webp" alt="蓝宝">
             <h1 id="hero-title">欢迎蓝宝到家</h1>
-            <p class="sub">跟着走一遍：先认识它，再让它会聊天、还能看着你的 AI 干活</p>
+            <p class="sub">跟着走一遍：认识它 → 看看设置 → 让它会聊天 → 还能看着你的 AI 干活</p>
         </header>
 
         <!-- 第 0 步：起名 + 选性格 -->
@@ -82,20 +82,38 @@
                 <li><span class="g-icon">⌘</span><span><b>⌘⇧9</b> 显示 / 隐藏（Windows 是 Ctrl+Shift+9）</span></li>
             </ul>
 
-            <p class="field-label">还有一扇「设置…」窗口</p>
-            <p class="hint">右键蓝宝（或托盘菜单）→「设置…」：大小、跟随所有桌面、开机自启、自动勿扰、离开后睡着、切换模型、提示音、一键接入工具、聊天记录、检查更新，都收在这扇窗口里。</p>
-            <p class="hint">🔔 提示音：AI 开工 / 等你确认 / 干完了 / 出错、回复完、吃饭和睡觉时响一声；可以总开关、调音量，还能从 6 类 62 个音效里给每一类换音色（可试听）。勿扰时不响。</p>
-            <p class="hint">🌙 勿扰：勾上就整个藏起来（托盘图标旁会有小月亮）；全屏应用、玩游戏、锁屏时会自动勿扰，退出来就恢复。</p>
-
             <div class="row-actions">
                 <button id="btn-play-back" class="btn ghost">上一步</button>
                 <button id="btn-play-next" class="btn primary">下一步</button>
             </div>
         </section>
 
-        <!-- 第 2 步：填接口 -->
+        <!-- 第 2 步：设置窗口介绍 -->
+        <section id="step-settings" class="step" hidden>
+            <h2>② 设置窗口</h2>
+            <p class="sub">右键蓝宝（或菜单栏托盘）→「设置…」：原来一大串菜单设置，现在都收在这扇窗口里</p>
+
+            <ul class="settings-list">
+                <li><span class="set-name">外观</span><span class="set-desc">大小 75%–150%、跟随所有桌面、开机自启</span></li>
+                <li><span class="set-name">勿扰</span><span class="set-desc">勿扰模式、自动勿扰（全屏 / 游戏 / 锁屏）、离开后睡着</span></li>
+                <li><span class="set-name">提示音</span><span class="set-desc">总开关、音量，6 个场景换音色 + 试听</span></li>
+                <li><span class="set-name">AI 对话</span><span class="set-desc">切换模型、清空对话上下文</span></li>
+                <li><span class="set-name">AI 干活状态</span><span class="set-desc">联动、系统通知、一键接入工具、发送测试状态、复制接入配置</span></li>
+                <li><span class="set-name">工具</span><span class="set-desc">使用指南、管理记忆、聊天记录、桌宠向导、打开配置文件、检查更新</span></li>
+            </ul>
+
+            <p class="hint">🔔 提示音：AI 开工 / 等你确认 / 干完了 / 出错、回复完、吃饭睡觉时响一声；可开关、调音量、换音色，勿扰时不响。</p>
+            <p class="hint">🌙 勿扰：勾上就整个藏起来（托盘图标旁会有小月亮）；全屏应用、玩游戏、锁屏时会自动勿扰，退出来就恢复。</p>
+
+            <div class="row-actions">
+                <button id="btn-settings-back" class="btn ghost">上一步</button>
+                <button id="btn-settings-next" class="btn primary">下一步</button>
+            </div>
+        </section>
+
+        <!-- 第 3 步：填接口 -->
         <section id="step-api" class="step" hidden>
-            <h2>② 让蓝宝会聊天</h2>
+            <h2>③ 让蓝宝会聊天</h2>
             <p class="sub">填 DeepSeek 或任意 OpenAI 兼容接口；Key 只存在你本机</p>
             <label class="field">
                 <span>API 地址</span>
@@ -118,9 +136,9 @@
             </div>
         </section>
 
-        <!-- 第 2 步：AI 联动 -->
+        <!-- 第 4 步：AI 联动 -->
         <section id="step-hooks" class="step" hidden>
-            <h2>③ 让蓝宝看着 AI 干活</h2>
+            <h2>④ 让蓝宝看着 AI 干活</h2>
             <p class="sub">接上后，蓝宝会在这些工具开工 / 等你确认 / 出错时表演</p>
             <ul id="tool-list" class="tool-list"></ul>
             <button id="btn-hooks-all" class="btn line">一键全部接入</button>

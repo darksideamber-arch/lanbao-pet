@@ -140,3 +140,52 @@ test('「蓝宝怎么玩」是向导里独立的一页，并配了右侧工作�
     assert.ok(js.includes("show('play')"), '下一步要进这一页');
     assert.ok(html.includes('id="btn-play-next"'), '要有这一页自己的下一步');
 });
+
+test('「设置窗口」在向导里单独一页，接在「蓝宝怎么玩」之后', () => {
+    const html = read('setup.html');
+    const js = read('setup.js');
+
+    assert.ok(html.includes('id="step-settings"'), '要有独立的设置窗口页');
+    assert.ok(html.includes('② 设置窗口'), '设置页编号是 ②');
+    for (const keyword of ['外观', '勿扰', '提示音', 'AI 对话', 'AI 干活状态', '工具']) {
+        assert.ok(html.includes(`set-name">${keyword}`), `设置页里应列出「${keyword}」这一组`);
+    }
+    assert.ok(html.includes('btn-settings-back') && html.includes('btn-settings-next'), '要有自己的上一步 / 下一步');
+    assert.ok(js.includes("show('settings')"), '要能切到设置这一页');
+    assert.ok(js.includes("document.getElementById('step-settings')"), 'show() 要认这一页的 id');
+
+    assert.ok(html.indexOf('id="step-play"') < html.indexOf('id="step-settings"'), '排在「蓝宝怎么玩」之后');
+    assert.ok(html.indexOf('id="step-settings"') < html.indexOf('id="step-api"'), '排在「会聊天」之前');
+    assert.ok(html.includes('③ 让蓝宝会聊天') && html.includes('④ 让蓝宝看着 AI 干活'), '后面的编号要顺延');
+});
+
+test('向导换页回到顶部，第二步起不显示大图 hero（否则内容放不下）', () => {
+    const js = read('setup.js');
+    const css = read('setup.css');
+
+    assert.ok(js.includes('window.scrollTo(0, 0)'), '换页要拉回顶部');
+    assert.ok(js.includes('document.documentElement.dataset.step = step'), '要标记当前在哪一步');
+    assert.match(css, /html:not\(\[data-step="welcome"\]\) \.hero\s*\{[^}]*display:\s*none/, '非欢迎页隐藏 hero');
+});
+
+test('向导的 Key 留空不覆盖已保存的 Key；测试连接也用已存的 Key', () => {
+    const main = read('main.js');
+
+    assert.ok(main.includes('if (apiKey) data.apiKey = apiKey;'), '留空时不要覆盖 apiKey');
+    assert.ok(!main.includes('        data.apiKey = apiKey;\n        data.apiModel = apiModel;'), '别再无脑把 apiKey 写成输入值');
+    assert.ok(main.includes('留空就试着用已经保存的 Key'), '测试连接要能用已存的 Key');
+});
+
+test('选不同性格时，顶部蓝宝形象也跟着换（和桌宠同一套精灵图）', () => {
+    const js = read('setup.js');
+    const html = read('setup.html');
+
+    assert.ok(js.includes('PERSONA_SPRITES'), '要有性格 → 精灵图的映射');
+    assert.ok(js.includes('updateHeroPet'), '点性格卡片时要换图');
+    assert.ok(js.includes('class="hero-pet"') || html.includes('class="hero-pet"'), '要有顶部那只蓝宝');
+
+    for (const sprite of ['pet_idle.webp', 'pet_caishen.webp', 'horse_idle.webp', 'pet_zhenhuan.webp']) {
+        assert.ok(js.includes(sprite), `映射里应有 ${sprite}`);
+        assert.ok(fs.existsSync(path.join(ROOT, 'assets/sprites', sprite)), `缺精灵图 ${sprite}`);
+    }
+});

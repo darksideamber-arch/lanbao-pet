@@ -7,6 +7,7 @@ const api = window.electronAPI;
 const els = {
     welcome: document.getElementById('step-welcome'),
     play: document.getElementById('step-play'),
+    settings: document.getElementById('step-settings'),
     apiStep: document.getElementById('step-api'),
     hooks: document.getElementById('step-hooks'),
     base: document.getElementById('api-base'),
@@ -17,7 +18,8 @@ const els = {
     hooksAll: document.getElementById('btn-hooks-all'),
     petName: document.getElementById('pet-name'),
     personaList: document.getElementById('persona-list'),
-    heroTitle: document.getElementById('hero-title')
+    heroTitle: document.getElementById('hero-title'),
+    heroPet: document.querySelector('.hero-pet')
 };
 
 // 四种性格 = 四套形态，和主进程 personas.js / 渲染层 forms.mjs 一一对应
@@ -30,11 +32,30 @@ const PERSONAS = [
 
 let selectedForm = 'lanbao';
 
+// 顶部那只蓝宝跟着选的性格换图（和桌宠本体同一套精灵图）
+const PERSONA_SPRITES = {
+    lanbao: 'assets/sprites/pet_idle.webp',
+    caishen: 'assets/sprites/pet_caishen.webp',
+    niuma: 'assets/sprites/horse_idle.webp',
+    zhenhuan: 'assets/sprites/pet_zhenhuan.webp'
+};
+
+function updateHeroPet() {
+    if (!els.heroPet) return;
+    els.heroPet.src = PERSONA_SPRITES[selectedForm] || PERSONA_SPRITES.lanbao;
+    const persona = PERSONAS.find((item) => item.id === selectedForm);
+    if (persona) els.heroPet.alt = persona.name;
+}
+
 function show(step) {
     els.welcome.hidden = step !== 'welcome';
     els.play.hidden = step !== 'play';
+    els.settings.hidden = step !== 'settings';
     els.apiStep.hidden = step !== 'api';
     els.hooks.hidden = step !== 'hooks';
+    // 除了第一步，不显示上面那块大图 hero：给内容腾出高度，也不用滚
+    document.documentElement.dataset.step = step;
+    window.scrollTo(0, 0);
 }
 
 function setResult(text, ok) {
@@ -97,9 +118,12 @@ function renderPersonas() {
             [...els.personaList.children].forEach((child) => {
                 child.classList.toggle('selected', child === card);
             });
+            updateHeroPet();
         });
         els.personaList.appendChild(card);
     }
+
+    updateHeroPet();
 }
 
 async function saveProfile() {
@@ -221,8 +245,10 @@ async function init() {
         await finish();
     });
     document.getElementById('btn-play-back').addEventListener('click', () => show('welcome'));
-    document.getElementById('btn-play-next').addEventListener('click', () => show('api'));
-    document.getElementById('btn-api-back').addEventListener('click', () => show('play'));
+    document.getElementById('btn-play-next').addEventListener('click', () => show('settings'));
+    document.getElementById('btn-settings-back').addEventListener('click', () => show('play'));
+    document.getElementById('btn-settings-next').addEventListener('click', () => show('api'));
+    document.getElementById('btn-api-back').addEventListener('click', () => show('settings'));
 
     document.getElementById('btn-test').addEventListener('click', async () => {
         setResult('正在测试…');

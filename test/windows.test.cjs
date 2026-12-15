@@ -65,8 +65,8 @@ test('勿扰 = 整个隐藏；自动勿扰接上全屏 / 游戏 / 锁屏', () =>
     assert.ok(main.includes('autoDndMonitor.start()'), '要启动自动勿扰监控');
     assert.ok(main.includes('autoDoNotDisturb'), '要有自动勿扰开关');
 
-    const menus = read('menus.js');
-    assert.ok(menus.includes('toggleAutoDoNotDisturb'), '菜单里要有自动勿扰开关');
+    const settingsHtml = read('settings.html');
+    assert.ok(settingsHtml.includes('id="chk-autoDoNotDisturb"'), '自动勿扰开关在设置窗口里');
 });
 
 test('勿扰时给「发送测试状态」开例外', () => {

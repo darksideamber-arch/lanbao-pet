@@ -383,3 +383,36 @@ h2 {
     background: var(--surface);
     border: 1px solid var(--hairline);
 }
+
+/* 第 2 步之后不显示 hero（大图 + 欢迎语），把高度让给内容 */
+html:not([data-step="welcome"]) .hero {
+    display: none;
+}
+
+/* 「设置窗口」页：六个分组一览 */
+.settings-list {
+    list-style: none;
+    margin: 10px 0 8px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.settings-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.set-name {
+    flex: 0 0 78px;
+    font-weight: 600;
+}
+
+.set-desc {
+    flex: 1;
+    color: var(--ink-2);
+}
