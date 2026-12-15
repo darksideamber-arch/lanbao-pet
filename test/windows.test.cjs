@@ -140,7 +140,7 @@ test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响'
     assert.equal((pet.match(/playSound\('action'\)/g) || []).length, 2, '只剩吃饭和睡觉两处');
     const tapBlock = pet.slice(pet.indexOf('export function handlePetTap'), pet.indexOf('export function startSpiritLoop'));
     const heartBlock = pet.slice(pet.indexOf('export function handleHeartClick'), pet.indexOf('// 轻点身体 = 摸头'));
-    assert.ok(!tapBlock.includes('playSound'), '摸头不响');
+    assert.ok(tapBlock.includes("playSound('tap')"), '点一下蓝宝要响 tap 音效');
     assert.ok(!heartBlock.includes('playSound'), '点爱心不响');
     assert.ok(sounds.includes('settings.doNotDisturb'), '勿扰不响');
     assert.ok(sounds.includes('state.isSleeping'), '睡觉不响');

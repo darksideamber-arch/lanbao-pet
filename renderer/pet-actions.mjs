@@ -228,6 +228,7 @@ export function handlePetTap() {
 
     playPatMotion();
     petOnce(workTapLine());
+    playSound('tap');
 }
 
 export function startSpiritLoop() {
