@@ -58,3 +58,14 @@ test('设置默认带提示音；音量会被夹到 0–1', () => {
     assert.equal(normalizeSettings({ soundEnabled: false }).soundEnabled, false);
     assert.equal(normalizeSettings({}).soundEnabled, true);
 });
+
+test('播放中的 Audio 要一直有人引用着，防止被 GC 半路收走', () => {
+    const sounds = fs.readFileSync(path.join(ROOT, 'renderer/sounds.mjs'), 'utf8');
+    const settingsWindow = fs.readFileSync(path.join(ROOT, 'settings-window.js'), 'utf8');
+
+    assert.ok(sounds.includes('keepAlive('), '提示音要留引用');
+    assert.ok(sounds.includes('playingAudio'), '播放中的 Audio 放进 Set');
+    assert.ok(sounds.includes("addEventListener('ended'"), '播完再放掉引用');
+    assert.ok(settingsWindow.includes('let previewAudio'), '试听也要留引用');
+    assert.ok(settingsWindow.includes('previewAudio.pause()'), '新的试听先停掉上一个');
+});

@@ -98,11 +98,21 @@ function soundPreviewUrl(categoryId, file) {
     return `assets/sounds/${categoryId}/${encodeURIComponent(file)}`;
 }
 
-// 试听：用当前滑杆的音量放一下，方便边调边听
+// 试听：用当前滑杆的音量放一下，方便边调边听。
+// 要留一个引用：不然 Chromium 的 GC 可能在播放途中把它收走，试听会被掐断。
+let previewAudio = null;
+
 function previewSound(categoryId, file) {
     if (!file) return;
     try {
+        if (previewAudio) {
+            try { previewAudio.pause(); } catch {}
+            previewAudio = null;
+        }
         const audio = new Audio(soundPreviewUrl(categoryId, file));
+        previewAudio = audio;
+        audio.addEventListener('ended', () => { if (previewAudio === audio) previewAudio = null; });
+        audio.addEventListener('error', () => { if (previewAudio === audio) previewAudio = null; });
         audio.volume = Math.min(1, Math.max(0, Number(els.soundVolume.value) / 100));
         const played = audio.play();
         if (played && typeof played.catch === 'function') played.catch(() => {});
