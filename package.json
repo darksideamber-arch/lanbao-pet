@@ -1,6 +1,6 @@
 {
   "name": "lanbao-pet",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "description": "蓝宝桌面宠物（联网AI、本地记忆，支持财神爷 / 牛马 / 甄嬛传形态切换，带托盘、在场感知与拖拽物理）",
   "main": "main.js",
   "scripts": {
