@@ -11,7 +11,7 @@
         <header class="hero">
             <img class="hero-pet" src="assets/sprites/pet_idle.webp" alt="蓝宝">
             <h1 id="hero-title">欢迎蓝宝到家</h1>
-            <p class="sub">三步，让蓝宝会聊天、还能看着你的 AI 干活</p>
+            <p class="sub">跟着走一遍：先认识它，再让它会聊天、还能看着你的 AI 干活</p>
         </header>
 
         <!-- 第 0 步：起名 + 选性格 -->
@@ -22,20 +22,75 @@
             </label>
             <p class="field-label">选一种性格</p>
             <div id="persona-list" class="persona-list"></div>
-            <ul class="gestures">
-                <li><span class="g-icon">💬</span><span>点它一下，跟它聊天</span></li>
-                <li><span class="g-icon">🖐</span><span>按住拖到屏幕任意角落</span></li>
-                <li><span class="g-icon">📋</span><span>AI 干活时头顶会亮工作牌</span></li>
-            </ul>
             <div class="row-actions">
                 <button id="btn-start" class="btn primary">下一步</button>
                 <button id="btn-skip" class="btn ghost">先不用，只当桌宠</button>
             </div>
         </section>
 
-        <!-- 第 1 步：填接口 -->
+        <!-- 第 1 步：蓝宝怎么玩（含右侧小按钮） -->
+        <section id="step-play" class="step" hidden>
+            <h2>① 蓝宝怎么玩</h2>
+            <p class="sub">鼠标移到蓝宝身上，右侧会冒出这排小按钮——先把它们认全</p>
+
+            <div class="play-layout">
+                <ul class="side-buttons">
+                    <li>
+                        <span class="s-btn s-heart">❤️</span>
+                        <span class="s-text"><b>爱心</b>：点它，蓝宝说一句话、撒个娇</span>
+                    </li>
+                    <li>
+                        <span class="s-btn s-bar"><i></i></span>
+                        <span class="s-text"><b>精力条</b>：它的“电量”，掉光了会自己睡着</span>
+                    </li>
+                    <li>
+                        <span class="s-btn">💤</span>
+                        <span class="s-text"><b>小憩</b>：让它睡一会儿，精力慢慢回满</span>
+                    </li>
+                    <li>
+                        <span class="s-btn">🍱</span>
+                        <span class="s-text"><b>干饭</b>：喂它一口，精力 +5</span>
+                    </li>
+                    <li>
+                        <span class="s-btn">🎭</span>
+                        <span class="s-text"><b>变身</b>：在蓝宝 / 财神爷 / 牛马 / 甄嬛传之间切换</span>
+                    </li>
+                    <li>
+                        <span class="s-btn">📋</span>
+                        <span class="s-text"><b>AI 干活状态</b>：点一下播报进度，右键收起 / 展开工作牌</span>
+                    </li>
+                </ul>
+                <div class="play-side" aria-hidden="true">
+                    <div class="mock-panel">
+                        <div class="mock-heart">❤️</div>
+                        <div class="mock-bar"><i></i></div>
+                        <div class="mock-btn">💤</div>
+                        <div class="mock-btn">🍱</div>
+                        <div class="mock-btn">🎭</div>
+                        <div class="mock-btn">📋</div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="field-label">还有这些手势</p>
+            <ul class="gestures gestures-quick">
+                <li><span class="g-icon">💬</span><span><b>点一下它</b>：摸摸头，说一句</span></li>
+                <li><span class="g-icon">⌨️</span><span><b>在输入框打字</b>：聊天，回车发送</span></li>
+                <li><span class="g-icon">🖐</span><span><b>按住拖</b>：放任意角落，松手滑行、贴边</span></li>
+                <li><span class="g-icon">🖱</span><span><b>右键</b>：变身、大小、勿扰、记忆、AI 联动</span></li>
+                <li><span class="g-icon">📋</span><span><b>AI 干活时</b>头顶会亮工作牌</span></li>
+                <li><span class="g-icon">⌘</span><span><b>⌘⇧9</b> 显示 / 隐藏（Windows 是 Ctrl+Shift+9）</span></li>
+            </ul>
+
+            <div class="row-actions">
+                <button id="btn-play-back" class="btn ghost">上一步</button>
+                <button id="btn-play-next" class="btn primary">下一步</button>
+            </div>
+        </section>
+
+        <!-- 第 2 步：填接口 -->
         <section id="step-api" class="step" hidden>
-            <h2>① 让蓝宝会聊天</h2>
+            <h2>② 让蓝宝会聊天</h2>
             <p class="sub">填 DeepSeek 或任意 OpenAI 兼容接口；Key 只存在你本机</p>
             <label class="field">
                 <span>API 地址</span>
@@ -59,12 +114,24 @@
 
         <!-- 第 2 步：AI 联动 -->
         <section id="step-hooks" class="step" hidden>
-            <h2>② 让蓝宝看着 AI 干活</h2>
+            <h2>③ 让蓝宝看着 AI 干活</h2>
             <p class="sub">接上后，蓝宝会在这些工具开工 / 等你确认 / 出错时表演</p>
             <ul id="tool-list" class="tool-list"></ul>
             <button id="btn-hooks-all" class="btn line">一键全部接入</button>
             <p class="hint">Codex 首次运行要在终端里按一次「Trust all and continue」，之后就不用管了。</p>
+
+            <p class="field-label">工作牌怎么看</p>
+            <ul class="legend">
+                <li><span class="dot working"></span>绿 = 正在干活</li>
+                <li><span class="dot waiting"></span>橙 = 等你确认</li>
+                <li><span class="dot error"></span>红 = 出错了</li>
+                <li><span class="dot done"></span>蓝 = 干完了</li>
+            </ul>
+            <p class="hint">「等你确认」那行点「去确认 ›」会切到对应窗口；× 只是暂时收起，来新任务会自己再出现。</p>
+            <p class="hint">聊完想让它记住点事：说「记住：xxx」长期记住，说「忘记：xxx」删掉（冒号必须有）。</p>
+
             <div class="row-actions">
+                <button id="btn-guide" class="btn ghost">查看完整使用指南</button>
                 <button id="btn-hooks-back" class="btn ghost">上一步</button>
                 <button id="btn-finish" class="btn primary">完成，开始玩</button>
             </div>

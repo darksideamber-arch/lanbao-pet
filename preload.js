@@ -27,7 +27,8 @@ const invokeChannels = new Set([
     'setup-test-connection',
     'setup-detect-tools',
     'setup-install-tool',
-    'setup-finish'
+    'setup-finish',
+    'setup-open-guide'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([

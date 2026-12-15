@@ -10,7 +10,7 @@
 - Windows：双击 exe 运行
 
 **3. 配置**（首次启动自动弹向导，跟着点就行）
-- 给它起名、选性格 → 填 API Key（带「测试连接」按钮）→ 一键接入你的 AI 工具
+- 给它起名、选性格 → 认识右侧按钮 → 填 API Key（带「测试连接」按钮）→ 一键接入你的 AI 工具
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「重新配置 / 首次设置向导」
 
 > 详细说明：App 内「右键蓝宝 → 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)

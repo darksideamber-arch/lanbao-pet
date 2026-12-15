@@ -6,6 +6,7 @@ const api = window.electronAPI;
 
 const els = {
     welcome: document.getElementById('step-welcome'),
+    play: document.getElementById('step-play'),
     apiStep: document.getElementById('step-api'),
     hooks: document.getElementById('step-hooks'),
     base: document.getElementById('api-base'),
@@ -31,6 +32,7 @@ let selectedForm = 'lanbao';
 
 function show(step) {
     els.welcome.hidden = step !== 'welcome';
+    els.play.hidden = step !== 'play';
     els.apiStep.hidden = step !== 'api';
     els.hooks.hidden = step !== 'hooks';
 }
@@ -212,13 +214,15 @@ async function init() {
 
     document.getElementById('btn-start').addEventListener('click', async () => {
         await saveProfile();
-        show('api');
+        show('play');
     });
     document.getElementById('btn-skip').addEventListener('click', async () => {
         await saveProfile();
         await finish();
     });
-    document.getElementById('btn-api-back').addEventListener('click', () => show('welcome'));
+    document.getElementById('btn-play-back').addEventListener('click', () => show('welcome'));
+    document.getElementById('btn-play-next').addEventListener('click', () => show('api'));
+    document.getElementById('btn-api-back').addEventListener('click', () => show('play'));
 
     document.getElementById('btn-test').addEventListener('click', async () => {
         setResult('正在测试…');
@@ -246,6 +250,13 @@ async function init() {
 
     document.getElementById('btn-hooks-back').addEventListener('click', () => show('api'));
     document.getElementById('btn-finish').addEventListener('click', finish);
+    document.getElementById('btn-guide').addEventListener('click', async () => {
+        try {
+            await api.invoke('setup-open-guide');
+        } catch (error) {
+            console.error('打开指南失败:', error);
+        }
+    });
     els.hooksAll.addEventListener('click', installAll);
 }
 

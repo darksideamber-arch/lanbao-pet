@@ -412,6 +412,12 @@ function registerSetupIpc() {
         settings = saveSettings({ setupCompleted: true });
         return { ok: true };
     });
+
+    // 向导里点「查看完整使用指南」：不关闭向导，另开一个指南窗口
+    ipcMain.handle('setup-open-guide', () => {
+        openGuideWindow();
+        return { ok: true };
+    });
 }
 
 function focusWorkTool({ source = '' } = {}) {

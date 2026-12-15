@@ -97,3 +97,45 @@ test('使用指南覆盖了新手最容易卡住的三件事', () => {
         assert.ok(guide.includes(keyword), `指南应提到「${keyword}」`);
     }
 });
+
+test('向导里带上了使用方法和说明', () => {
+    const html = read('setup.html');
+    for (const keyword of ['蓝宝怎么玩', '点一下它', '输入框', '按住拖', '右键', '工作牌', '去确认', '记住：', '忘记：']) {
+        assert.ok(html.includes(keyword), `向导里应出现「${keyword}」`);
+    }
+});
+
+test('向导里能打开完整使用指南', () => {
+    const preload = read('preload.js');
+    const main = read('main.js');
+    const js = read('setup.js');
+    const html = read('setup.html');
+    assert.ok(html.includes('id="btn-guide"'), '要有查看指南按钮');
+    assert.ok(preload.includes("'setup-open-guide'"), 'preload 要放行 setup-open-guide');
+    assert.ok(main.includes("ipcMain.handle('setup-open-guide'"), '主进程要处理 setup-open-guide');
+    assert.ok(js.includes("'setup-open-guide'"), 'setup.js 要调用 setup-open-guide');
+});
+
+test('内置指南的 CSP 允许内联样式和本地图片（否则整页样式失效）', () => {
+    const guide = read('guide.html');
+    assert.match(guide, /style-src[^"]*'unsafe-inline'/,
+        'guide.html 用了内联 <style>，CSP 必须放行 unsafe-inline');
+    assert.match(guide, /img-src[^"]*(data:|file:)/, '图片走本地文件，CSP 要放行');
+});
+
+test('「蓝宝怎么玩」是向导里独立的一页，并配了右侧工作栏按钮的图标', () => {
+    const html = read('setup.html');
+    const js = read('setup.js');
+
+    assert.ok(html.includes('id="step-play"'), '要有独立的一页');
+    assert.ok(html.includes('蓝宝怎么玩'), '标题要有');
+    for (const keyword of ['小憩', '干饭', '变身', 'AI 干活状态', '精力']) {
+        assert.ok(html.includes(keyword), `应说明右侧按钮「${keyword}」`);
+    }
+    for (const emoji of ['💤', '🍱', '🎭', '📋', '❤️']) {
+        assert.ok(html.includes(emoji), `要配上按钮图标 ${emoji}`);
+    }
+    assert.ok(js.includes("document.getElementById('step-play')"), 'show() 要能切到这一页');
+    assert.ok(js.includes("show('play')"), '下一步要进这一页');
+    assert.ok(html.includes('id="btn-play-next"'), '要有这一页自己的下一步');
+});

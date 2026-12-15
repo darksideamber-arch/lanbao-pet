@@ -31,10 +31,9 @@ html, body {
 }
 
 body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
     padding: 24px;
+    overflow-y: auto;
     -webkit-user-select: none;
     user-select: none;
 }
@@ -44,14 +43,15 @@ body {
     max-width: 460px;
     border: 1px solid var(--hairline);
     border-radius: 20px;
-    padding: 28px 28px 24px;
+    padding: 24px 28px 22px;
     background: var(--surface);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    margin: 0 auto;
 }
 
 .hero {
     text-align: center;
-    margin-bottom: 18px;
+    margin-bottom: 12px;
 }
 
 .hero-pet {
@@ -81,7 +81,7 @@ h2 {
 }
 
 .field-label {
-    margin: 16px 0 8px;
+    margin: 10px 0 6px;
     font-size: 12px;
     font-weight: 600;
     color: var(--ink-2);
@@ -190,7 +190,7 @@ h2 {
     display: flex;
     gap: 10px;
     justify-content: flex-end;
-    margin-top: 18px;
+    margin-top: 10px;
 }
 
 .result {
@@ -244,4 +244,142 @@ h2 {
     font-size: 11.5px;
     color: var(--ink-2);
     line-height: 1.5;
+}
+
+.legend {
+    list-style: none;
+    margin: 8px 0 6px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12.5px;
+}
+
+.legend li {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink-1);
+}
+
+.legend .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.legend .dot.working { background: #34c759; }
+.legend .dot.waiting { background: #ff9500; }
+.legend .dot.error { background: #ff3b30; }
+.legend .dot.done { background: #007AFF; }
+
+.gestures-quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+    margin: 4px 0 6px;
+}
+
+.gestures-quick li { font-size: 12px; line-height: 1.45; align-items: flex-start; }
+.gestures-quick .g-icon { font-size: 15px; width: 20px; }
+
+.gestures-quick b { font-weight: 600; }
+
+/* 「蓝宝怎么玩」页：左侧按钮说明 + 右侧还原真实侧栏 */
+.play-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin: 4px 0 0;
+}
+
+.side-buttons {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.side-buttons li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.side-buttons .s-text {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-1);
+}
+
+.side-buttons .s-text b { font-weight: 700; }
+
+.side-buttons .s-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+}
+
+.side-buttons .s-btn.s-heart { color: #ff3b30; }
+.side-buttons .s-btn.s-bar { padding: 0; }
+.side-buttons .s-btn.s-bar i {
+    display: block;
+    width: 5px;
+    height: 16px;
+    border-radius: 3px;
+    background: linear-gradient(to top, #ff9500 0 65%, #e5e5ea 65% 100%);
+}
+
+.play-side { flex-shrink: 0; padding-top: 4px; }
+
+/* 还原真实右侧栏：一颗心 + 竖精力条 + 四个圆按钮 */
+.mock-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 8px;
+    border-radius: 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+}
+
+.mock-panel .mock-heart { font-size: 16px; }
+.mock-panel .mock-bar {
+    width: 5px;
+    height: 34px;
+    border-radius: 3px;
+    background: #e5e5ea;
+    overflow: hidden;
+    position: relative;
+}
+.mock-panel .mock-bar i {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 62%;
+    background: #ff9500;
+    border-radius: 3px;
+}
+.mock-panel .mock-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
 }
