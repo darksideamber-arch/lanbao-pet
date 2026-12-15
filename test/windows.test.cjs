@@ -182,3 +182,12 @@ test('形态不自动切换：只有手动「变身」才换', () => {
     assert.ok(switcher.includes('switchForm(nextFormId('), 'cycleForm 走手动轮换');
     assert.ok(switcher.includes('export function adoptFormSetting'), '设置里改性格还是能换形态');
 });
+
+test('回复逐字上屏要追加进最后一个块，别把第一个字挤到单独一行', () => {
+    const ui = read('renderer/ui.mjs');
+
+    assert.ok(ui.includes('function appendTypedDelta'), '要有把增量追加进块内的辅助函数');
+    assert.ok(ui.includes('appendTypedDelta(delta)'), 'showBubble 的增量要走这个函数');
+    assert.ok(!ui.includes('bubbleContent.appendChild(document.createTextNode(delta))'), '不能再直接把文本节点挂到 #bubble-content 下（会换行）');
+    assert.ok(ui.includes("target.tagName === 'PRE'") && ui.includes("target.tagName === 'UL'"), '要处理 pre / 列表这类块级容器');
+});

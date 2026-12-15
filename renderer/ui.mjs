@@ -129,6 +129,28 @@ function renderMarkdown(text) {
     return blocks.join('');
 }
 
+// 逐字上屏时，把新增的字追加到最后一个块级元素内部，而不是直接挂到 #bubble-content 下。
+// 否则第一帧把「你」包在 <p> 里，后面的字会变成 <p> 外面的兄弟文本节点，被挤到下一行
+// （蓝宝回复第一个字单独一行、后面的字另起一行，就是这个原因）。
+function appendTypedDelta(text) {
+    const last = bubbleContent.lastElementChild;
+    let target = last;
+
+    if (target && target.tagName === 'PRE') {
+        target = target.querySelector('code') || target;
+    }
+    if (target && (target.tagName === 'UL' || target.tagName === 'OL')) {
+        target = target.lastElementChild || target;
+    }
+
+    const canHoldText = target && ['P', 'LI', 'CODE', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'SPAN', 'STRONG', 'EM'].includes(target.tagName);
+    if (canHoldText) {
+        target.appendChild(document.createTextNode(text));
+    } else {
+        bubbleContent.appendChild(document.createTextNode(text));
+    }
+}
+
 // 思考中跟在台词后面的三个跳动小点
 function createThinkingDots() {
     const dots = document.createElement('span');
@@ -366,7 +388,7 @@ export function showBubble(text, duration = null, options = {}) {
 
     if (delta) {
         // 只追加新出现的字，长回复逐字上屏时省掉每 30ms 一次的全量重建
-        bubbleContent.appendChild(document.createTextNode(delta));
+        appendTypedDelta(delta);
     } else {
         bubbleContent.innerHTML = renderMarkdown(plainText);
     }

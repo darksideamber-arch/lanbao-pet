@@ -145,7 +145,8 @@ test('ui.mjs 真的走增量渲染，且打字期间高度不每帧测量', () =
     const source = readProjectFile('renderer/ui.mjs');
 
     assert.ok(source.includes("from './bubble-text.mjs'"), '要引入增量判断');
-    assert.ok(source.includes('createTextNode(delta)'), '纯追加时只插文本节点');
+    assert.ok(source.includes('appendTypedDelta(delta)'), '纯追加时把新字插进最后一个块（不是直接挂到 #bubble-content 下）');
+    assert.ok(source.includes('createTextNode(text)'), '追加的仍是文本节点');
     assert.ok(source.includes('scheduleTypingHeight'), '打字期间高度要节流');
     assert.match(source, /setTimeout\(\(\) => \{[\s\S]*?syncWindowHeight\(\);[\s\S]*?\}, 150\)/, '节流窗口应为 150ms');
 });
