@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.4-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.4-x64.dmg`
-- Windows：`lanbao-pet-2.5.4-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.4-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.5-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.5-x64.dmg`
+- Windows：`lanbao-pet-2.5.5-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.5-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,13 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.5 更新内容
+
+- 🎭 **「性格」和形态绑定**：向导里选的性格就是**默认形态** —— 它待得最久，自动变身在它和别的形态之间来回；不会再出现「形态是普通蓝宝，说话却是甄嬛传」
+- ⚙️ **设置 → 外观 → 性格**：四个形态（蓝宝猫喵 / 财神爷 / 牛马 / 甄嬛传）随时换，换完当前形态立刻跟过去
+- 🐛 修：改设置 / 重启后当前形态被拨回「性格」的错位；启动时也是先读设置、再按性格摆对精灵图
+- ✏️ 聊天输入框描边 1px → 1.5px
 
 ## v2.5.4 更新内容
 
