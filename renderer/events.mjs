@@ -20,10 +20,10 @@ import {
     startSpiritLoop
 } from './pet-actions.mjs';
 import { applyPresence } from './presence.mjs';
-import { cycleForm, startFormSwitcher } from './form-switcher.mjs';
+import { adoptFormSetting, cycleForm, startFormSwitcher } from './form-switcher.mjs';
 import { startIdleMotion } from './motion.mjs';
 import { applySettings } from './settings.mjs';
-import { getActiveForm, personalize } from './state.mjs';
+import { getActiveForm, personalize, state } from './state.mjs';
 import { blurInitialInput, bindUiShellEvents } from './ui-shell-events.mjs';
 import { captureWindowBaseline, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
 import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
@@ -80,7 +80,12 @@ function bindIpcEvents() {
         notePresenceForWork(presence);
     });
     ipcRenderer.on('drag-motion', handleDragMotion);
-    ipcRenderer.on('settings-changed', applySettings);
+    ipcRenderer.on('settings-changed', (payload) => {
+        const previousPetForm = state.settings.petForm;
+        applySettings(payload);
+        // 在设置窗口 / 向导里换了「性格」：把形态也切过去，别让说话味道和样子对不上
+        if (state.settings.petForm !== previousPetForm) adoptFormSetting(state.settings.petForm);
+    });
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('work-announcement', applyWorkAnnouncement);
     ipcRenderer.on('context-action', ({ action } = {}) => {
@@ -117,12 +122,13 @@ function initializeStatefulUi() {
     showBubble(personalize(getActiveForm().lines.hello));
 }
 
-export function initializeRenderer() {
+export async function initializeRenderer() {
     bindGlobalEvents();
     bindElementEvents();
     initWorkDisplayButton();
     bindIpcEvents();
-    loadInitialState();
+    // 先把设置读回来（其中「性格」决定初始形态），再让 form-switcher 按它把界面摆对
+    await loadInitialState();
     captureWindowBaseline();
     startFormSwitcher();
     startIdleMotion();

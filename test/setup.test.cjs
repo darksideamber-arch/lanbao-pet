@@ -189,3 +189,15 @@ test('选不同性格时，顶部蓝宝形象也跟着换（和桌宠同一套�
         assert.ok(fs.existsSync(path.join(ROOT, 'assets/sprites', sprite)), `缺精灵图 ${sprite}`);
     }
 });
+
+test('改设置不会把当前形态拨回「性格」；启动时先读设置再摆初始形态', () => {
+    const settings = read('renderer/settings.mjs');
+    const events = read('renderer/events.mjs');
+    const switcher = read('renderer/form-switcher.mjs');
+
+    assert.ok(settings.includes('initialFormSeeded'), 'petForm 只在启动加载时当一次初始形态');
+    assert.ok(settings.includes('state.settings.petForm = incoming.petForm'), '要把性格记下来');
+    assert.ok(events.includes('await loadInitialState()'), '先读完设置，再让 form-switcher 摆形态');
+    assert.ok(events.includes('adoptFormSetting(state.settings.petForm)'), '设置里换了性格要跟着换形态');
+    assert.ok(switcher.includes('export function adoptFormSetting'), '要有 adoptFormSetting');
+});

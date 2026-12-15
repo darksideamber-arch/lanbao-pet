@@ -2,6 +2,10 @@
 import { state } from './state.mjs';
 import { isFormId } from './forms.mjs';
 
+// 「性格」只在页面加载后的第一次设置里定初始形态。之后任何设置变化（音量、勿扰…）
+// 都不能把已经变过身的当前形态悄悄拨回 petForm。
+let initialFormSeeded = false;
+
 // 主进程传来的东西不一定是可信形状，逐项收进来
 export function applySettings(nextSettings) {
     const incoming = nextSettings && typeof nextSettings === 'object' ? nextSettings : {};
@@ -14,9 +18,13 @@ export function applySettings(nextSettings) {
         state.settings.petName = petName.slice(0, 12);
     }
 
-    // 性格 = 初始形态；只在是合法形态时切换，避免脏数据把蓝宝切没了
+    // 性格 = 初始形态：记下来；只有第一次（启动加载）才拿它当当前形态
     if (isFormId(incoming.petForm)) {
-        state.currentForm = incoming.petForm;
+        state.settings.petForm = incoming.petForm;
+        if (!initialFormSeeded) {
+            initialFormSeeded = true;
+            state.currentForm = incoming.petForm;
+        }
     }
 
     // 提示音：开关、音量、每个类别选的音色

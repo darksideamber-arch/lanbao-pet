@@ -78,6 +78,7 @@ export const state = {
     settings: {
         doNotDisturb: false,
         petName: '蓝宝',
+        petForm: 'lanbao',
         soundEnabled: true,
         soundVolume: 0.6,
         soundPicks: {}

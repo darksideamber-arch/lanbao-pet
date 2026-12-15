@@ -14,6 +14,7 @@ import {
     SPRITE_STATES,
     canSwitchFormAutomatically,
     getForm,
+    isFormId,
     listFormSpriteFiles,
     nextFormId,
     pickAutoSwitchTarget,
@@ -189,6 +190,15 @@ export function switchForm(formId, { manual = false } = {}) {
 // 侧栏“变身”按钮：蓝宝 → 财神爷 → 牛马 → 甄嬛传 → 蓝宝
 export function cycleForm() {
     return switchForm(nextFormId(targetFormId ?? state.currentForm), { manual: true });
+}
+
+// 设置里改了「性格」：直接把对应形态落到界面上（不播变身动画，也不锁死自动切换）
+export function adoptFormSetting(formId) {
+    if (!isFormId(formId)) return false;
+    applyForm(formId);
+    state.formPinned = false;
+    scheduleNextAutoStep(formId);
+    return true;
 }
 
 export function startFormSwitcher() {
