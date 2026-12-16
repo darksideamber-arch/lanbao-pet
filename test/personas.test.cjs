@@ -73,14 +73,17 @@ test('不传昵称时保持默认「蓝宝」', () => {
     assert.ok(prompt.includes('蓝宝猫喵'));
 });
 
-test('人设要求短回复、去 AI 味；牛马唯唯诺诺、蓝宝毒舌管家', () => {
+test('人设要求短回复、去 AI 味；牛马唯唯诺诺、蓝宝呆萌治愈管家', () => {
     const lanbao = buildSystemPrompt(getPersona('lanbao'), FRIDAY);
     const niuma = buildSystemPrompt(getPersona('niuma'), FRIDAY);
 
     assert.ok(lanbao.includes('1～2 句'), '要明确限制默认回复长度');
     assert.ok(lanbao.includes('不要有太重的 AI 味'));
     assert.ok(lanbao.includes('管家'), '蓝宝心里把自己当主人的管家');
-    assert.ok(lanbao.includes('毒舌'), '蓝宝要毒舌');
+    assert.ok(lanbao.includes('呆萌'), '蓝宝要呆萌');
+    assert.ok(lanbao.includes('治愈'), '蓝宝要治愈');
+    assert.ok(!lanbao.includes('毒舌'), '蓝宝不再毒舌');
+    assert.ok(!lanbao.includes('霸道'), '去掉霸道总裁');
 
     assert.ok(niuma.includes('唯唯诺诺'), '牛马要唯唯诺诺');
     assert.ok(niuma.includes('受气包'));

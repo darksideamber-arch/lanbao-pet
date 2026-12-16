@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.15-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.15-x64.dmg`
-- Windows：`lanbao-pet-2.5.15-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.15-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.16-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.16-x64.dmg`
+- Windows：`lanbao-pet-2.5.16-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.16-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,13 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.16 更新内容
+
+- 🐱 蓝宝猫喵人设调整：从「霸道大叔总裁 / 毒舌管家」改成 **呆萌、温柔、治愈的猫管家**
+  - 去掉毒舌和命令式语气，说话更自然、更像真人聊天
+  - 结尾只是偶尔带点「喵」做口癖，不再每句硬加
+- 同步更新了向导 / 设置里的性格描述、README / 使用说明，以及几句偏毒舌的台词
 
 ## v2.5.15 更新内容
 
