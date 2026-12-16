@@ -602,9 +602,8 @@ function applySettingsPatch(patch) {
         notifySettingsChanged();
     }
     if ('doNotDisturb' in patch) {
-        settings = saveSettings({ doNotDisturb: patch.doNotDisturb === true });
-        syncDndVisibility();
-        notifySettingsChanged();
+        // 和菜单里的模式单选同一套逻辑：勾上勿扰就退出待命，取消勿扰就回到正常
+        setMode(patch.doNotDisturb === true ? 'dnd' : 'normal');
     }
     if ('autoDoNotDisturb' in patch) {
         settings = saveSettings({ autoDoNotDisturb: patch.autoDoNotDisturb === true });
@@ -940,22 +939,36 @@ function showPet() {
     refreshTray();
 }
 
-function hidePet() {
-    const target = activeWindow();
-    if (!target) return;
+// 三种互斥的模式：正常（大蓝宝）/ 待命（可拖动小头像）/ 勿扰（隐藏，只留菜单栏图标）
+function setMode(mode) {
+    if (mode === 'dnd') {
+        standbyMode = false;
+        settings = saveSettings({ doNotDisturb: true });
+        syncDndVisibility();
+        notifySettingsChanged();
+        refreshTray();
+        return;
+    }
 
-    hiddenByDnd = false;
+    // normal / standby 都会先把勿扰关掉
+    settings = saveSettings({ doNotDisturb: false });
+
+    if (mode === 'standby') {
+        setStandbyMode(true);
+        notifySettingsChanged();
+        return;
+    }
+
     standbyMode = false;
-    target.hide();
-    refreshTray();
+    showPet();
+    syncDndVisibility(); // 如果自动勿扰还在（全屏），会重新藏好
+    notifySettingsChanged();
 }
 
 function togglePetVisibility() {
-    if (isPetVisible()) {
-        hidePet();
-    } else {
-        showPet();
-    }
+    // ⌘⇧9：正常模式 ↔ 待命模式
+    if (isPetVisible()) setMode('standby');
+    else setMode('normal');
 }
 
 // 窗口跟着缩放：保持底边（脚）和水平中心不动
@@ -1022,19 +1035,20 @@ function runWorkDemo() {
 
 function handleMenuAction(action, value) {
     switch (action) {
+        case ACTIONS.modeNormal:
+            setMode('normal');
+            break;
+        case ACTIONS.modeStandby:
+            setMode('standby');
+            break;
+        case ACTIONS.modeDnd:
+            setMode('dnd');
+            break;
         case ACTIONS.toggleVisibility:
             togglePetVisibility();
             break;
         case ACTIONS.cycleForm:
             sendToRenderer('context-action', { action });
-            break;
-        case ACTIONS.toggleStandby:
-            setStandbyMode(!standbyMode);
-            break;
-        case ACTIONS.toggleDoNotDisturb:
-            settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
-            syncDndVisibility();
-            notifySettingsChanged();
             break;
         case ACTIONS.toggleHookInstall: {
             const hookPath = resolveHookScriptPath();

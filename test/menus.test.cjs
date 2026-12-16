@@ -24,20 +24,16 @@ function checkedValues(item) {
     return item.submenu.filter((option) => option.checked).map((option) => option.value);
 }
 
-test('托盘只留最常用的几项：显示/隐藏、勿扰、设置、退出', () => {
+test('托盘只留最常用的几项：模式单选、设置、退出', () => {
     const settings = { ...DEFAULT_SETTINGS, doNotDisturb: true };
-    const items = byLabel(buildTrayTemplate(settings, { visible: false }));
+    const items = byLabel(buildTrayTemplate(settings));
 
-    assert.equal(items['显示蓝宝'].action, ACTIONS.toggleVisibility, '隐藏着的时候菜单项应该是“显示”');
-    assert.equal(items['隐藏蓝宝'], undefined);
-    assert.equal(items['显示蓝宝'].hint, '⌘⇧9');
-
-    assert.equal(items['勿扰模式'].type, 'checkbox');
+    assert.equal(items['勿扰模式'].type, 'radio');
     assert.equal(items['勿扰模式'].checked, true);
-    assert.equal(items['勿扰模式'].action, ACTIONS.toggleDoNotDisturb);
-
+    assert.equal(items['勿扰模式'].action, ACTIONS.modeDnd);
     assert.equal(items['设置…'].action, ACTIONS.openSettings);
     assert.equal(items['退出蓝宝'].action, ACTIONS.quit);
+    assert.equal(items['隐藏蓝宝'], undefined, '不再有单独的显示/隐藏菜单项');
 
     // 其余设置都搬去设置窗口，托盘里不再摊开一大串
     for (const label of ['大小', '离开后睡着', '跟随所有桌面', '自动勿扰',
@@ -47,28 +43,42 @@ test('托盘只留最常用的几项：显示/隐藏、勿扰、设置、退出'
     }
 });
 
-test('the visibility label flips with visibility', () => {
-    const visible = byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { visible: true }));
-    assert.equal(visible['隐藏蓝宝'].action, ACTIONS.toggleVisibility);
-    assert.equal(visible['显示蓝宝'], undefined);
+test('三种模式互斥：正常 / 待命 / 勿扰 永远只勾一个', () => {
+    const checked = (settings, options = {}) => {
+        const items = byLabel(buildTrayTemplate(settings, options));
+        return ['正常模式', '待命模式', '勿扰模式'].filter((label) => items[label].checked);
+    };
+
+    assert.deepEqual(checked({ ...DEFAULT_SETTINGS }), ['正常模式']);
+    assert.deepEqual(checked({ ...DEFAULT_SETTINGS, doNotDisturb: true }), ['勿扰模式']);
+    assert.deepEqual(checked({ ...DEFAULT_SETTINGS }, { standby: true }), ['待命模式']);
+    assert.deepEqual(
+        checked({ ...DEFAULT_SETTINGS, doNotDisturb: true }, { standby: true }),
+        ['勿扰模式'],
+        '万一两个状态同时开着，也只亮一个（勿扰优先）'
+    );
+
+    const items = byLabel(buildTrayTemplate(DEFAULT_SETTINGS));
+    for (const label of ['正常模式', '待命模式', '勿扰模式']) {
+        assert.equal(items[label].type, 'radio', `${label} 要用 radio（单选）`);
+    }
 });
 
 test('开机自启搬到了设置窗口里（托盘里不再有）', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'settings.html'), 'utf8');
     assert.ok(html.includes('id="chk-openAtLogin"'), '设置窗口里要有开机自启开关');
-    assert.equal(byLabel(buildTrayTemplate(DEFAULT_SETTINGS, { visible: true }))['开机自启'], undefined);
+    assert.equal(byLabel(buildTrayTemplate(DEFAULT_SETTINGS))['开机自启'], undefined);
 });
 
-test('右键菜单也瘦身了：变身、勿扰、设置、显示/隐藏、退出', () => {
-    const template = buildContextMenuTemplate(DEFAULT_SETTINGS, { visible: true });
+test('右键菜单也瘦身了：变身、模式单选、设置、退出', () => {
+    const template = buildContextMenuTemplate(DEFAULT_SETTINGS);
     const items = byLabel(template);
 
     assert.equal(template[0].label, '变身一次');
     assert.equal(items['变身一次'].action, ACTIONS.cycleForm);
-    assert.equal(items['勿扰模式'].type, 'checkbox');
-    assert.equal(items['勿扰模式'].checked, false);
+    assert.equal(items['正常模式'].type, 'radio');
+    assert.equal(items['正常模式'].checked, true);
     assert.equal(items['设置…'].action, ACTIONS.openSettings);
-    assert.equal(items['隐藏蓝宝'].action, ACTIONS.toggleVisibility);
     assert.equal(items['退出蓝宝'].action, ACTIONS.quit);
 
     for (const label of ['大小', '离开后睡着', '跟随所有桌面', '自动勿扰', 'AI 干活状态',

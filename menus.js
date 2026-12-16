@@ -2,6 +2,9 @@
 // 每一项的 action 是字符串，由 tray.js / main.js 绑定到真正的操作。
 
 const ACTIONS = Object.freeze({
+    modeNormal: 'mode-normal',
+    modeStandby: 'mode-standby',
+    modeDnd: 'mode-dnd',
     toggleVisibility: 'toggle-visibility',
     cycleForm: 'cycle-form',
     toggleDoNotDisturb: 'toggle-do-not-disturb',
@@ -23,25 +26,25 @@ const ACTIONS = Object.freeze({
 
 const DIRECT_MODEL_OPTIONS = Object.freeze(['deepseek-chat', 'deepseek-reasoner']);
 
-// 显示 / 隐藏的全局快捷键，菜单里只作为文字提示
+// 显示 / 隐藏的全局快捷键（现在在「正常模式 ↔ 待命模式」之间切换）
 const TOGGLE_VISIBILITY_ACCELERATOR = 'CommandOrControl+Shift+9';
-const TOGGLE_VISIBILITY_LABEL = '⌘⇧9';
 
-function visibilityItem({ visible }) {
-    return {
-        label: visible ? '隐藏蓝宝' : '显示蓝宝',
-        hint: TOGGLE_VISIBILITY_LABEL,
-        action: ACTIONS.toggleVisibility
-    };
+// 三种互斥的模式：正常 / 待命 / 勿扰 —— 单选（radio），勾一个自动取消另外两个
+function modeItems(settings, { standby = false } = {}) {
+    const mode = settings.doNotDisturb ? 'dnd' : (standby ? 'standby' : 'normal');
+
+    return [
+        { label: '正常模式', type: 'radio', checked: mode === 'normal', action: ACTIONS.modeNormal },
+        { label: '待命模式', type: 'radio', checked: mode === 'standby', action: ACTIONS.modeStandby },
+        { label: '勿扰模式', type: 'radio', checked: mode === 'dnd', action: ACTIONS.modeDnd }
+    ];
 }
 
-// 菜单栏托盘：只留最常用的几项（显示/隐藏、勿扰、设置、退出）
+// 菜单栏托盘：模式单选 + 设置 + 退出
 // 其它设置都收进「设置…」窗口，托盘不再摊开一大串
-function buildTrayTemplate(settings, { visible = true, standby = false } = {}) {
+function buildTrayTemplate(settings, { standby = false } = {}) {
     return [
-        visibilityItem({ visible }),
-        { label: '待命模式', type: 'checkbox', checked: standby, action: ACTIONS.toggleStandby },
-        { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
+        ...modeItems(settings, { standby }),
         { type: 'separator' },
         { label: '设置…', action: ACTIONS.openSettings },
         { type: 'separator' },
@@ -49,18 +52,15 @@ function buildTrayTemplate(settings, { visible = true, standby = false } = {}) {
     ];
 }
 
-// 右键菜单：和托盘一样瘦身 —— 变身、勿扰、设置、显示/隐藏、退出
-// 其它设置都收进「设置…」窗口
-function buildContextMenuTemplate(settings, { visible = true, standby = false } = {}) {
+// 右键菜单：变身、模式单选、设置、退出
+function buildContextMenuTemplate(settings, { standby = false } = {}) {
     return [
         { label: '变身一次', action: ACTIONS.cycleForm },
         { type: 'separator' },
-        { label: '待命模式', type: 'checkbox', checked: standby, action: ACTIONS.toggleStandby },
-        { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
+        ...modeItems(settings, { standby }),
         { type: 'separator' },
         { label: '设置…', action: ACTIONS.openSettings },
         { type: 'separator' },
-        visibilityItem({ visible }),
         { label: '退出蓝宝', action: ACTIONS.quit }
     ];
 }
