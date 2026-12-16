@@ -54,6 +54,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     // 桌宠向导里定的昵称与性格
     petName: '蓝宝',
     petForm: 'lanbao',
+    // 皮肤工坊：userData/skins/<名字>/ 里的自定义皮肤；'' = 默认皮肤
+    skinId: '',
     // 桌宠向导是否已经走完（填了 Key、接入工具，或明确点了「稍后再说」）
     setupCompleted: false
 });
@@ -110,6 +112,10 @@ function normalizePetName(value) {
     return name || DEFAULT_SETTINGS.petName;
 }
 
+function normalizeSkinId(value) {
+    return String(value == null ? '' : value).trim().slice(0, 80);
+}
+
 function normalizePetForm(value) {
     return PET_FORM_IDS.includes(value) ? value : DEFAULT_SETTINGS.petForm;
 }
@@ -136,6 +142,7 @@ function normalizeSettings(rawSettings) {
         soundPicks: normalizeSoundPicks(raw.soundPicks),
         petName: normalizePetName(raw.petName),
         petForm: normalizePetForm(raw.petForm),
+        skinId: normalizeSkinId(raw.skinId),
         setupCompleted: normalizeBoolean(raw.setupCompleted, DEFAULT_SETTINGS.setupCompleted)
     };
 }

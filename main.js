@@ -33,6 +33,7 @@ const {
 const { buildSystemPrompt, getPersona } = require('./personas');
 const { loadSettings, normalizeSettings, saveSettings } = require('./settings');
 const { listSoundCategories } = require('./sounds');
+const { listSkins, ensureSkinDir } = require('./skins');
 const { createUpdateChecker } = require('./updater');
 const { createI18n, normalizeLocale } = require('./locales/i18n');
 const { createPresenceMonitor } = require('./presence');
@@ -107,13 +108,26 @@ function isDndActive() {
 }
 
 // 渲染层只关心和它有关的几项
+function skinsDir() {
+    return path.join(app.getPath('userData'), 'skins');
+}
+
+// 当前选中的皮肤（皮肤工坊）各状态的图片 URL；没选或找不到就是 null（用默认蓝宝）
+function activeSkinStates(skinId) {
+    if (!skinId) return null;
+    const found = listSkins(skinsDir()).find((skin) => skin.id === skinId);
+    return found ? { ...found.states } : null;
+}
+
 function publicSettings(nextSettings) {
-    const { scale, doNotDisturb, petName, petForm, soundEnabled, soundVolume, soundPicks } = nextSettings;
+    const { scale, doNotDisturb, petName, petForm, skinId, soundEnabled, soundVolume, soundPicks } = nextSettings;
     return {
         scale,
         doNotDisturb,
         petName,
         petForm,
+        skinId: skinId || '',
+        skinStates: activeSkinStates(skinId),
         dndActive: isDndActive(),
         soundEnabled,
         soundVolume,
@@ -574,7 +588,8 @@ function settingsWindowState() {
         })),
         hookAvailable: Boolean(resolveHookScriptPath()),
         statusPort: workStatusService?.info().port ?? null,
-        sounds: listSoundCategories()
+        sounds: listSoundCategories(),
+        skins: listSkins(skinsDir())
     };
 }
 
@@ -649,6 +664,10 @@ function applySettingsPatch(patch) {
         settings = saveSettings({ soundPicks: { ...settings.soundPicks, ...(patch.soundPicks || {}) } });
         notifySettingsChanged();
     }
+    if ('skinId' in patch) {
+        settings = saveSettings({ skinId: patch.skinId });
+        notifySettingsChanged();
+    }
 }
 
 function registerWindowIpc() {
@@ -676,6 +695,12 @@ function registerWindowIpc() {
         handleMenuAction(action, value);
         return { ok: true };
     });
+    ipcMain.handle('open-skins-folder', () => {
+        const dir = ensureSkinDir(skinsDir());
+        shell.openPath(dir);
+        return { ok: true, dir };
+    });
+
     ipcMain.handle('chat-log-list', () => loadChatLog());
     ipcMain.handle('chat-log-clear', () => {
         clearChatLog();

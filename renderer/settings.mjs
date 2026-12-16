@@ -1,6 +1,6 @@
 // 渲染层用得到的设置（主进程 settings.js 的子集）。改设置统一走主进程，这里只是接收和缓存。
 import { state } from './state.mjs';
-import { isFormId } from './forms.mjs';
+import { isFormId, setLanbaoSkin } from './forms.mjs';
 
 // 「性格」只在页面加载后的第一次设置里定初始形态。之后任何设置变化（音量、勿扰…）
 // 都不能把已经变过身的当前形态悄悄拨回 petForm。
@@ -26,6 +26,10 @@ export function applySettings(nextSettings) {
             state.currentForm = incoming.petForm;
         }
     }
+
+    // 皮肤工坊：自定义皮肤（主进程扫描 userData/skins/ 后传来各状态图片 URL）
+    state.settings.skinId = typeof incoming.skinId === 'string' ? incoming.skinId : '';
+    setLanbaoSkin(incoming.skinStates || null);
 
     // 提示音：开关、音量、每个类别选的音色
     state.settings.soundEnabled = incoming.soundEnabled !== false;

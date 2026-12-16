@@ -83,9 +83,12 @@ function bindIpcEvents() {
     ipcRenderer.on('drag-motion', handleDragMotion);
     ipcRenderer.on('settings-changed', (payload) => {
         const previousPetForm = state.settings.petForm;
+        const previousSkinId = state.settings.skinId;
         applySettings(payload);
         // 在设置窗口 / 向导里换了「性格」：把形态也切过去，别让说话味道和样子对不上
         if (state.settings.petForm !== previousPetForm) adoptFormSetting(state.settings.petForm);
+        // 换了皮肤：按新皮肤把当前形态的图重新贴一遍
+        if (state.settings.skinId !== previousSkinId) adoptFormSetting(state.currentForm);
     });
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));

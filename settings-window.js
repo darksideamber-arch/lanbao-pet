@@ -6,6 +6,9 @@ const api = window.electronAPI;
 const els = {
     version: document.getElementById('version'),
     petForm: document.getElementById('sel-petForm'),
+    skin: document.getElementById('sel-skin'),
+    skinsFolder: document.getElementById('btn-skins-folder'),
+    skinsRefresh: document.getElementById('btn-skins-refresh'),
     scaleOptions: document.getElementById('scale-options'),
     followSpaces: document.getElementById('chk-followSpaces'),
     openAtLogin: document.getElementById('chk-openAtLogin'),
@@ -55,6 +58,22 @@ function buildScaleOptions() {
     });
 }
 
+function buildSkinOptions(skins) {
+    els.skin.textContent = '';
+
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = '默认（蓝宝）';
+    els.skin.appendChild(none);
+
+    (Array.isArray(skins) ? skins : []).forEach((skin) => {
+        const option = document.createElement('option');
+        option.value = skin.id;
+        option.textContent = skin.name || skin.id;
+        els.skin.appendChild(option);
+    });
+}
+
 function buildPersonaOptions() {
     els.petForm.textContent = '';
     PERSONA_OPTIONS.forEach((persona) => {
@@ -98,6 +117,8 @@ function render(state) {
     document.getElementById('version').textContent = state?.version ? `v${state.version}` : '';
 
     els.petForm.value = settings.petForm || 'lanbao';
+    buildSkinOptions(state?.skins || []);
+    els.skin.value = settings.skinId || '';
 
     [...els.scaleOptions.children].forEach((button) => {
         button.classList.toggle('active', Number(button.dataset.scale) === settings.scale);
@@ -305,6 +326,13 @@ function bind() {
     });
 
     els.petForm.addEventListener('change', () => patch({ petForm: els.petForm.value }));
+    els.skin.addEventListener('change', () => patch({ skinId: els.skin.value }));
+    els.skinsFolder.addEventListener('click', () => {
+        api.invoke('open-skins-folder')
+            .then(() => refresh())
+            .catch((error) => console.error(error));
+    });
+    els.skinsRefresh.addEventListener('click', () => refresh());
     els.followSpaces.addEventListener('change', () => patch({ followSpaces: els.followSpaces.checked }));
     els.openAtLogin.addEventListener('change', () => patch({ openAtLogin: els.openAtLogin.checked }));
     els.doNotDisturb.addEventListener('change', () => patch({ doNotDisturb: els.doNotDisturb.checked }));

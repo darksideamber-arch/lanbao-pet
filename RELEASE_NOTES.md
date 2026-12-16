@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.22-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.22-x64.dmg`
-- Windows：`lanbao-pet-2.5.22-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.22-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.23-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.23-x64.dmg`
+- Windows：`lanbao-pet-2.5.23-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.23-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,14 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.23 更新内容
+
+- 🎨 **皮肤工坊**：玩家自己做皮肤替换蓝宝的固定皮肤
+  - 设置 → 外观 →「打开皮肤文件夹」→ 在 `skins/` 里新建文件夹（名字=皮肤名），放 `idle / serve / coffee / eat / sleep` 图片（png/webp/jpg/gif，只放 idle 也行）
+  - 回到设置 →「刷新皮肤」→ 在下拉里选你的皮肤，立即生效；选「默认（蓝宝）」可还原
+  - 第一次打开皮肤文件夹会自动生成 README 说明
+- 243 个测试通过
 
 ## v2.5.22 更新内容
 

@@ -651,6 +651,24 @@ export const FORMS = {
     }
 };
 
+// 皮肤工坊：记住蓝宝的默认精灵，让自定义皮肤接管（也能恢复默认）
+const LANBAO_DEFAULT_SPRITES = Object.freeze({ ...FORMS.lanbao.sprites });
+
+export function setLanbaoSkin(states) {
+    if (!states || typeof states !== 'object') {
+        FORMS.lanbao.sprites = { ...LANBAO_DEFAULT_SPRITES };
+        return;
+    }
+    const idle = states.idle || LANBAO_DEFAULT_SPRITES.idle;
+    FORMS.lanbao.sprites = {
+        idle,
+        serve: states.serve || idle,
+        coffee: states.coffee || idle,
+        eat: states.eat || idle,
+        sleep: states.sleep || idle
+    };
+}
+
 export function isFormId(value) {
     return typeof value === 'string' && Object.prototype.hasOwnProperty.call(FORMS, value);
 }

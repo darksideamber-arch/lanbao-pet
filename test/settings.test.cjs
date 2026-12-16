@@ -133,3 +133,9 @@ test('喝水/久坐提醒：默认开启，间隔可关闭或设成整数分钟'
     assert.equal(normalizeSettings({ reminderEnabled: 'yes' }).reminderEnabled, true, '非布尔回默认(true)');
     assert.equal(normalizeSettings({ reminderEnabled: false }).reminderEnabled, false, '可以显式关掉');
 });
+
+test('皮肤工坊的 skinId 默认是空字符串，会 trim', () => {
+    assert.equal(DEFAULT_SETTINGS.skinId, '');
+    assert.equal(normalizeSettings({ skinId: '  我的蓝宝  ' }).skinId, '我的蓝宝');
+    assert.equal(normalizeSettings({ skinId: 123 }).skinId, '123');
+});
