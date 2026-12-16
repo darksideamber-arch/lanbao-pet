@@ -924,6 +924,22 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
     75% { transform: rotate(2deg); }
 }
 
+/* 趴窗口边：拖到屏幕左/右边缘松手后，朝那一边靠一下 */
+.motion-layer.edge-lean-left {
+    animation: edge-lean-left 0.9s ease-out;
+}
+.motion-layer.edge-lean-right {
+    animation: edge-lean-right 0.9s ease-out;
+}
+@keyframes edge-lean-left {
+    0% { transform: translateX(7px) rotate(7deg); }
+    100% { transform: translateX(0) rotate(0deg); }
+}
+@keyframes edge-lean-right {
+    0% { transform: translateX(-7px) rotate(-7deg); }
+    100% { transform: translateX(0) rotate(0deg); }
+}
+
 /* 想事情时头顶的 💭 */
 .thought-balloon {
     position: absolute;

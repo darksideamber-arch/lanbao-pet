@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.23-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.23-x64.dmg`
-- Windows：`lanbao-pet-2.5.23-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.23-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.24-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.24-x64.dmg`
+- Windows：`lanbao-pet-2.5.24-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.24-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,12 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.24 更新内容
+
+- 👀 **追鼠标**：蓝宝会跟着光标的方向微微侧身/抬头看过去（拖拽、变身、睡觉时不动）
+- 🪟 **趴窗口边**：拖到屏幕左 / 右边缘松手贴边时，会朝那一边靠一下
+- 244 个测试通过
 
 ## v2.5.23 更新内容
 

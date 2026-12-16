@@ -222,3 +222,17 @@ test('待命模式：可拖动的小头像；隐藏模式：24px 蓝宝脸，点
     assert.ok(read('hidden-chip.js').includes("send('chip-pointer-down')"), '小头像发 pointerdown');
 });
 
+
+test('追鼠标/趴窗口：光标驱动脸朝向，贴边有靠边反馈', () => {
+    const main = read('main.js');
+    const preload = read('preload.js');
+    const events = read('renderer/events.mjs');
+    const drag = read('renderer/window-drag.mjs');
+    const html = read('index.html');
+
+    assert.ok(main.includes("sendToRenderer('mouse-cursor'"), '主进程要报光标位置');
+    assert.ok(preload.includes("'mouse-cursor'"), 'preload 白名单要有 mouse-cursor');
+    assert.ok(events.includes("ipcRenderer.on('mouse-cursor'"), '渲染层要处理光标事件');
+    assert.ok(drag.includes('edge-lean-left') && drag.includes('edge-lean-right'), '贴边要向左/右靠');
+    assert.ok(html.includes('edge-lean-right'), '要有靠边动画');
+});

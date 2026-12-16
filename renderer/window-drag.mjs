@@ -86,6 +86,14 @@ function handlePointerCancel() {
 // 主进程报上来的甩出、撞边、贴边
 export function handleDragMotion(payload) {
     playDragMotion(payload);
+
+    // 松手贴到屏幕左/右边缘时，朝那一边靠一下（趴窗口边）
+    if (payload?.phase === 'snap' && (payload.side === 'left' || payload.side === 'right')) {
+        motionLayer.classList.remove('edge-lean-left', 'edge-lean-right');
+        void motionLayer.offsetWidth; // 强制重排，让动画能重头放
+        motionLayer.classList.add(payload.side === 'left' ? 'edge-lean-left' : 'edge-lean-right');
+        setTimeout(() => motionLayer.classList.remove('edge-lean-left', 'edge-lean-right'), 900);
+    }
 }
 
 // 摸头时压一下再弹回来

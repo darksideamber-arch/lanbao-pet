@@ -365,6 +365,16 @@ function fireReminder(kind) {
     showSystemNotification(title, body, { onClick: () => showPet() });
 }
 
+function startMouseTracking() {
+    // 追鼠标：蓝宝的脸/身子会朝光标方向微微倾过去。拖拽 / 变身时渲染层自己会跳过。
+    setInterval(() => {
+        const target = activeWindow();
+        if (!target || !target.isVisible()) return;
+        const cursor = screen.getCursorScreenPoint();
+        sendToRenderer('mouse-cursor', { x: cursor.x, y: cursor.y });
+    }, 250);
+}
+
 function startReminderWatcher() {
     // 刚启动不算一次“提醒”，从此刻开始计时
     reminderLast.waterAt = Date.now();
@@ -1685,6 +1695,7 @@ function startApp() {
     globalShortcut.register(TOGGLE_VISIBILITY_ACCELERATOR, togglePetVisibility);
     startMemoryCleanupWatcher();
     startReminderWatcher();
+    startMouseTracking();
 }
 
 // 转发脚本的位置：从源码运行时在项目的 hooks 目录里，打包后在资源目录里。找不到就只提供手动试用的命令

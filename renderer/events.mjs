@@ -1,4 +1,4 @@
-import { ipcRenderer } from './dom.mjs';
+import { ipcRenderer, petStage } from './dom.mjs';
 import {
     clearChatHistory,
     copyLastReply,
@@ -92,6 +92,21 @@ function bindIpcEvents() {
     });
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));
+    ipcRenderer.on('mouse-cursor', (cursor) => {
+        if (!cursor || typeof cursor.x !== 'number' || typeof cursor.y !== 'number') return;
+        // 追鼠标：拖拽 / 变身 / 睡觉时不跟着看
+        if (state.isDragging || state.isTransforming || state.isSleeping) {
+            petStage.style.transform = '';
+            return;
+        }
+        const centerX = window.screenX + window.innerWidth / 2;
+        const centerY = window.screenY + window.innerHeight * 0.38;
+        const dx = cursor.x - centerX;
+        const dy = cursor.y - centerY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const amount = Math.min(7, dist / 70);
+        petStage.style.transform = `translate(${((dx / dist) * amount).toFixed(1)}px, ${((dy / dist) * amount).toFixed(1)}px)`;
+    });
     ipcRenderer.on('work-announcement', applyWorkAnnouncement);
     ipcRenderer.on('context-action', ({ action } = {}) => {
         if (action === CONTEXT_ACTION_CYCLE_FORM) cycleForm();
