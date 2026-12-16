@@ -36,6 +36,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     followSpaces: true,
     // 上次拖拽停稳后的桌面坐标 { x, y }，null 表示由系统决定
     windowPosition: null,
+    // 待命模式下小头像的位置 { x, y }，null 表示默认（右上角）
+    standbyPosition: null,
     // AI 干活状态联动：在本机开一个只收状态的接口，别的 AI 工具把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝
     workStatus: true,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
@@ -123,6 +125,7 @@ function normalizeSettings(rawSettings) {
         idleSleepMinutes: normalizeIdleSleepMinutes(raw.idleSleepMinutes),
         followSpaces: normalizeBoolean(raw.followSpaces, DEFAULT_SETTINGS.followSpaces),
         windowPosition: normalizeWindowPosition(raw.windowPosition),
+        standbyPosition: normalizeWindowPosition(raw.standbyPosition),
         workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
         workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify),
         reminderEnabled: normalizeBoolean(raw.reminderEnabled, DEFAULT_SETTINGS.reminderEnabled),

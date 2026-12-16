@@ -5,8 +5,8 @@ const { buildTrayTemplate } = require('./menus');
 
 // 彩色托盘图标（蓝帽兜在明暗菜单栏上都认得出来）。同目录的 trayIcon@2x.png 会在 Retina 下被自动选用。
 const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray', 'trayIcon.png');
-// 勿扰时换成带小月亮的图标（非 macOS 用；macOS 用 setTitle 在图标旁显示 🌙）
-const TRAY_ICON_DND_PATH = path.join(__dirname, 'assets', 'tray', 'trayIcon-dnd.png');
+// 菜单栏图标 = 蓝宝的脸（勿扰/待命时也一直是这张脸，方便在菜单栏找到蓝宝）
+const TRAY_FACE_PATH = path.join(__dirname, 'assets', 'tray', 'trayFace.png');
 
 // hint 只是文字提示（比如 ⌘⇧9），并进 label 显示
 function labelWithHint(label, hint) {
@@ -30,32 +30,28 @@ function toMenuItems(template, onAction) {
     });
 }
 
-function loadTrayIcon() {
-    return nativeImage.createFromPath(TRAY_ICON_PATH);
+function loadTrayFace() {
+    return nativeImage.createFromPath(TRAY_FACE_PATH);
 }
 
-function loadTrayIconDnd() {
-    return nativeImage.createFromPath(TRAY_ICON_DND_PATH);
-}
-
-function createTray({ settings, visible, dnd = false, onAction }) {
-    const normalIcon = loadTrayIcon();
-    const dndIcon = loadTrayIconDnd();
-    const tray = new Tray(dnd ? dndIcon : normalIcon);
+function createTray({ settings, visible, dnd = false, standby = false, onAction }) {
+    const faceIcon = loadTrayFace();
+    const tray = new Tray(faceIcon);
     tray.setToolTip('蓝宝桌宠');
 
-    // 勿扰中：所有平台都换成带小月亮的图标，保证用户一眼能找到并退出勿扰
+    // 图标一直是蓝宝的脸；勿扰时只改 tooltip，不换成月亮
     const applyDndLook = () => {
-        tray.setImage(dnd ? dndIcon : normalIcon);
+        tray.setImage(faceIcon);
         tray.setToolTip(dnd ? '蓝宝桌宠 · 勿扰中' : '蓝宝桌宠');
     };
 
     const rebuild = (nextSettings, nextOptions = {}) => {
         visible = nextOptions.visible ?? visible;
         if (nextOptions.dnd !== undefined) dnd = Boolean(nextOptions.dnd);
+        if (nextOptions.standby !== undefined) standby = Boolean(nextOptions.standby);
         applyDndLook();
         tray.setContextMenu(Menu.buildFromTemplate(toMenuItems(
-            buildTrayTemplate(nextSettings, { visible }),
+            buildTrayTemplate(nextSettings, { visible, standby }),
             onAction
         )));
     };

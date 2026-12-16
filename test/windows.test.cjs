@@ -192,13 +192,15 @@ test('回复逐字上屏要追加进最后一个块，别把第一个字挤到�
     assert.ok(ui.includes("target.tagName === 'PRE'") && ui.includes("target.tagName === 'UL'"), '要处理 pre / 列表这类块级容器');
 });
 
-test('勿扰时托盘图标换成带小月亮的（macOS 也不例外）', () => {
+test('菜单栏托盘图标是蓝宝的脸（不用月亮了）', () => {
     const tray = read('tray.js');
-    assert.ok(tray.includes('tray.setImage(dnd ? dndIcon : normalIcon)'), '要按 dnd 切换图标');
-    assert.ok(!tray.includes("process.platform === 'darwin' ? normalIcon"), 'macOS 也要换成月亮图标，不能只靠 setTitle');
+    assert.ok(tray.includes('trayFace.png'), '用蓝宝脸图标');
+    assert.ok(!tray.includes('setTitle'), '不再用 setTitle 的月亮');
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/tray/trayFace.png')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/tray/trayFace@2x.png')));
 });
 
-test('勿扰时屏幕顶部中间有小蓝宝图标，点一下就恢复显示', () => {
+test('待命模式：可拖动的小头像；隐藏模式：24px 蓝宝脸，点一下恢复显示', () => {
     for (const file of ['hidden-chip.html', 'hidden-chip.js']) {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
     }
@@ -208,9 +210,15 @@ test('勿扰时屏幕顶部中间有小蓝宝图标，点一下就恢复显示',
 
     const main = read('main.js');
     const preload = read('preload.js');
-    assert.ok(main.includes('function syncHiddenChip()'), '要有一个同步悬浮小图标的函数');
+    assert.ok(main.includes('function syncHiddenChip()'), '要有一个同步小图标的函数');
     assert.ok(main.includes('hiddenChipWin'), '要有小图标窗口');
     assert.ok(main.includes("ipcMain.handle('hidden-chip-restore'"), '点击小图标要能恢复');
+    assert.ok(main.includes('function setStandbyMode'), '要有待命模式');
+    assert.ok(main.includes("ipcMain.on('chip-pointer-down'"), '拖动要监听 pointerdown');
+    assert.ok(main.includes("ipcMain.on('chip-pointer-up'"), '拖动结束要监听 pointerup');
+    assert.ok(main.includes('standbyPosition'), '拖动后的位置要记住');
     assert.ok(preload.includes("'hidden-chip-restore'"), 'preload 通道白名单要有恢复通道');
-    assert.ok(read('hidden-chip.js').includes("invoke('hidden-chip-restore')"), '点击走这个通道');
+    assert.ok(preload.includes("'chip-pointer-down'"), 'preload 要有拖动通道');
+    assert.ok(read('hidden-chip.js').includes("send('chip-pointer-down')"), '小头像发 pointerdown');
 });
+

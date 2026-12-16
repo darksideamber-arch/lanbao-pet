@@ -10,7 +10,9 @@ const sendChannels = new Set([
     'blur-input',
     'open-context-menu',
     'copy-text',
-    'focus-work-tool'
+    'focus-work-tool',
+    'chip-pointer-down',
+    'chip-pointer-up'
 ]);
 // 渲染层 → 主进程（等结果）
 const invokeChannels = new Set([

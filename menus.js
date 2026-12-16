@@ -5,6 +5,7 @@ const ACTIONS = Object.freeze({
     toggleVisibility: 'toggle-visibility',
     cycleForm: 'cycle-form',
     toggleDoNotDisturb: 'toggle-do-not-disturb',
+    toggleStandby: 'toggle-standby',
     toggleHookInstall: 'toggle-hook-install',
     runWorkDemo: 'run-work-demo',
     copyWorkStatusSetup: 'copy-work-status-setup',
@@ -36,9 +37,10 @@ function visibilityItem({ visible }) {
 
 // 菜单栏托盘：只留最常用的几项（显示/隐藏、勿扰、设置、退出）
 // 其它设置都收进「设置…」窗口，托盘不再摊开一大串
-function buildTrayTemplate(settings, { visible = true } = {}) {
+function buildTrayTemplate(settings, { visible = true, standby = false } = {}) {
     return [
         visibilityItem({ visible }),
+        { label: '待命模式', type: 'checkbox', checked: standby, action: ACTIONS.toggleStandby },
         { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
         { type: 'separator' },
         { label: '设置…', action: ACTIONS.openSettings },
@@ -49,10 +51,11 @@ function buildTrayTemplate(settings, { visible = true } = {}) {
 
 // 右键菜单：和托盘一样瘦身 —— 变身、勿扰、设置、显示/隐藏、退出
 // 其它设置都收进「设置…」窗口
-function buildContextMenuTemplate(settings, { visible = true } = {}) {
+function buildContextMenuTemplate(settings, { visible = true, standby = false } = {}) {
     return [
         { label: '变身一次', action: ACTIONS.cycleForm },
         { type: 'separator' },
+        { label: '待命模式', type: 'checkbox', checked: standby, action: ACTIONS.toggleStandby },
         { label: '勿扰模式', type: 'checkbox', checked: settings.doNotDisturb, action: ACTIONS.toggleDoNotDisturb },
         { type: 'separator' },
         { label: '设置…', action: ACTIONS.openSettings },

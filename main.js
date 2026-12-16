@@ -78,6 +78,8 @@ let autoDndMonitor = null;
 let autoDnd = { active: false, reasons: [] };
 // 窗口是被“勿扰”藏起来的（区别于用户自己点了隐藏）
 let hiddenByDnd = false;
+// 待命模式：把大蓝宝藏起来，只留一个可拖动的小头像（低耗、不挡工作）
+let standbyMode = false;
 // 测试状态是用户主动点的：给它一小段时间的勿扰例外
 let workDemoBypassUntil = 0;
 let workDemoRevealTimer = null;
@@ -136,8 +138,10 @@ function syncDndVisibility() {
 
     if (hiddenByDnd) {
         hiddenByDnd = false;
-        target.show();
-        refreshTray();
+        if (!standbyMode) {
+            target.show();
+            refreshTray();
+        }
     }
     syncHiddenChip();
 }
@@ -150,12 +154,32 @@ const HIDDEN_CHIP_HEIGHT = 56;
 
 function hiddenChipBounds() {
     const area = screen.getPrimaryDisplay().workArea;
-    // 右上角、菜单栏正下方：避开中间的刘海
+    // 默认右上角、菜单栏正下方；拖过之后就记住位置
+    let x = area.x + area.width - HIDDEN_CHIP_WIDTH - 12;
+    let y = area.y + 2;
+    const saved = settings.standbyPosition;
+    if (saved) {
+        x = Math.min(Math.max(saved.x, area.x), area.x + area.width - HIDDEN_CHIP_WIDTH);
+        y = Math.min(Math.max(saved.y, area.y), area.y + area.height - HIDDEN_CHIP_HEIGHT);
+    }
     return {
         width: HIDDEN_CHIP_WIDTH,
         height: HIDDEN_CHIP_HEIGHT,
-        x: Math.round(area.x + area.width - HIDDEN_CHIP_WIDTH - 12),
-        y: area.y + 2
+        x: Math.round(x),
+        y: Math.round(y)
+    };
+}
+
+// 隐藏模式：只在右上角菜单栏下方留一个小小的蓝宝脸（很不起眼，但点得到）
+const HIDDEN_BADGE_SIZE = 24;
+
+function hiddenBadgeBounds() {
+    const area = screen.getPrimaryDisplay().workArea;
+    return {
+        width: HIDDEN_BADGE_SIZE,
+        height: HIDDEN_BADGE_SIZE,
+        x: Math.round(area.x + area.width - HIDDEN_BADGE_SIZE - 12),
+        y: 2
     };
 }
 
@@ -193,20 +217,103 @@ function syncHiddenChip() {
     const target = activeWindow();
     if (!target) return;
 
-    // 只要蓝宝藏起来了（勿扰、或手动“隐藏蓝宝”、⌘⇧9）就在右上角挂这个小图标，方便找回
     if (target.isVisible()) {
         if (hiddenChipWin && !hiddenChipWin.isDestroyed()) hiddenChipWin.hide();
         return;
     }
 
+    // 待命模式：可拖动的小头像（大一点的蓝宝上半身）
+    // 隐藏模式（勿扰 / 「隐藏蓝宝」）：只剩一个 24px 的蓝宝脸小图标
+    const isStandbyChip = isStandbyChipActive();
+
     const chip = ensureHiddenChipWindow();
     try {
-        chip.setBounds(hiddenChipBounds());
+        chip.setBounds(isStandbyChip ? hiddenChipBounds() : hiddenBadgeBounds());
     } catch (error) {
         // 显示器变化时坐标偶发异常，不影响主要功能
     }
     if (!chip.isVisible()) chip.showInactive();
     else chip.moveTop();
+}
+
+// ---- 待命小头像：拖动 / 点击恢复 ----
+let chipDrag = null;
+let chipPressed = false;
+
+function beginChipDrag() {
+    if (!hiddenChipWin || hiddenChipWin.isDestroyed() || chipDrag) return;
+
+    const cursor = screen.getCursorScreenPoint();
+    const bounds = hiddenChipWin.getBounds();
+    const drag = {
+        offsetX: cursor.x - bounds.x,
+        offsetY: cursor.y - bounds.y,
+        startX: cursor.x,
+        startY: cursor.y,
+        moved: false,
+        timer: null
+    };
+    drag.timer = setInterval(() => {
+        if (!hiddenChipWin || hiddenChipWin.isDestroyed()) return;
+        const p = screen.getCursorScreenPoint();
+        if (Math.abs(p.x - drag.startX) + Math.abs(p.y - drag.startY) > 4) drag.moved = true;
+        hiddenChipWin.setBounds({
+            x: Math.round(p.x - drag.offsetX),
+            y: Math.round(p.y - drag.offsetY),
+            width: HIDDEN_CHIP_WIDTH,
+            height: HIDDEN_CHIP_HEIGHT
+        });
+    }, 16);
+    chipDrag = drag;
+}
+
+function endChipDrag() {
+    if (!chipDrag) return;
+    clearInterval(chipDrag.timer);
+    const moved = chipDrag.moved;
+    chipDrag = null;
+
+    if (!moved) {
+        restoreFromHiddenChip();
+        return;
+    }
+
+    const bounds = hiddenChipWin.getBounds();
+    settings = saveSettings({ standbyPosition: { x: bounds.x, y: bounds.y } });
+    notifySettingsChanged();
+}
+
+function restoreFromHiddenChip() {
+    // 点小头像 / 小脸：退出勿扰（自动勿扰也一起关掉）、退出待命，把蓝宝叫回来
+    settings = saveSettings({ doNotDisturb: false });
+    if (autoDnd.active && settings.autoDoNotDisturb) {
+        settings = saveSettings({ autoDoNotDisturb: false });
+        autoDndMonitor?.refresh();
+    }
+    standbyMode = false;
+    showPet();
+    notifySettingsChanged();
+    syncHiddenChip();
+}
+
+// 待命模式的小头像：手动勿扰时不显示（自动勿扰不影响待命模式——它就是给“正在全屏阅读”用的）
+function isStandbyChipActive() {
+    return standbyMode && !settings.doNotDisturb;
+}
+
+function setStandbyMode(enabled) {
+    standbyMode = Boolean(enabled);
+
+    if (standbyMode) {
+        hiddenByDnd = false;
+        const target = activeWindow();
+        if (target && target.isVisible()) target.hide();
+    } else if (!isDndActive() && !isPetVisible()) {
+        showPet();
+    }
+
+    refreshTray();
+    syncHiddenChip();
 }
 
 function showSystemNotification(title, body, { onClick } = {}) {
@@ -275,7 +382,7 @@ function currentDirectModel() {
 
 // 菜单只剩「显示 / 隐藏 + 勿扰」两个会用到的状态
 function getMenuOptions() {
-    return { visible: isPetVisible(), dnd: isDndActive() };
+    return { visible: isPetVisible(), dnd: isDndActive(), standby: standbyMode };
 }
 
 function refreshTray() {
@@ -808,6 +915,7 @@ function isPetVisible() {
 
 function showPet() {
     hiddenByDnd = false;
+    standbyMode = false;
     const target = activeWindow() || createWindow();
     target.show();
     refreshTray();
@@ -818,6 +926,7 @@ function hidePet() {
     if (!target) return;
 
     hiddenByDnd = false;
+    standbyMode = false;
     target.hide();
     refreshTray();
 }
@@ -899,6 +1008,9 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.cycleForm:
             sendToRenderer('context-action', { action });
+            break;
+        case ACTIONS.toggleStandby:
+            setStandbyMode(!standbyMode);
             break;
         case ACTIONS.toggleDoNotDisturb:
             settings = saveSettings({ doNotDisturb: !settings.doNotDisturb });
@@ -1376,16 +1488,24 @@ ipcMain.on('set-window-height', (_event, cssHeight) => {
 });
 
 ipcMain.handle('hidden-chip-restore', () => {
-    // 点小图标：退出勿扰（如果是自动勿扰导致的，顺带把自动勿扰关掉），并把蓝宝叫出来
-    settings = saveSettings({ doNotDisturb: false });
-    if (autoDnd.active && settings.autoDoNotDisturb) {
-        settings = saveSettings({ autoDoNotDisturb: false });
-        autoDndMonitor?.refresh();
-    }
-    showPet();
-    notifySettingsChanged();
-    syncHiddenChip();
+    restoreFromHiddenChip();
     return { ok: true, dnd: isDndActive() };
+});
+
+ipcMain.on('chip-pointer-down', () => {
+    if (isStandbyChipActive()) beginChipDrag();
+    else chipPressed = true;
+});
+
+ipcMain.on('chip-pointer-up', () => {
+    if (chipDrag) {
+        endChipDrag();
+        return;
+    }
+    if (chipPressed) {
+        chipPressed = false;
+        restoreFromHiddenChip();
+    }
 });
 
 ipcMain.handle('get-settings', () => publicSettings(settings));
@@ -1481,6 +1601,7 @@ function startApp() {
         settings,
         visible: true,
         dnd: isDndActive(),
+        standby: standbyMode,
         onAction: handleMenuAction
     });
 
