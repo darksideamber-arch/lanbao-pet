@@ -160,9 +160,8 @@ function syncDndVisibility() {
     syncHiddenChip();
 }
 
-// 蓝宝被藏起来时（勿扰 / 手动隐藏 / ⌘⇧9）在屏幕右上角挂一个小蓝宝“小图标”：
-// macOS 菜单栏图标多了会被刘海/系统藏掉（用户找不到月亮），这个悬浮小图标更稳。
-// 点它 = 退出勿扰，把蓝宝叫回来。
+// 待命模式的小头像：透明底、可拖动，点一下恢复蓝宝。
+// 勿扰 / 「隐藏蓝宝」时什么都不留（没有悬浮图标），只靠屏幕顶部菜单栏里的蓝宝脸图标把蓝宝叫回来。
 const HIDDEN_CHIP_WIDTH = 56;
 const HIDDEN_CHIP_HEIGHT = 56;
 
@@ -184,19 +183,6 @@ function hiddenChipBounds() {
     };
 }
 
-// 隐藏模式：只在右上角菜单栏下方留一个小小的蓝宝脸（很不起眼，但点得到）
-const HIDDEN_BADGE_SIZE = 24;
-
-function hiddenBadgeBounds() {
-    const area = screen.getPrimaryDisplay().workArea;
-    return {
-        width: HIDDEN_BADGE_SIZE,
-        height: HIDDEN_BADGE_SIZE,
-        x: Math.round(area.x + area.width - HIDDEN_BADGE_SIZE - 12),
-        y: 2
-    };
-}
-
 function ensureHiddenChipWindow() {
     if (hiddenChipWin && !hiddenChipWin.isDestroyed()) return hiddenChipWin;
 
@@ -204,6 +190,7 @@ function ensureHiddenChipWindow() {
         ...hiddenChipBounds(),
         frame: false,
         transparent: true,
+        backgroundColor: '#00000000',
         alwaysOnTop: true,
         hasShadow: false,
         resizable: false,
@@ -231,18 +218,15 @@ function syncHiddenChip() {
     const target = activeWindow();
     if (!target) return;
 
-    if (target.isVisible()) {
+    // 只有「待命模式」才显示悬浮小头像；正常、勿扰、手动隐藏都不显示
+    if (target.isVisible() || !isStandbyChipActive()) {
         if (hiddenChipWin && !hiddenChipWin.isDestroyed()) hiddenChipWin.hide();
         return;
     }
 
-    // 待命模式：可拖动的小头像（大一点的蓝宝上半身）
-    // 隐藏模式（勿扰 / 「隐藏蓝宝」）：只剩一个 24px 的蓝宝脸小图标
-    const isStandbyChip = isStandbyChipActive();
-
     const chip = ensureHiddenChipWindow();
     try {
-        chip.setBounds(isStandbyChip ? hiddenChipBounds() : hiddenBadgeBounds());
+        chip.setBounds(hiddenChipBounds());
     } catch (error) {
         // 显示器变化时坐标偶发异常，不影响主要功能
     }

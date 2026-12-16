@@ -200,7 +200,7 @@ test('菜单栏托盘图标是蓝宝的脸（不用月亮了）', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/tray/trayFace@2x.png')));
 });
 
-test('待命模式：可拖动的小头像；隐藏模式：24px 蓝宝脸，点一下恢复显示', () => {
+test('待命模式：可拖动的小头像；勿扰/隐藏不留悬浮标，只留菜单栏图标', () => {
     for (const file of ['hidden-chip.html', 'hidden-chip.js']) {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
     }
@@ -220,6 +220,8 @@ test('待命模式：可拖动的小头像；隐藏模式：24px 蓝宝脸，点
     assert.ok(preload.includes("'hidden-chip-restore'"), 'preload 通道白名单要有恢复通道');
     assert.ok(preload.includes("'chip-pointer-down'"), 'preload 要有拖动通道');
     assert.ok(read('hidden-chip.js').includes("send('chip-pointer-down')"), '小头像发 pointerdown');
+    assert.ok(main.includes('isStandbyChipActive'), '只有待命模式才显示悬浮头像');
+    assert.ok(!main.includes('hiddenBadgeBounds'), '勿扰/隐藏不再挂悬浮小徽标');
 });
 
 
