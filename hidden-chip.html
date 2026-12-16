@@ -6,22 +6,26 @@
     <title>蓝宝 · 已隐藏</title>
     <style>
         html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; }
-        body { display: flex; align-items: center; justify-content: center; font-family: -apple-system, "SF Pro", "Segoe UI", system-ui, sans-serif; }
+        body { display: flex; align-items: center; justify-content: center; }
         #chip {
-            display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
-            border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(28, 28, 30, 0.86); color: #fff; font-size: 12px; cursor: pointer;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+            background: transparent; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
+            transition: transform 0.15s ease;
         }
-        #chip:hover { background: rgba(44, 44, 48, 0.95); }
-        #chip img { width: 16px; height: 16px; display: block; }
-        #chip:focus-visible { outline: 2px solid #007AFF; }
+        #chip img { width: 44px; height: 44px; display: block; pointer-events: none; animation: chip-float 2.6s ease-in-out infinite; }
+        #chip:hover { transform: scale(1.08); }
+        #chip:active { transform: scale(0.96); }
+        @keyframes chip-float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
+        }
     </style>
 </head>
 <body>
-    <button id="chip" type="button" title="蓝宝藏起来了 · 点一下显示蓝宝" aria-label="蓝宝已隐藏，点一下恢复显示">
-        <img src="assets/tray/trayIcon-dnd.png" alt="">
-        <span>蓝宝 · 点我恢复</span>
+    <button id="chip" type="button" title="蓝宝 · 点我恢复" aria-label="蓝宝已隐藏，点一下恢复显示">
+        <img src="assets/sprites/pet_idle.webp" alt="">
     </button>
     <script src="hidden-chip.js"></script>
 </body>

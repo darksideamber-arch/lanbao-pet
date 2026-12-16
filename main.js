@@ -145,8 +145,8 @@ function syncDndVisibility() {
 // 蓝宝被藏起来时（勿扰 / 手动隐藏 / ⌘⇧9）在屏幕右上角挂一个小蓝宝“小图标”：
 // macOS 菜单栏图标多了会被刘海/系统藏掉（用户找不到月亮），这个悬浮小图标更稳。
 // 点它 = 退出勿扰，把蓝宝叫回来。
-const HIDDEN_CHIP_WIDTH = 150;
-const HIDDEN_CHIP_HEIGHT = 34;
+const HIDDEN_CHIP_WIDTH = 56;
+const HIDDEN_CHIP_HEIGHT = 56;
 
 function hiddenChipBounds() {
     const area = screen.getPrimaryDisplay().workArea;
@@ -155,7 +155,7 @@ function hiddenChipBounds() {
         width: HIDDEN_CHIP_WIDTH,
         height: HIDDEN_CHIP_HEIGHT,
         x: Math.round(area.x + area.width - HIDDEN_CHIP_WIDTH - 12),
-        y: area.y + 6
+        y: area.y + 2
     };
 }
 

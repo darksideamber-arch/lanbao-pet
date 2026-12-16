@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.19-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.19-x64.dmg`
-- Windows：`lanbao-pet-2.5.19-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.19-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.20-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.20-x64.dmg`
+- Windows：`lanbao-pet-2.5.20-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.20-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,12 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.20 更新内容
+
+- 🎨 隐藏状态的小胶囊换成 **一个小小浮动的蓝宝图标**（56×56，没文字、透明圆角，轻轻浮动）；点一下恢复显示
+- 位置仍在右上角菜单栏下方，避开刘海
+- 240 个测试通过
 
 ## v2.5.19 更新内容
 
