@@ -426,7 +426,11 @@ export function applyWorkAnnouncement(announcement) {
     const kind = announcement && typeof announcement === 'object' ? announcement.kind : null;
     if (!WORK_KINDS.includes(kind)) return;
 
-    if (state.presence === 'active') playSound(WORK_SOUND_KINDS[kind] || '');
+    if (state.presence === 'active') {
+        // 「开工」音效按 job 分别防抖：两个 AI 同时开工，各自的开工音都能响
+        const scope = kind === 'start' ? (announcement.job?.key || '') : '';
+        playSound(WORK_SOUND_KINDS[kind] || '', Date.now(), scope);
+    }
     pending.add(kind);
     flushWorkAnnouncements();
     // 开工、等人、干完、出错都提示一下（尤其"干完"这一刻，状态快照里已经没活跃任务了）

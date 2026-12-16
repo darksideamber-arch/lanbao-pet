@@ -286,13 +286,6 @@ function toPublicJob(job, now = Date.now) {
 function createWorkTracker({ now = Date.now } = {}) {
     const jobs = new Map();
 
-    function hasActiveJobs(exceptKey) {
-        for (const [key, job] of jobs) {
-            if (key !== exceptKey && isActiveState(job.state)) return true;
-        }
-        return false;
-    }
-
     // 过期清理：没了动静的活直接丢掉；干完 / 出错的结果过一阵也丢掉
     function prune(time) {
         let removed = false;
@@ -340,7 +333,6 @@ function createWorkTracker({ now = Date.now } = {}) {
         const wasWaiting = previous?.state === 'waiting';
         const wasFinishedAs = previous && !isActiveState(previous.state) ? previous.state : null;
         const isActive = isActiveState(state);
-        const hadOtherActive = hasActiveJobs(event.key);
         const announcements = [];
 
         const job = {
@@ -363,8 +355,8 @@ function createWorkTracker({ now = Date.now } = {}) {
             longRunAnnouncedAt: sameTurn ? previous.longRunAnnouncedAt : null
         };
 
-        // 第一件活开工时说一声；已经有别的活在干时不再重复
-        if (state === 'working' && !sameTurn && !hadOtherActive) {
+        // 每件新活开工都说一声：多个 AI 同时在干活时，各自的开工都要有开工音效
+        if (state === 'working' && !sameTurn) {
             announcements.push({ kind: 'start', job: toPublicJob(job, () => time), at: time });
         }
 

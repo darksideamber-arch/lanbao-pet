@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.6.1-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.6.1-x64.dmg`
-- Windows：`lanbao-pet-2.6.1-x64-setup.exe`（安装版）或 `lanbao-pet-2.6.1-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.6.2-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.6.2-x64.dmg`
+- Windows：`lanbao-pet-2.6.2-x64-setup.exe`（安装版）或 `lanbao-pet-2.6.2-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,14 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.6.2 更新内容
+
+- 🔊 **多个 AI 同时干活时，第二个 AI 开工也会响开工音效了**
+  - 之前「开工」播报带了「已经有别的活在干就不重复」的判断，所以第二件活开工没声音（也没开工播报）；现在每件新活开工都说一声
+  - 开工音效的 800ms 防抖改成按任务（job）分别算：两个 AI 同时开工，各自的开工音都能响
+  - 同一轮里继续干活仍然不会重复播报
+- 244 个测试通过
 
 ## v2.6.1 更新内容
 

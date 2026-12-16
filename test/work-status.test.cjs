@@ -180,7 +180,7 @@ test('jobs are told apart by source and session, and different sources never mix
     assert.deepEqual(snapshot.jobs.map((job) => job.source), ['Codex', 'WorkBuddy', 'Codex']);
 });
 
-test('working is announced once when the first job starts, and not again while something is still running', () => {
+test('every new job announces its start, even while another job is still running', () => {
     const clock = createClock();
     const tracker = createWorkTracker({ now: () => clock.value });
 
@@ -191,7 +191,7 @@ test('working is announced once when the first job starts, and not again while s
         ['waiting']
     );
     assert.deepEqual(tracker.apply(working()), [], '批准后继续干活不重新播报开工');
-    assert.deepEqual(tracker.apply(working({ id: 's2' })), [], '已经有活在干时，第二件活开工不重复提醒');
+    assert.deepEqual(tracker.apply(working({ id: 's2' })).map((entry) => entry.kind), ['start'], '第二件活（另一个 AI / 会话）开工也要播报，不能因为已有活在干就不响');
 
     clock.advance(20000);
     assert.deepEqual(tracker.apply(done()).map((entry) => entry.kind), ['done']);

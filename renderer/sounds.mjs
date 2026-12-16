@@ -1,5 +1,5 @@
 // 提示音：AI 状态变化 / 回复完 / 互动时，按设置里选好的音色响一声。
-// 勿扰（手动或自动）和睡觉时不响；同一类别 800ms 内不重复响。
+// 勿扰（手动或自动）和睡觉时不响；同一类别 800ms 内不重复响（可以带 scope 按来源分别防抖）。
 import { state } from './state.mjs';
 
 export const SOUND_DEBOUNCE_MS = 800;
@@ -35,7 +35,8 @@ export function soundFileFor(kind) {
 }
 
 // 返回是否真的放了。now 是为了测试时能传时钟。
-export function playSound(kind, now = Date.now()) {
+// scope（可选）：同一类别里再按它分开防抖——比如「开工」按 job 分开，两个 AI 同时开工各自都要响。
+export function playSound(kind, now = Date.now(), scope = '') {
     const settings = state.settings;
 
     if (settings.soundEnabled === false) return false;
@@ -45,9 +46,10 @@ export function playSound(kind, now = Date.now()) {
     const file = soundFileFor(kind);
     if (!file) return false;
 
-    const previous = lastPlayedAt.get(kind) || 0;
+    const key = scope ? `${kind}:${scope}` : kind;
+    const previous = lastPlayedAt.get(key) || 0;
     if (now - previous < SOUND_DEBOUNCE_MS) return false;
-    lastPlayedAt.set(kind, now);
+    lastPlayedAt.set(key, now);
 
     try {
         // 最多同时留 6 个；再多就把最老的停掉，免得一直攒

@@ -135,7 +135,8 @@ test('提示音在 AI 状态 / 回复完 / 互动时响，勿扰和睡觉不响'
     for (const pair of ["start: 'start'", "waiting: 'confirm'", "done: 'done'", "error: 'error'"]) {
         assert.ok(work.includes(pair), `映射里缺 ${pair}`);
     }
-    assert.ok(work.includes("playSound(WORK_SOUND_KINDS[kind] || '')"), '收到播报就立刻响，不跟气泡/打字排队');
+    assert.ok(work.includes("playSound(WORK_SOUND_KINDS[kind] || '', Date.now(), scope)"), '收到播报就立刻响，不跟气泡/打字排队');
+    assert.ok(work.includes("const scope = kind === 'start'"), '开工音效按 job 分开防抖（多个 AI 同时开工各自能响）');
     assert.ok(!work.includes("pick.kind === 'start'"), '不要在 flush 的说话时机才响');
     assert.ok(chat.includes("playSound('reply')"), '回复上屏完要响');
     assert.equal((pet.match(/playSound\('action'\)/g) || []).length, 2, '只剩吃饭和睡觉两处');
