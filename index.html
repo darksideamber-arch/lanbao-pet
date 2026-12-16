@@ -1191,6 +1191,26 @@ body.dragging-window .pet-stage {
             25% { transform: translateY(-2px) rotate(-1.4deg) scale(1.01); }
             60% { transform: translateY(1px) rotate(1.2deg) scale(0.995); }
         }
+
+/* ===== 待命模式：主窗口缩成 56×56，只显示蓝宝上半身的小头像 ===== */
+#standby-avatar { display: none; }
+body.standby #pet-container { display: none; }
+body.standby #standby-avatar {
+    display: block;
+    position: fixed;
+    left: 26px;
+    top: 26px;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    cursor: pointer;
+    -webkit-user-drag: none;
+    animation: standby-float 2.6s ease-in-out infinite;
+}
+@keyframes standby-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+}
     </style>
 </head>
 <body data-form="lanbao" data-presence="active" data-thinking="false">
@@ -1251,6 +1271,7 @@ body.dragging-window .pet-stage {
             <button class="btn-apple" id="work-btn" title="AI 干活状态：点击播报进度，右键隐藏" aria-pressed="true">📋</button>
         </div>
     </div>
+    <img id="standby-avatar" src="assets/sprites/pet_avatar.webp" alt="" draggable="false">
     <script src="renderer.js"></script>
 </body>
 </html>

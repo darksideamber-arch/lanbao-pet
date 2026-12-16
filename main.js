@@ -58,7 +58,6 @@ let setupWin = null;
 let guideWin = null;
 let settingsWin = null;
 let chatLogWin = null;
-let hiddenChipWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -140,178 +139,66 @@ function syncDndVisibility() {
     const target = activeWindow();
     if (!target) return;
 
-    if (isDndActive()) {
+    // 待命模式是用户显式选的「低耗模式」，自动勿扰不影响它
+    if (isDndActive() && !standbyMode) {
         if (target.isVisible()) {
             hiddenByDnd = true;
             target.hide();
             refreshTray();
         }
-        syncHiddenChip();
         return;
     }
 
     if (hiddenByDnd) {
         hiddenByDnd = false;
-        if (!standbyMode) {
-            target.show();
-            refreshTray();
-        }
+        target.show();
+        refreshTray();
     }
-    syncHiddenChip();
 }
 
-// 待命模式的小头像：透明底、可拖动，点一下恢复蓝宝。
-// 勿扰 / 「隐藏蓝宝」时什么都不留（没有悬浮图标），只靠屏幕顶部菜单栏里的蓝宝脸图标把蓝宝叫回来。
-const HIDDEN_CHIP_WIDTH = 56;
-const HIDDEN_CHIP_HEIGHT = 56;
+// 待命模式：把主窗口缩成 56×56，只显示蓝宝上半身的小头像（主窗口在打包版里也是透明底）。
+// （之前另开过一个透明小窗做待命头像，但打包后的 app 里那个小窗会渲染成白底，所以改成缩主窗口。）
+const STANDBY_SIZE = 100;
+let standbyReturnBounds = null; // 进入待命前的窗口大小 / 位置，退出时恢复
 
-function hiddenChipBounds() {
+function standbyBounds() {
     const area = screen.getPrimaryDisplay().workArea;
-    // 默认右上角、菜单栏正下方；拖过之后就记住位置
-    let x = area.x + area.width - HIDDEN_CHIP_WIDTH - 12;
+    let x = area.x + area.width - STANDBY_SIZE - 12;
     let y = area.y + 2;
     const saved = settings.standbyPosition;
     if (saved) {
-        x = Math.min(Math.max(saved.x, area.x), area.x + area.width - HIDDEN_CHIP_WIDTH);
-        y = Math.min(Math.max(saved.y, area.y), area.y + area.height - HIDDEN_CHIP_HEIGHT);
+        x = Math.min(Math.max(saved.x, area.x), area.x + area.width - STANDBY_SIZE);
+        y = Math.min(Math.max(saved.y, area.y), area.y + area.height - STANDBY_SIZE);
     }
-    return {
-        width: HIDDEN_CHIP_WIDTH,
-        height: HIDDEN_CHIP_HEIGHT,
-        x: Math.round(x),
-        y: Math.round(y)
-    };
-}
-
-function ensureHiddenChipWindow() {
-    if (hiddenChipWin && !hiddenChipWin.isDestroyed()) return hiddenChipWin;
-
-    hiddenChipWin = new BrowserWindow({
-        ...hiddenChipBounds(),
-        frame: false,
-        transparent: true,
-        backgroundColor: '#00000000',
-        alwaysOnTop: true,
-        hasShadow: false,
-        resizable: false,
-        movable: false,
-        minimizable: false,
-        maximizable: false,
-        fullscreenable: false,
-        skipTaskbar: true,
-        show: false,
-        webPreferences: {
-            preload: path.join(__dirname, 'preload.js'),
-            nodeIntegration: false,
-            contextIsolation: true
-        }
-    });
-    hiddenChipWin.setAlwaysOnTop(true, 'screen-saver');
-    hiddenChipWin.loadFile('hidden-chip.html');
-    hiddenChipWin.on('closed', () => {
-        hiddenChipWin = null;
-    });
-    return hiddenChipWin;
-}
-
-function syncHiddenChip() {
-    const target = activeWindow();
-    if (!target) return;
-
-    // 只有「待命模式」才显示悬浮小头像；正常、勿扰、手动隐藏都不显示
-    if (target.isVisible() || !isStandbyChipActive()) {
-        if (hiddenChipWin && !hiddenChipWin.isDestroyed()) hiddenChipWin.hide();
-        return;
-    }
-
-    const chip = ensureHiddenChipWindow();
-    try {
-        chip.setBounds(hiddenChipBounds());
-    } catch (error) {
-        // 显示器变化时坐标偶发异常，不影响主要功能
-    }
-    if (!chip.isVisible()) chip.showInactive();
-    else chip.moveTop();
-}
-
-// ---- 待命小头像：拖动 / 点击恢复 ----
-let chipDrag = null;
-let chipPressed = false;
-
-function beginChipDrag() {
-    if (!hiddenChipWin || hiddenChipWin.isDestroyed() || chipDrag) return;
-
-    const cursor = screen.getCursorScreenPoint();
-    const bounds = hiddenChipWin.getBounds();
-    const drag = {
-        offsetX: cursor.x - bounds.x,
-        offsetY: cursor.y - bounds.y,
-        startX: cursor.x,
-        startY: cursor.y,
-        moved: false,
-        timer: null
-    };
-    drag.timer = setInterval(() => {
-        if (!hiddenChipWin || hiddenChipWin.isDestroyed()) return;
-        const p = screen.getCursorScreenPoint();
-        if (Math.abs(p.x - drag.startX) + Math.abs(p.y - drag.startY) > 4) drag.moved = true;
-        hiddenChipWin.setBounds({
-            x: Math.round(p.x - drag.offsetX),
-            y: Math.round(p.y - drag.offsetY),
-            width: HIDDEN_CHIP_WIDTH,
-            height: HIDDEN_CHIP_HEIGHT
-        });
-    }, 16);
-    chipDrag = drag;
-}
-
-function endChipDrag() {
-    if (!chipDrag) return;
-    clearInterval(chipDrag.timer);
-    const moved = chipDrag.moved;
-    chipDrag = null;
-
-    if (!moved) {
-        restoreFromHiddenChip();
-        return;
-    }
-
-    const bounds = hiddenChipWin.getBounds();
-    settings = saveSettings({ standbyPosition: { x: bounds.x, y: bounds.y } });
-    notifySettingsChanged();
-}
-
-function restoreFromHiddenChip() {
-    // 点小头像 / 小脸：退出勿扰（自动勿扰也一起关掉）、退出待命，把蓝宝叫回来
-    settings = saveSettings({ doNotDisturb: false });
-    if (autoDnd.active && settings.autoDoNotDisturb) {
-        settings = saveSettings({ autoDoNotDisturb: false });
-        autoDndMonitor?.refresh();
-    }
-    standbyMode = false;
-    showPet();
-    notifySettingsChanged();
-    syncHiddenChip();
-}
-
-// 待命模式的小头像：手动勿扰时不显示（自动勿扰不影响待命模式——它就是给“正在全屏阅读”用的）
-function isStandbyChipActive() {
-    return standbyMode && !settings.doNotDisturb;
+    return { x: Math.round(x), y: Math.round(y), width: STANDBY_SIZE, height: STANDBY_SIZE };
 }
 
 function setStandbyMode(enabled) {
+    const target = activeWindow();
     standbyMode = Boolean(enabled);
+
+    if (!target) {
+        refreshTray();
+        return;
+    }
 
     if (standbyMode) {
         hiddenByDnd = false;
-        const target = activeWindow();
-        if (target && target.isVisible()) target.hide();
-    } else if (!isDndActive() && !isPetVisible()) {
-        showPet();
+        if (!standbyReturnBounds) standbyReturnBounds = target.getBounds();
+        // 先让渲染层切到小头像样式，再改窗口大小
+        sendToRenderer('standby-changed', true);
+        target.setBounds(standbyBounds());
+        target.show();
+        target.moveTop();
+    } else {
+        sendToRenderer('standby-changed', false);
+        const back = standbyReturnBounds;
+        standbyReturnBounds = null;
+        if (back) target.setBounds(back);
+        if (!isDndActive()) target.show();
     }
 
     refreshTray();
-    syncHiddenChip();
 }
 
 function showSystemNotification(title, body, { onClick } = {}) {
@@ -395,7 +282,6 @@ function getMenuOptions() {
 
 function refreshTray() {
     tray?.update(settings, getMenuOptions());
-    syncHiddenChip();
 }
 
 function applyFollowSpaces(target = activeWindow()) {
@@ -933,6 +819,10 @@ function isPetVisible() {
 
 function showPet() {
     hiddenByDnd = false;
+    if (standbyMode) {
+        setStandbyMode(false);
+        return;
+    }
     standbyMode = false;
     const target = activeWindow() || createWindow();
     target.show();
@@ -941,8 +831,9 @@ function showPet() {
 
 // 三种互斥的模式：正常（大蓝宝）/ 待命（可拖动小头像）/ 勿扰（隐藏，只留菜单栏图标）
 function setMode(mode) {
+    if (standbyMode && mode !== 'standby') setStandbyMode(false);
+
     if (mode === 'dnd') {
-        standbyMode = false;
         settings = saveSettings({ doNotDisturb: true });
         syncDndVisibility();
         notifySettingsChanged();
@@ -967,7 +858,8 @@ function setMode(mode) {
 
 function togglePetVisibility() {
     // ⌘⇧9：正常模式 ↔ 待命模式
-    if (isPetVisible()) setMode('standby');
+    if (standbyMode) setMode('normal');
+    else if (isPetVisible()) setMode('standby');
     else setMode('normal');
 }
 
@@ -1498,6 +1390,7 @@ ipcMain.handle('toggle-memory-pin', (_event, id) => toggleMemoryPinById(id));
 ipcMain.on('set-window-height', (_event, cssHeight) => {
     const target = activeWindow();
     if (!target) return;
+    if (standbyMode) return; // 待命模式窗口是小头像，别按气泡高度改大小
 
     const baseHeight = DEFAULT_WINDOW_HEIGHT * settings.scale;
     const nextHeight = Math.max(baseHeight, Math.round(Number(cssHeight) * settings.scale));
@@ -1520,25 +1413,9 @@ ipcMain.on('set-window-height', (_event, cssHeight) => {
     });
 });
 
-ipcMain.handle('hidden-chip-restore', () => {
-    restoreFromHiddenChip();
-    return { ok: true, dnd: isDndActive() };
-});
-
-ipcMain.on('chip-pointer-down', () => {
-    if (isStandbyChipActive()) beginChipDrag();
-    else chipPressed = true;
-});
-
-ipcMain.on('chip-pointer-up', () => {
-    if (chipDrag) {
-        endChipDrag();
-        return;
-    }
-    if (chipPressed) {
-        chipPressed = false;
-        restoreFromHiddenChip();
-    }
+// 待命模式：点小头像 = 回到正常模式
+ipcMain.on('standby-restore', () => {
+    setMode('normal');
 });
 
 ipcMain.handle('get-settings', () => publicSettings(settings));
@@ -1617,7 +1494,10 @@ function startApp() {
         getWindow: () => win,
         screen,
         notify: (payload) => sendToRenderer('drag-motion', payload),
-        onSettled: (pos) => saveWindowPosition(pos)
+        onSettled: (pos) => {
+            if (standbyMode) settings = saveSettings({ standbyPosition: { x: pos.x, y: pos.y } });
+            else saveWindowPosition(pos);
+        }
     });
 
     presenceMonitor = createPresenceMonitor({

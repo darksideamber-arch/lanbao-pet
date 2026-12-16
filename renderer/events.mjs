@@ -69,7 +69,16 @@ function bindElementEvents() {
         onClearChat: clearChatHistory,
         onBubblePress: skipTypewriter
     });
-    bindWindowDrag({ onPetTap: handlePetTap });
+    bindWindowDrag({
+        onPetTap: () => {
+            // 待命模式下点一下小头像 = 回到正常模式
+            if (state.standby) {
+                ipcRenderer.send('standby-restore');
+                return;
+            }
+            handlePetTap();
+        }
+    });
 }
 
 // 主进程 → 渲染层
@@ -92,6 +101,10 @@ function bindIpcEvents() {
     });
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));
+    ipcRenderer.on('standby-changed', (on) => {
+        state.standby = Boolean(on);
+        document.body.classList.toggle('standby', Boolean(on));
+    });
     ipcRenderer.on('mouse-cursor', (cursor) => {
         if (!cursor || typeof cursor.x !== 'number' || typeof cursor.y !== 'number') return;
         // 追鼠标：拖拽 / 变身 / 睡觉时不跟着看

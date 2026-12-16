@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.6.0-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.6.0-x64.dmg`
-- Windows：`lanbao-pet-2.6.0-x64-setup.exe`（安装版）或 `lanbao-pet-2.6.0-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.6.1-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.6.1-x64.dmg`
+- Windows：`lanbao-pet-2.6.1-x64-setup.exe`（安装版）或 `lanbao-pet-2.6.1-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,15 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.6.1 更新内容
+
+- 🫧 **待命模式改成「把主窗口缩成小头像」**：以前是另开一个透明小窗，但打包后的 app 里那个小窗会渲染成白色方块；现在直接缩主窗口，透明底在打包版里也正常
+  - 待命窗口 100×100（实测：打包版里窗口小于 100 透明会失效，56×56 会冒出白底；100×100 就透明了），里面头像还是原来的 48px 大小，视觉上没变
+  - 点小头像回到正常模式；拖动依然可以，位置会记住
+- 🧹 清理掉旧的 hidden-chip 小窗文件和相关通道
+- 模式互斥（正常 / 待命 / 勿扰 单选）保持
+- 244 个测试通过
 
 ## v2.6.0 更新内容
 

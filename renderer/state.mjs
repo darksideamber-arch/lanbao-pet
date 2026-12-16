@@ -68,6 +68,8 @@ export const state = {
     currentForm: DEFAULT_FORM_ID,
     isDragging: false,
     isTransforming: false,
+    // 待命模式：主窗口缩成 56×56，只显示小头像（见 main.js setStandbyMode）
+    standby: false,
     // 在场状态：active / away / sleep / locked（见 presence.mjs）
     presence: 'active',
     // 这一觉是谁让睡的：'presence'（人不在）或 'locked'（锁屏）；手动小憩、没电强制关机时为 null

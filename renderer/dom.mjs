@@ -8,6 +8,7 @@ export const userBubbleContent = document.getElementById('user-bubble-content');
 export const inputWrap = document.querySelector('.input-box-wrap');
 export const heartIcon = document.getElementById('heart-icon');
 export const petFace = document.getElementById('pet-face');
+export const standbyAvatar = document.getElementById('standby-avatar');
 // 待机小动作、拖拽反馈都作用在这一层，和 .pet-stage 的变身动画互不抢 transform
 export const motionLayer = document.querySelector('.motion-layer');
 export const petStage = document.querySelector('.pet-stage');

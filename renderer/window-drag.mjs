@@ -2,7 +2,7 @@
 // 放在主进程的好处：不受页面节流影响，窗口缩放后坐标也不会错位。
 // 这个文件另外负责两件事：区分“轻点”和“拖拽”；拖拽过程中的视觉反馈。
 
-import { ipcRenderer, motionLayer, petStage } from './dom.mjs';
+import { ipcRenderer, motionLayer, petStage, standbyAvatar } from './dom.mjs';
 import { playDragMotion, playMotion } from './motion.mjs';
 import { state } from './state.mjs';
 
@@ -104,10 +104,13 @@ export function playPatMotion() {
 export function bindWindowDrag({ onPetTap } = {}) {
     tapHandler = typeof onPetTap === 'function' ? onPetTap : () => {};
 
-    petStage.addEventListener('pointerdown', handlePointerDown);
-    petStage.addEventListener('pointermove', handlePointerMove);
-    petStage.addEventListener('pointerup', handlePointerUp);
-    petStage.addEventListener('pointercancel', handlePointerCancel);
+    const targets = [petStage, standbyAvatar].filter(Boolean);
+    targets.forEach((el) => {
+        el.addEventListener('pointerdown', handlePointerDown);
+        el.addEventListener('pointermove', handlePointerMove);
+        el.addEventListener('pointerup', handlePointerUp);
+        el.addEventListener('pointercancel', handlePointerCancel);
+    });
     window.addEventListener('blur', () => {
         endDrag();
         press = null;

@@ -200,30 +200,28 @@ test('菜单栏托盘图标是蓝宝的脸（不用月亮了）', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/tray/trayFace@2x.png')));
 });
 
-test('待命模式：可拖动的小头像；勿扰/隐藏不留悬浮标，只留菜单栏图标', () => {
-    for (const file of ['hidden-chip.html', 'hidden-chip.js']) {
-        assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
-    }
-    const pkg = JSON.parse(read('package.json'));
-    assert.ok(pkg.build.files.includes('hidden-chip.html'));
-    assert.ok(pkg.build.files.includes('hidden-chip.js'));
-
+test('待命模式：把主窗口缩成 100×100（头像 48px）显示小头像（不用另开的透明小窗）', () => {
     const main = read('main.js');
     const preload = read('preload.js');
-    assert.ok(main.includes('function syncHiddenChip()'), '要有一个同步小图标的函数');
-    assert.ok(main.includes('hiddenChipWin'), '要有小图标窗口');
-    assert.ok(main.includes("ipcMain.handle('hidden-chip-restore'"), '点击小图标要能恢复');
-    assert.ok(main.includes('function setStandbyMode'), '要有待命模式');
-    assert.ok(main.includes("ipcMain.on('chip-pointer-down'"), '拖动要监听 pointerdown');
-    assert.ok(main.includes("ipcMain.on('chip-pointer-up'"), '拖动结束要监听 pointerup');
-    assert.ok(main.includes('standbyPosition'), '拖动后的位置要记住');
-    assert.ok(preload.includes("'hidden-chip-restore'"), 'preload 通道白名单要有恢复通道');
-    assert.ok(preload.includes("'chip-pointer-down'"), 'preload 要有拖动通道');
-    assert.ok(read('hidden-chip.js').includes("send('chip-pointer-down')"), '小头像发 pointerdown');
-    assert.ok(main.includes('isStandbyChipActive'), '只有待命模式才显示悬浮头像');
-    assert.ok(!main.includes('hiddenBadgeBounds'), '勿扰/隐藏不再挂悬浮小徽标');
-});
+    const events = read('renderer/events.mjs');
+    const html = read('index.html');
 
+    assert.ok(main.includes('const STANDBY_SIZE = 100'), '待命窗口 100×100（打包版里 <100 的窗口透明会失效，实测 56 白底）');
+    assert.ok(main.includes('function setStandbyMode'), '要有待命模式');
+    assert.ok(main.includes("sendToRenderer('standby-changed'"), '要通知渲染层切换小头像视图');
+    assert.ok(main.includes("ipcMain.on('standby-restore'"), '点小头像要能恢复');
+    assert.ok(main.includes('standbyPosition'), '拖动后的位置要记住');
+    assert.ok(!main.includes('syncHiddenChip'), '不再另开隐藏小窗');
+    assert.ok(!main.includes('hiddenChipWin = new BrowserWindow'), '不再创建透明小窗');
+
+    assert.ok(preload.includes("'standby-changed'"), 'preload on 白名单');
+    assert.ok(preload.includes("'standby-restore'"), 'preload 发送白名单');
+    assert.ok(events.includes("ipcRenderer.on('standby-changed'"), '渲染层要处理 standby-changed');
+    assert.ok(events.includes("send('standby-restore')"), '点小头像发 standby-restore');
+    assert.ok(html.includes('id="standby-avatar"'), '要有待命小头像 img');
+    assert.ok(html.includes('body.standby #pet-container'), '待命时隐藏大蓝宝');
+    assert.ok(read('renderer/state.mjs').includes('standby: false'), 'state 里要有 standby');
+});
 
 test('追鼠标/趴窗口：光标驱动脸朝向，贴边有靠边反馈', () => {
     const main = read('main.js');

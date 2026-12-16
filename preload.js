@@ -11,8 +11,7 @@ const sendChannels = new Set([
     'open-context-menu',
     'copy-text',
     'focus-work-tool',
-    'chip-pointer-down',
-    'chip-pointer-up'
+    'standby-restore'
 ]);
 // 渲染层 → 主进程（等结果）
 const invokeChannels = new Set([
@@ -38,7 +37,6 @@ const invokeChannels = new Set([
     'settings-window-action',
     'chat-log-list',
     'chat-log-clear',
-    'hidden-chip-restore',
     'open-skins-folder'
 ]);
 // 主进程 → 渲染层
@@ -51,7 +49,8 @@ const onChannels = new Set([
     'work-status',
     'work-announcement',
     'pet-reminder',
-    'mouse-cursor'
+    'mouse-cursor',
+    'standby-changed'
 ]);
 
 function assertAllowedChannel(channel, allowedChannels, actionLabel) {
