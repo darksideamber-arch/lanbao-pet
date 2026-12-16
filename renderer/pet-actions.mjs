@@ -22,6 +22,24 @@ import { playPatMotion } from './window-drag.mjs';
 import { workTapLine } from './work-status.mjs';
 import { playSound } from './sounds.mjs';
 
+const FALLBACK_REMIND_WATER = ['该喝水啦，去倒杯水休息一下喵～'];
+const FALLBACK_REMIND_SIT = ['起来动一动吧，别一直坐着喵～'];
+
+// 主进程发来的提醒：喝水 / 久坐。蓝宝自己开口说一句 + 响一下（睡觉时不吵醒）
+export function handlePetReminder(kind) {
+    if (kind !== 'water' && kind !== 'sit') return;
+    if (state.isSleeping) return;
+
+    const { lines } = getActiveForm();
+    const list = kind === 'water'
+        ? (lines.remindWater || FALLBACK_REMIND_WATER)
+        : (lines.remindSit || FALLBACK_REMIND_SIT);
+    if (!Array.isArray(list) || list.length === 0) return;
+
+    showBubble(pickRandom(list), 8000);
+    playSound('reply');
+}
+
 export function autoTalk() {
     const now = Date.now();
 

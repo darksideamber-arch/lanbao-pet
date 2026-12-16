@@ -191,3 +191,9 @@ test('回复逐字上屏要追加进最后一个块，别把第一个字挤到�
     assert.ok(!ui.includes('bubbleContent.appendChild(document.createTextNode(delta))'), '不能再直接把文本节点挂到 #bubble-content 下（会换行）');
     assert.ok(ui.includes("target.tagName === 'PRE'") && ui.includes("target.tagName === 'UL'"), '要处理 pre / 列表这类块级容器');
 });
+
+test('勿扰时托盘图标换成带小月亮的（macOS 也不例外）', () => {
+    const tray = read('tray.js');
+    assert.ok(tray.includes('tray.setImage(dnd ? dndIcon : normalIcon)'), '要按 dnd 切换图标');
+    assert.ok(!tray.includes("process.platform === 'darwin' ? normalIcon"), 'macOS 也要换成月亮图标，不能只靠 setTitle');
+});

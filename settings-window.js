@@ -24,7 +24,10 @@ const els = {
     soundEnabled: document.getElementById('chk-soundEnabled'),
     soundVolume: document.getElementById('rng-soundVolume'),
     soundVolumeValue: document.getElementById('sound-volume-value'),
-    soundList: document.getElementById('sound-list')
+    soundList: document.getElementById('sound-list'),
+    reminderEnabled: document.getElementById('chk-reminderEnabled'),
+    waterInterval: document.getElementById('sel-waterInterval'),
+    sitInterval: document.getElementById('sel-sitInterval')
 };
 
 // 性格 = 形态（和向导里的四张卡一一对应）
@@ -37,6 +40,8 @@ const PERSONA_OPTIONS = [
 
 const SCALE_OPTIONS = [0.75, 1, 1.25, 1.5];
 const IDLE_OPTIONS = [3, 5, 10, 0];
+const WATER_INTERVAL_OPTIONS = [0, 30, 60, 90, 120];
+const SIT_INTERVAL_OPTIONS = [0, 30, 45, 60, 90];
 const REASON_LABELS = { locked: '锁屏', fullscreen: '全屏应用', game: '游戏' };
 
 function buildScaleOptions() {
@@ -70,6 +75,23 @@ function buildIdleOptions() {
     });
 }
 
+function buildReminderOptions() {
+    els.waterInterval.textContent = '';
+    WATER_INTERVAL_OPTIONS.forEach((minutes) => {
+        const option = document.createElement('option');
+        option.value = String(minutes);
+        option.textContent = minutes === 0 ? '从不' : `${minutes} 分钟`;
+        els.waterInterval.appendChild(option);
+    });
+    els.sitInterval.textContent = '';
+    SIT_INTERVAL_OPTIONS.forEach((minutes) => {
+        const option = document.createElement('option');
+        option.value = String(minutes);
+        option.textContent = minutes === 0 ? '从不' : `${minutes} 分钟`;
+        els.sitInterval.appendChild(option);
+    });
+}
+
 function render(state) {
     const settings = state?.settings || {};
 
@@ -88,6 +110,12 @@ function render(state) {
     els.idleSleep.value = String(settings.idleSleepMinutes);
     els.workStatus.checked = settings.workStatus === true;
     els.workNotify.checked = settings.workNotify !== false;
+
+    els.reminderEnabled.checked = settings.reminderEnabled !== false;
+    els.waterInterval.value = String(settings.waterIntervalMinutes ?? 60);
+    els.sitInterval.value = String(settings.sitIntervalMinutes ?? 45);
+    els.waterInterval.disabled = !els.reminderEnabled.checked;
+    els.sitInterval.disabled = !els.reminderEnabled.checked;
 
     els.openAtLogin.disabled = !state?.packaged;
 
@@ -285,6 +313,15 @@ function bind() {
     els.workStatus.addEventListener('change', () => patch({ workStatus: els.workStatus.checked }));
     els.workNotify.addEventListener('change', () => patch({ workNotify: els.workNotify.checked }));
 
+    els.reminderEnabled.addEventListener('change', () => {
+        const enabled = els.reminderEnabled.checked;
+        els.waterInterval.disabled = !enabled;
+        els.sitInterval.disabled = !enabled;
+        patch({ reminderEnabled: enabled });
+    });
+    els.waterInterval.addEventListener('change', () => patch({ waterIntervalMinutes: Number(els.waterInterval.value) }));
+    els.sitInterval.addEventListener('change', () => patch({ sitIntervalMinutes: Number(els.sitInterval.value) }));
+
     els.demoButton.addEventListener('click', () => {
         api.invoke('settings-window-action', 'run-work-demo').catch((error) => console.error(error));
     });
@@ -334,5 +371,6 @@ function bind() {
 buildScaleOptions();
 buildPersonaOptions();
 buildIdleOptions();
+buildReminderOptions();
 bind();
 refresh();

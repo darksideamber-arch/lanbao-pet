@@ -44,12 +44,9 @@ function createTray({ settings, visible, dnd = false, onAction }) {
     const tray = new Tray(dnd ? dndIcon : normalIcon);
     tray.setToolTip('蓝宝桌宠');
 
-    // 勿扰中：macOS 在图标旁挂一个小月亮 🌙，其它平台换带月亮的图标
+    // 勿扰中：所有平台都换成带小月亮的图标，保证用户一眼能找到并退出勿扰
     const applyDndLook = () => {
-        if (process.platform === 'darwin' && typeof tray.setTitle === 'function') {
-            tray.setTitle(dnd ? '🌙' : '');
-        }
-        tray.setImage(process.platform === 'darwin' ? normalIcon : (dnd ? dndIcon : normalIcon));
+        tray.setImage(dnd ? dndIcon : normalIcon);
         tray.setToolTip(dnd ? '蓝宝桌宠 · 勿扰中' : '蓝宝桌宠');
     };
 

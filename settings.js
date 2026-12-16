@@ -14,6 +14,10 @@ const SCALE_OPTIONS = [0.75, 1, 1.25, 1.5];
 // 离开多久后自动睡着（分钟），0 表示从不
 const IDLE_SLEEP_OPTIONS = [3, 5, 10, 0];
 
+// 提醒间隔（分钟），0 表示关闭这一类提醒
+const WATER_INTERVAL_OPTIONS = [0, 30, 60, 90, 120];
+const SIT_INTERVAL_OPTIONS = [0, 30, 45, 60, 90];
+
 // 桌宠的性格（形态）可选值，和 renderer/forms.mjs 的 FORMS、personas.js 的 PERSONAS 一一对应
 const PET_FORM_IDS = Object.freeze(['lanbao', 'caishen', 'niuma', 'zhenhuan']);
 
@@ -36,6 +40,10 @@ const DEFAULT_SETTINGS = Object.freeze({
     workStatus: true,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
     workNotify: true,
+    // 提醒：喝水 / 久坐时蓝宝主动提醒（勿扰时不打扰）
+    reminderEnabled: true,
+    waterIntervalMinutes: 60,
+    sitIntervalMinutes: 45,
     // 提示音：AI 等你确认 / 干完了 / 出错、回复完、吃饭睡觉摸摸时响一声
     soundEnabled: true,
     soundVolume: 0.6,
@@ -82,6 +90,13 @@ function normalizeWindowPosition(value) {
     return { x: Math.round(x), y: Math.round(y) };
 }
 
+function normalizeReminderInterval(value, fallback) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return fallback;
+    if (parsed <= 0) return 0;
+    return Math.min(480, Math.max(1, Math.round(parsed)));
+}
+
 function normalizeSoundVolume(value) {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) return DEFAULT_SETTINGS.soundVolume;
@@ -110,6 +125,9 @@ function normalizeSettings(rawSettings) {
         windowPosition: normalizeWindowPosition(raw.windowPosition),
         workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
         workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify),
+        reminderEnabled: normalizeBoolean(raw.reminderEnabled, DEFAULT_SETTINGS.reminderEnabled),
+        waterIntervalMinutes: normalizeReminderInterval(raw.waterIntervalMinutes, DEFAULT_SETTINGS.waterIntervalMinutes),
+        sitIntervalMinutes: normalizeReminderInterval(raw.sitIntervalMinutes, DEFAULT_SETTINGS.sitIntervalMinutes),
         soundEnabled: normalizeBoolean(raw.soundEnabled, DEFAULT_SETTINGS.soundEnabled),
         soundVolume: normalizeSoundVolume(raw.soundVolume),
         soundPicks: normalizeSoundPicks(raw.soundPicks),
@@ -134,6 +152,8 @@ module.exports = {
     DEFAULT_SOUND_PICKS,
     IDLE_SLEEP_OPTIONS,
     PET_FORM_IDS,
+    WATER_INTERVAL_OPTIONS,
+    SIT_INTERVAL_OPTIONS,
     SCALE_MAX,
     SCALE_MIN,
     SCALE_OPTIONS,

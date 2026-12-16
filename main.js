@@ -81,6 +81,9 @@ let hiddenByDnd = false;
 let workDemoBypassUntil = 0;
 let workDemoRevealTimer = null;
 
+// 喝水 / 久坐提醒：记录上次触发时间，到点再叫
+const reminderLast = { waterAt: 0, sitAt: 0 };
+
 // ==========================
 // 窗口、设置与快捷操作的公共部分
 // ==========================
@@ -158,6 +161,41 @@ function maybeNotifyWorkAnnouncement(announcement) {
         ? i18n.t('notify.workWaitingHint')
         : i18n.t('notify.workErrorHint'));
     showSystemNotification(title, body, { onClick: () => showPet() });
+}
+
+function fireReminder(kind) {
+    const water = kind === 'water';
+    const title = water ? '蓝宝提醒你喝水啦' : '起来动一动吧';
+    const body = water
+        ? '坐久了会累，去倒杯水休息一下喵～'
+        : '蓝宝陪你去活动活动，扭扭脖子伸伸懒腰喵～';
+
+    sendToRenderer('pet-reminder', { kind });
+    showSystemNotification(title, body, { onClick: () => showPet() });
+}
+
+function startReminderWatcher() {
+    // 刚启动不算一次“提醒”，从此刻开始计时
+    reminderLast.waterAt = Date.now();
+    reminderLast.sitAt = Date.now();
+
+    setInterval(() => {
+        if (!settings.reminderEnabled) return;
+        if (isDndActive()) return; // 勿扰时不打扰，退出勿扰后再提醒
+
+        const now = Date.now();
+        const waterMs = settings.waterIntervalMinutes * 60 * 1000;
+        const sitMs = settings.sitIntervalMinutes * 60 * 1000;
+
+        if (settings.waterIntervalMinutes > 0 && now - reminderLast.waterAt >= waterMs) {
+            fireReminder('water');
+            reminderLast.waterAt = now;
+        }
+        if (settings.sitIntervalMinutes > 0 && now - reminderLast.sitAt >= sitMs) {
+            fireReminder('sit');
+            reminderLast.sitAt = now;
+        }
+    }, 30 * 1000);
 }
 
 function currentDirectModel() {
@@ -406,6 +444,18 @@ function applySettingsPatch(patch) {
     }
     if ('workNotify' in patch) {
         settings = saveSettings({ workNotify: patch.workNotify === true });
+        notifySettingsChanged();
+    }
+    if ('reminderEnabled' in patch) {
+        settings = saveSettings({ reminderEnabled: patch.reminderEnabled === true });
+        notifySettingsChanged();
+    }
+    if ('waterIntervalMinutes' in patch) {
+        settings = saveSettings({ waterIntervalMinutes: patch.waterIntervalMinutes });
+        notifySettingsChanged();
+    }
+    if ('sitIntervalMinutes' in patch) {
+        settings = saveSettings({ sitIntervalMinutes: patch.sitIntervalMinutes });
         notifySettingsChanged();
     }
     if ('soundEnabled' in patch) {
@@ -1404,6 +1454,7 @@ function startApp() {
 
     globalShortcut.register(TOGGLE_VISIBILITY_ACCELERATOR, togglePetVisibility);
     startMemoryCleanupWatcher();
+    startReminderWatcher();
 }
 
 // 转发脚本的位置：从源码运行时在项目的 hooks 目录里，打包后在资源目录里。找不到就只提供手动试用的命令

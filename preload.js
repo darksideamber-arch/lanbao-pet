@@ -45,7 +45,8 @@ const onChannels = new Set([
     'context-action',
     'drag-motion',
     'work-status',
-    'work-announcement'
+    'work-announcement',
+    'pet-reminder'
 ]);
 
 function assertAllowedChannel(channel, allowedChannels, actionLabel) {

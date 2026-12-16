@@ -120,3 +120,16 @@ test('昵称与性格：默认蓝宝/蓝宝形态，非法值回退，昵称截�
     assert.equal(normalizeSettings({ petForm: '不存在的形态' }).petForm, 'lanbao');
     assert.equal(normalizeSettings({ petName: '一二三四五六七八九十一二三' }).petName.length, 12);
 });
+
+test('喝水/久坐提醒：默认开启，间隔可关闭或设成整数分钟', () => {
+    assert.equal(DEFAULT_SETTINGS.reminderEnabled, true);
+    assert.equal(DEFAULT_SETTINGS.waterIntervalMinutes, 60);
+    assert.equal(DEFAULT_SETTINGS.sitIntervalMinutes, 45);
+
+    assert.equal(normalizeSettings({ waterIntervalMinutes: 0 }).waterIntervalMinutes, 0, '0 = 关闭');
+    assert.equal(normalizeSettings({ sitIntervalMinutes: 90 }).sitIntervalMinutes, 90);
+    assert.equal(normalizeSettings({ waterIntervalMinutes: 'abc' }).waterIntervalMinutes, 60, '非法值回默认');
+    assert.equal(normalizeSettings({ waterIntervalMinutes: 999 }).waterIntervalMinutes, 480, '上限 480');
+    assert.equal(normalizeSettings({ reminderEnabled: 'yes' }).reminderEnabled, true, '非布尔回默认(true)');
+    assert.equal(normalizeSettings({ reminderEnabled: false }).reminderEnabled, false, '可以显式关掉');
+});

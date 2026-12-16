@@ -16,6 +16,7 @@ import {
     handlePetMouseEnter,
     handlePetMouseLeave,
     handlePetTap,
+    handlePetReminder,
     startFishSystem,
     startSpiritLoop
 } from './pet-actions.mjs';
@@ -87,6 +88,7 @@ function bindIpcEvents() {
         if (state.settings.petForm !== previousPetForm) adoptFormSetting(state.settings.petForm);
     });
     ipcRenderer.on('work-status', applyWorkStatus);
+    ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));
     ipcRenderer.on('work-announcement', applyWorkAnnouncement);
     ipcRenderer.on('context-action', ({ action } = {}) => {
         if (action === CONTEXT_ACTION_CYCLE_FORM) cycleForm();
