@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:;">
     <title>蓝宝 · 已隐藏</title>
     <style>
         html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; }
@@ -25,7 +25,7 @@
 </head>
 <body>
     <button id="chip" type="button" title="蓝宝 · 点我恢复" aria-label="蓝宝已隐藏，点一下恢复显示">
-        <img src="assets/sprites/pet_idle.webp" alt="">
+        <img src="assets/sprites/pet_avatar.webp" alt="">
     </button>
     <script src="hidden-chip.js"></script>
 </body>
