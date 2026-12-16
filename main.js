@@ -142,7 +142,7 @@ function syncDndVisibility() {
     syncHiddenChip();
 }
 
-// 勿扰时在屏幕顶部中间挂一个小蓝宝“小图标”：
+// 蓝宝被藏起来时（勿扰 / 手动隐藏 / ⌘⇧9）在屏幕右上角挂一个小蓝宝“小图标”：
 // macOS 菜单栏图标多了会被刘海/系统藏掉（用户找不到月亮），这个悬浮小图标更稳。
 // 点它 = 退出勿扰，把蓝宝叫回来。
 const HIDDEN_CHIP_WIDTH = 150;
@@ -150,11 +150,12 @@ const HIDDEN_CHIP_HEIGHT = 34;
 
 function hiddenChipBounds() {
     const area = screen.getPrimaryDisplay().workArea;
+    // 右上角、菜单栏正下方：避开中间的刘海
     return {
         width: HIDDEN_CHIP_WIDTH,
         height: HIDDEN_CHIP_HEIGHT,
-        x: Math.round(area.x + (area.width - HIDDEN_CHIP_WIDTH) / 2),
-        y: area.y + 4
+        x: Math.round(area.x + area.width - HIDDEN_CHIP_WIDTH - 12),
+        y: area.y + 6
     };
 }
 
@@ -189,7 +190,11 @@ function ensureHiddenChipWindow() {
 }
 
 function syncHiddenChip() {
-    if (!isDndActive()) {
+    const target = activeWindow();
+    if (!target) return;
+
+    // 只要蓝宝藏起来了（勿扰、或手动“隐藏蓝宝”、⌘⇧9）就在右上角挂这个小图标，方便找回
+    if (target.isVisible()) {
         if (hiddenChipWin && !hiddenChipWin.isDestroyed()) hiddenChipWin.hide();
         return;
     }
@@ -275,6 +280,7 @@ function getMenuOptions() {
 
 function refreshTray() {
     tray?.update(settings, getMenuOptions());
+    syncHiddenChip();
 }
 
 function applyFollowSpaces(target = activeWindow()) {
@@ -1370,14 +1376,15 @@ ipcMain.on('set-window-height', (_event, cssHeight) => {
 });
 
 ipcMain.handle('hidden-chip-restore', () => {
-    // 点顶部的小蓝宝图标：退出勿扰（如果是自动勿扰导致的，顺带把自动勿扰关掉），让蓝宝重新出来
+    // 点小图标：退出勿扰（如果是自动勿扰导致的，顺带把自动勿扰关掉），并把蓝宝叫出来
     settings = saveSettings({ doNotDisturb: false });
     if (autoDnd.active && settings.autoDoNotDisturb) {
         settings = saveSettings({ autoDoNotDisturb: false });
         autoDndMonitor?.refresh();
     }
-    syncDndVisibility();
+    showPet();
     notifySettingsChanged();
+    syncHiddenChip();
     return { ok: true, dnd: isDndActive() };
 });
 
