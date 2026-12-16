@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>蓝宝 · 勿扰中</title>
+    <style>
+        html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; }
+        body { display: flex; align-items: center; justify-content: center; font-family: -apple-system, "SF Pro", "Segoe UI", system-ui, sans-serif; }
+        #chip {
+            display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+            border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(28, 28, 30, 0.86); color: #fff; font-size: 12px; cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+        }
+        #chip:hover { background: rgba(44, 44, 48, 0.95); }
+        #chip img { width: 16px; height: 16px; display: block; }
+        #chip:focus-visible { outline: 2px solid #007AFF; }
+    </style>
+</head>
+<body>
+    <button id="chip" type="button" title="蓝宝在勿扰中 · 点一下显示蓝宝" aria-label="蓝宝勿扰中，点一下显示蓝宝">
+        <img src="assets/tray/trayIcon-dnd.png" alt="">
+        <span>蓝宝 · 点我恢复</span>
+    </button>
+    <script src="hidden-chip.js"></script>
+</body>
+</html>

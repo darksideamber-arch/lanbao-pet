@@ -197,3 +197,20 @@ test('勿扰时托盘图标换成带小月亮的（macOS 也不例外）', () =>
     assert.ok(tray.includes('tray.setImage(dnd ? dndIcon : normalIcon)'), '要按 dnd 切换图标');
     assert.ok(!tray.includes("process.platform === 'darwin' ? normalIcon"), 'macOS 也要换成月亮图标，不能只靠 setTitle');
 });
+
+test('勿扰时屏幕顶部中间有小蓝宝图标，点一下就恢复显示', () => {
+    for (const file of ['hidden-chip.html', 'hidden-chip.js']) {
+        assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);
+    }
+    const pkg = JSON.parse(read('package.json'));
+    assert.ok(pkg.build.files.includes('hidden-chip.html'));
+    assert.ok(pkg.build.files.includes('hidden-chip.js'));
+
+    const main = read('main.js');
+    const preload = read('preload.js');
+    assert.ok(main.includes('function syncHiddenChip()'), '要有一个同步悬浮小图标的函数');
+    assert.ok(main.includes('hiddenChipWin'), '要有小图标窗口');
+    assert.ok(main.includes("ipcMain.handle('hidden-chip-restore'"), '点击小图标要能恢复');
+    assert.ok(preload.includes("'hidden-chip-restore'"), 'preload 通道白名单要有恢复通道');
+    assert.ok(read('hidden-chip.js').includes("invoke('hidden-chip-restore')"), '点击走这个通道');
+});

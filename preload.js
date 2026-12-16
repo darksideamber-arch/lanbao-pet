@@ -35,7 +35,8 @@ const invokeChannels = new Set([
     'settings-window-set',
     'settings-window-action',
     'chat-log-list',
-    'chat-log-clear'
+    'chat-log-clear',
+    'hidden-chip-restore'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([

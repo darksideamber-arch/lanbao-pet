@@ -57,6 +57,7 @@ let setupWin = null;
 let guideWin = null;
 let settingsWin = null;
 let chatLogWin = null;
+let hiddenChipWin = null;
 const DEFAULT_WINDOW_WIDTH = 300;
 const DEFAULT_WINDOW_HEIGHT = 400;
 
@@ -129,6 +130,7 @@ function syncDndVisibility() {
             target.hide();
             refreshTray();
         }
+        syncHiddenChip();
         return;
     }
 
@@ -137,6 +139,69 @@ function syncDndVisibility() {
         target.show();
         refreshTray();
     }
+    syncHiddenChip();
+}
+
+// 勿扰时在屏幕顶部中间挂一个小蓝宝“小图标”：
+// macOS 菜单栏图标多了会被刘海/系统藏掉（用户找不到月亮），这个悬浮小图标更稳。
+// 点它 = 退出勿扰，把蓝宝叫回来。
+const HIDDEN_CHIP_WIDTH = 150;
+const HIDDEN_CHIP_HEIGHT = 34;
+
+function hiddenChipBounds() {
+    const area = screen.getPrimaryDisplay().workArea;
+    return {
+        width: HIDDEN_CHIP_WIDTH,
+        height: HIDDEN_CHIP_HEIGHT,
+        x: Math.round(area.x + (area.width - HIDDEN_CHIP_WIDTH) / 2),
+        y: area.y + 4
+    };
+}
+
+function ensureHiddenChipWindow() {
+    if (hiddenChipWin && !hiddenChipWin.isDestroyed()) return hiddenChipWin;
+
+    hiddenChipWin = new BrowserWindow({
+        ...hiddenChipBounds(),
+        frame: false,
+        transparent: true,
+        alwaysOnTop: true,
+        hasShadow: false,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        show: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    hiddenChipWin.setAlwaysOnTop(true, 'screen-saver');
+    hiddenChipWin.loadFile('hidden-chip.html');
+    hiddenChipWin.on('closed', () => {
+        hiddenChipWin = null;
+    });
+    return hiddenChipWin;
+}
+
+function syncHiddenChip() {
+    if (!isDndActive()) {
+        if (hiddenChipWin && !hiddenChipWin.isDestroyed()) hiddenChipWin.hide();
+        return;
+    }
+
+    const chip = ensureHiddenChipWindow();
+    try {
+        chip.setBounds(hiddenChipBounds());
+    } catch (error) {
+        // 显示器变化时坐标偶发异常，不影响主要功能
+    }
+    if (!chip.isVisible()) chip.showInactive();
+    else chip.moveTop();
 }
 
 function showSystemNotification(title, body, { onClick } = {}) {
@@ -1302,6 +1367,18 @@ ipcMain.on('set-window-height', (_event, cssHeight) => {
         width: currentBounds.width,
         height: boundedHeight
     });
+});
+
+ipcMain.handle('hidden-chip-restore', () => {
+    // 点顶部的小蓝宝图标：退出勿扰（如果是自动勿扰导致的，顺带把自动勿扰关掉），让蓝宝重新出来
+    settings = saveSettings({ doNotDisturb: false });
+    if (autoDnd.active && settings.autoDoNotDisturb) {
+        settings = saveSettings({ autoDoNotDisturb: false });
+        autoDndMonitor?.refresh();
+    }
+    syncDndVisibility();
+    notifySettingsChanged();
+    return { ok: true, dnd: isDndActive() };
 });
 
 ipcMain.handle('get-settings', () => publicSettings(settings));

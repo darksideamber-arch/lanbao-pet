@@ -1,9 +1,9 @@
 ## 快速开始
 
 **1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.5.17-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.5.17-x64.dmg`
-- Windows：`lanbao-pet-2.5.17-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.17-x64.exe`（绿色便携版）
+- macOS M 系列芯片：`lanbao-pet-2.5.18-arm64.dmg`
+- macOS Intel：`lanbao-pet-2.5.18-x64.dmg`
+- Windows：`lanbao-pet-2.5.18-x64-setup.exe`（安装版）或 `lanbao-pet-2.5.18-x64.exe`（绿色便携版）
 
 **2. 安装**
 - macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
@@ -14,6 +14,13 @@
 - 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
 
 > 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+
+## v2.5.18 更新内容
+
+- 🐛 修：MacBook 刘海把菜单栏里的月亮图标挡住了（托盘图标在刘海后面看不到）→ 勿扰时在屏幕顶部中间另外挂一个 **「🌙 蓝宝 · 点我恢复」小图标**
+  - 点一下 = 退出勿扰（自动勿扰也会一起关掉），蓝宝马上回来
+  - 菜单栏里的月亮图标仍然保留，没被挡住时照样能用
+- 240 个测试通过
 
 ## v2.5.17 更新内容
 
