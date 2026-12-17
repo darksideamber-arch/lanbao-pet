@@ -86,7 +86,11 @@ function hookHealth(status, { enabled, running, lastAt }, now = Date.now()) {
     if (status.problem) return { level: 'bad', text: status.problem };
     if (!enabled) return { level: 'idle', text: '联动已关闭' };
     if (!running) return { level: 'bad', text: '接收器未启动，请重新开启联动' };
-    if (!lastAt) return { level: 'idle', text: status.installed ? '已配置，等待首次事件' : '未接入' };
+    if (!lastAt) {
+        if (!status.installed) return { level: 'idle', text: '未接入' };
+        const hint = status.tool === 'codex' ? '。执行任务后仍无响应？请在 Codex 命令行输入 /hooks，检查蓝宝脚本是否待审核。' : '';
+        return { level: 'idle', text: '已配置，等待首次事件' + hint };
+    }
     const age = Math.max(0, now - lastAt);
     const time = new Date(lastAt).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
     return { level: age < 180000 ? 'ok' : 'idle', text: (age < 180000 ? '连接正常' : '已收到过事件') + ' · 最近通信 ' + time };

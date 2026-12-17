@@ -24,10 +24,9 @@
   - Windows ARM64 也有对应的 `-arm64` 产物
 
 首次使用这样就开始了：
-1. **放行安装包**（开源项目没有付费签名证书，系统会先拦一下，这是正常的）：
-   - **macOS**：把蓝宝拖进「应用程序」，然后在应用程序里**右键蓝宝桌宠 → 打开 → 再点一次「打开」**。提示「无法验证开发者」是预期行为；如果拖进去后提示「已损坏」，在终端跑一次
-     `xattr -dr com.apple.quarantine /Applications/蓝宝桌宠.app` 再打开。
-   - **Windows**：便携版 `.exe` 双击即可；SmartScreen 提示「已保护你的电脑」时点**更多信息 → 仍要运行**。
+1. **首次打开**。请先确认安装包来自[蓝宝发布页](https://github.com/darksideamber-arch/lanbao-pet/releases/latest)并且你信任它。来源不明、校验失败、提示已损坏或检测到恶意软件时，请停止安装。
+   - **[macOS 安全提示](https://darksideamber-arch.github.io/lanbao-pet/#mac-security)**。把蓝宝拖进「应用程序」并从那里双击打开。如果 Apple 无法验证蓝宝，先点「完成」，再进入「系统设置 → 隐私与安全性 → 安全性」，找到蓝宝并点「仍要打开」，按提示确认。
+   - **[Windows 安全提示](https://darksideamber-arch.github.io/lanbao-pet/#win-security)**。如果 SmartScreen 仅提示无法识别应用，点「更多信息」，核对文件名后选择「仍要运行」。没有该按钮时请保留系统防护设置。
 2. **跟着桌宠向导走**：第一次启动会自动弹出桌宠向导——
    - **起名 + 选性格**（蓝宝猫喵 / 财神爷 / 牛马 / 甄嬛传）
    - **蓝宝怎么玩**：右侧小按钮（爱心 / 精力条 / 小憩 / 干饭 / 变身 / AI 状态）逐个配上图标讲清楚

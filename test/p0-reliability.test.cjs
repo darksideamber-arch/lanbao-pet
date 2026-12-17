@@ -37,7 +37,9 @@ test('接入诊断区分未配置、缺失脚本、首次等待、正常、安�
     assert.equal(hookHealth(status(),options).level,'bad');
     fs.mkdirSync(path.dirname(hookPath));
     fs.writeFileSync(hookPath,'');
-    assert.match(hookHealth(status(),options).text,/等待首次/);
+    assert.match(hookHealth(status(),options).text,/等待首次.*[/]hooks/);
+    assert.doesNotMatch(hookHealth({...status(),tool:'claude-code'}, options).text,/[/]hooks/);
+    assert.doesNotMatch(hookHealth(status(),{...options,lastAt:900},1000).text,/[/]hooks/);
     assert.equal(hookHealth(status(),{...options,lastAt:900},1000).level,'ok');
     assert.equal(hookHealth(status(),{...options,lastAt:900},201000).level,'idle');
     assert.equal(hookHealth(status(),{...options,running:false}).level,'bad');

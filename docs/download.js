@@ -33,14 +33,14 @@ document.addEventListener('keydown', event => {
         opened.querySelector('summary').focus();
     }
 });
-function openGuide() {
-    if (location.hash === '#help') document.getElementById('system-help').open = true;
-    if (location.hash === '#skin-help') document.getElementById('skin-help').open = true;
+function openGuide(hash) {
+    const item = document.getElementById(hash === '#help' ? 'system-help' : hash.slice(1));
+    if (item?.matches('#help details')) item.open = true;
 }
-window.addEventListener('hashchange', openGuide);
-openGuide();
-document.querySelectorAll('a[href="#help"], a[href="#skin-help"]').forEach(link => {
-    link.onclick = () => { document.getElementById(link.hash === '#help' ? 'system-help' : 'skin-help').open = true; };
+window.addEventListener('hashchange', () => openGuide(location.hash));
+openGuide(location.hash);
+document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => openGuide(link.hash));
 });
 
 const bubble = document.querySelector('.bubble');

@@ -113,6 +113,11 @@ h2{font-size:clamp(42px,5vw,70px);line-height:1.16;font-weight:650;letter-spacin
 #help summary{font-size:19px;line-height:1.5;font-weight:550;padding:23px 0;display:flex;justify-content:space-between;align-items:center;gap:10px}
 #help summary::after{content:"";width:10px;height:10px;border:solid #71717a;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 5px 5px;flex:none}
 #help details[open] summary::after{transform:rotate(225deg);margin:5px 5px 0}
+#help ol{margin:0 0 20px;padding:16px 24px 16px 42px;border-radius:16px;background:#f5f5f7;line-height:1.8}
+#help li::marker{font-weight:600;color:#0665c9}
+#help li+li{margin-top:10px}
+#help strong{color:var(--ink);font-weight:600}
+#help code{overflow-wrap:anywhere}
 #help p{font-size:16px;line-height:1.85;color:#53565b;padding:0 22px 20px 0}
 footer{border-top:1px solid #dedfe4;gap:24px;color:#62676f;font-size:13px;height:90px}
 footer span{margin-right:auto}
@@ -152,6 +157,7 @@ footer span{margin-right:auto}
   #help{margin:25px auto 60px}
   #help summary{font-size:17px;padding:20px 0}
   #help h2{margin-bottom:15px}
+  #help ol{font-size:15px;padding:14px 16px 14px 32px}
   #help p{font-size:15px;padding-right:6px}
 }
 @media(max-width:365px){nav{gap:10px;font-size:12px}.github{display:none}.platform summary{padding:0 10px}.picker button{padding:8px}.menu{width:280px}}

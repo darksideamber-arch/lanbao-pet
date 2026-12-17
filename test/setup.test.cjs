@@ -96,7 +96,7 @@ test('内置使用指南：guide.html 存在并打进包，菜单与主进程都
 
 test('使用指南覆盖了新手最容易卡住的三件事', () => {
     const guide = read('guide.html');
-    for (const keyword of ['无法验证开发者', '测试连接', 'Trust all', '一键接入', '网络坏掉了']) {
+    for (const keyword of ['无法验证开发者', '仍要打开', '测试连接', '/hooks', '一键接入', '网络坏掉了']) {
         assert.ok(guide.includes(keyword), `指南应提到「${keyword}」`);
     }
 });
