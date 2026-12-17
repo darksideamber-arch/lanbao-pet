@@ -1,0 +1,66 @@
+name: Verify release draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Draft tag (vX.Y.Z)'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: verify-draft-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate draft and download packages
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node -e "require('node:assert/strict').equal('v'+require('./package.json').version,process.env.TAG)"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
+          gh release download "$TAG" --pattern 'lanbao-pet-*' --dir "$RUNNER_TEMP/packages"
+      - name: Check all four builds and generate update manifests
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          node "$GITHUB_WORKSPACE/scripts/release-files.cjs" . > "$RUNNER_TEMP/expected"
+          node <<'JS'
+          const assert = require('node:assert/strict'), fs = require('node:fs');
+          const {assets} = require(process.env.RUNNER_TEMP+'/assets.json');
+          const hashes = new Map(fs.readFileSync('SHA256SUMS','utf8').trim().split('\n').map(line=>line.split('  ').reverse()));
+          const files = [...hashes.keys()].filter(n=>n.startsWith('lanbao-pet-'));
+          assert.equal(files.length,14);
+          for (const name of files) {
+              const asset = assets.find(a=>a.name===name);
+              assert.equal(asset.state,'uploaded',name);
+              assert.equal(asset.size,fs.statSync(name).size,name);
+              assert.equal(asset.digest,'sha256:'+hashes.get(name),name);
+              console.log('Verified',name,asset.digest);
+          }
+          JS
+          for file in *.exe; do file "$file" | grep PE32; done
+          for file in *.zip; do unzip -tq "$file"; done
+          sha256sum -c SHA256SUMS
+      - name: Add manifests to draft for review
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" "$RUNNER_TEMP/packages"/{latest.yml,latest-mac.yml,SHA256SUMS}

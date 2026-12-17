@@ -479,8 +479,9 @@ Windows 安装版根据处理器架构匹配安装包，下载后重启更新。
 1. 对齐 package.json、package-lock.json、RELEASE_NOTES.md 和下载页中的版本。核对新增文件和忽略项，运行 npm run check 和 npm test。
 2. 提交全部相关文件，推送 main 和对应的 vX.Y.Z 标签。GitHub Actions 会检查代码、测试、构建 Windows 两种架构、启动向导并上传构建产物。也可以手动触发构建。标签构建会生成待核对的草稿，普通推送不会公开发布。
 3. 在同一提交的 Mac 环境运行 npm run icons，再分别运行 npx electron-builder --mac --arm64 --publish never 和 npx electron-builder --mac --x64 --publish never。保留两套 DMG、ZIP 和对应的 blockmap。
-4. 将两个 Windows 构建产物和 Mac 产物放进同一个空目录。运行 node scripts/release-files.cjs 产物目录，检查完整性并生成双架构 latest.yml、latest-mac.yml 与 SHA256SUMS。不要直接合并各架构生成的同名清单。
-5. 使用该标签创建 Release 草稿，上传脚本列出的文件，对比远端文件名、字节数和摘要。确认安装验证通过、下载页指向正确版本后再发布。
+4. 确认标签草稿中已有两套 Windows 产物。将刚才的两套 Mac 产物和对应 blockmap 传到同一草稿。不要上传单个架构生成的更新清单。
+5. 在 GitHub Actions 运行 Verify release draft，选择 main 并填写标签。工作流核对 14 个附件的大小和 SHA-256，生成双架构 latest.yml、latest-mac.yml 与 SHA256SUMS，上传到草稿。脚本不会覆盖同名附件。也可在含 14 个产物的本地目录运行 node scripts/release-files.cjs 产物目录。
+6. 确认安装验证通过、两个清单都包含完整架构、下载页指向正确版本后再发布。
 
 Mac 构建使用本地签名，尚未公证。Windows 构建未使用商业签名证书。
 
