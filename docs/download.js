@@ -44,7 +44,7 @@ document.querySelectorAll('a[href^="#"]').forEach(link => {
 });
 
 const bubble = document.querySelector('.bubble');
-const words = ['嗨，我是蓝宝！','今天也辛苦啦。','要不要一起喝杯咖啡？','我有新围巾了，你看！'];
+const words = ['嘿嘿，再摸一下！','今天也辛苦啦。','要不要一起喝杯咖啡？','我有新围巾了，你看！'];
 let index = 0, timer;
 document.getElementById('pet').onclick = () => {
     clearTimeout(timer);
@@ -54,8 +54,8 @@ document.getElementById('pet').onclick = () => {
 
 const skin = document.getElementById('skin');
 const captions = {
-    idle:'举着金色星星的圣诞蓝宝', serve:'圣诞蓝宝眨眼招手，抱着绿色礼物',
-    coffee:'圣诞蓝宝双手捧着桌上的咖啡杯', eat:'圣诞蓝宝吃着姜饼人', sleep:'圣诞蓝宝抱着星星睡着了'
+    idle:'Blumi 穿着圣诞装，举着金色星星', serve:'圣诞装的 Blumi 眨眼招手，抱着绿色礼物',
+    coffee:'圣诞装的 Blumi 双手捧着桌上的咖啡杯', eat:'圣诞装的 Blumi 吃着姜饼人', sleep:'圣诞装的 Blumi 抱着星星睡着了'
 };
 const buttons = [...document.querySelectorAll('[data-pose]')];
 for (const button of buttons) {

@@ -168,3 +168,12 @@ footer span{margin-right:auto}
 }
 @media(max-width:365px){nav{gap:10px;font-size:12px}.github{display:none}.platform summary{padding:0 10px}.picker button{padding:8px}.menu{width:280px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+
+@media (min-width:811px){
+  h1{position:relative;width:fit-content;margin-inline:auto}
+  h1::before,h1::after{content:"";position:absolute;width:.34em;height:.34em;background:#ffbd36;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+  h1::before{left:-.48em;top:6%;transform:rotate(-12deg)}
+  h1::after{right:-.42em;bottom:10%;transform:rotate(10deg) scale(.72)}
+  .bubble:not(:empty){color:#21527a;font-weight:600;transform:rotate(4deg);border-bottom-left-radius:4px}
+  .platform summary,.get{box-shadow:0 4px 0 #005fc933,0 8px 18px #006fd91a}
+}
