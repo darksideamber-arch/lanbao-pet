@@ -49,7 +49,23 @@ function updateHeroPet() {
     if (persona) els.heroPet.alt = persona.name;
 }
 
-function show(step) {
+let firstRun = false;
+let changingStep = false;
+
+async function show(step) {
+    if (changingStep) return;
+    changingStep = true;
+    try {
+        if (firstRun) await api.invoke('setup-step', step);
+        renderStep(step);
+    } catch {
+        alert('未能保存向导进度，请重试。');
+    } finally {
+        changingStep = false;
+    }
+}
+
+function renderStep(step) {
     els.welcome.hidden = step !== 'welcome';
     els.play.hidden = step !== 'play';
     els.sounds.hidden = step !== 'sounds';
@@ -66,13 +82,6 @@ function setResult(text, ok) {
     els.testResult.className = ok === true ? 'result ok' : (ok === false ? 'result bad' : 'result');
 }
 
-const TEST_MESSAGES = {
-    notConfigured: '还缺字段：地址、Key、模型都填上再测',
-    authFailed: 'Key 无效或过期（401）。请检查有没有复制完整，或去平台重新生成',
-    timeout: '请求超时。检查地址对不对、网络是否可达',
-    network: '连不上。检查地址与网络，确认不是内网地址也能访问'
-};
-
 function currentForm() {
     return {
         apiBaseUrl: els.base.value.trim(),
@@ -82,10 +91,17 @@ function currentForm() {
 }
 
 async function finish() {
+    if (changingStep || document.documentElement.dataset.step !== 'hooks') return;
+    changingStep = true;
+    const button = document.getElementById('btn-finish');
+    button.disabled = true;
     try {
         await api.invoke('setup-finish');
     } catch (error) {
-        console.error('setup-finish 失败:', error);
+        button.disabled = false;
+        changingStep = false;
+        alert('未能保存向导进度，请重试。');
+        return;
     }
     window.close();
 }
@@ -136,7 +152,8 @@ async function saveProfile() {
             petForm: selectedForm
         });
     } catch (error) {
-        console.error('保存昵称/性格失败:', error);
+        alert('昵称与性格保存失败，请检查文件权限后重试。');
+        return false;
     }
 }
 
@@ -165,14 +182,16 @@ function renderToolRow(tool) {
 
     const state = document.createElement('span');
     state.className = 't-state';
-    state.textContent = tool.installed ? '已接入 ✓' : (tool.exists ? '检测到，未接入' : '未检测到');
-    if (tool.installed) state.classList.add('ok');
+    state.textContent = tool.installed ? '配置已保存' : (tool.exists ? '检测到，未接入' : '未检测到');
+    if (tool.error) { state.textContent = tool.error; state.classList.add('bad'); }
+    else if (tool.installed) state.classList.add('ok');
     if (!tool.exists) state.classList.add('bad');
 
     const button = document.createElement('button');
     button.className = 't-btn';
-    button.textContent = tool.installed ? '已接入' : '接入';
-    button.disabled = tool.installed || !tool.exists;
+    button.textContent = tool.installed ? '已配置' : '接入';
+    if (tool.error && tool.installed) button.textContent = '重新接入';
+    button.disabled = (tool.installed && !tool.error) || !tool.exists || (Boolean(tool.error) && !tool.installed);
     button.addEventListener('click', () => installTool(tool, button, state));
 
     row.append(name, state, button);
@@ -185,9 +204,9 @@ async function installTool(tool, button, state) {
     try {
         const result = await api.invoke('setup-install-tool', tool.tool);
         if (result.ok) {
-            state.textContent = '已接入 ✓';
+            state.textContent = '配置已保存';
             state.className = 't-state ok';
-            button.textContent = '已接入';
+            button.textContent = '已配置';
         } else {
             state.textContent = `失败：${result.error || '未知错误'}`;
             state.className = 't-state bad';
@@ -209,7 +228,7 @@ async function installAll() {
         const tool = row.dataset.tool;
         const button = row.querySelector('.t-btn');
         const state = row.querySelector('.t-state');
-        if (button.disabled || button.textContent === '已接入') continue;
+        if (button.disabled || button.textContent === '已配置') continue;
         await installTool({ tool }, button, state);
     }
     els.hooksAll.disabled = false;
@@ -219,6 +238,21 @@ async function installAll() {
 let soundCategories = [];
 let soundPicks = {};
 let soundVolume = 0.6;
+let previewAudio = null;
+let previewCategory = '';
+
+function updateSoundPreview({ soundEnabled, soundVolume: value, soundPicks: picks }) {
+    soundPicks = picks && typeof picks === 'object' ? picks : {};
+    const volume = Number(value);
+    soundVolume = soundEnabled === false ? 0 : Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.6;
+    if (previewAudio) {
+        previewAudio.volume = soundVolume;
+        if (!soundVolume || soundPicks[previewCategory] === '') previewAudio.pause();
+    }
+    renderSoundShowcase();
+}
+
+api.on('settings-changed', updateSoundPreview);
 
 function soundFileUrl(categoryId, file) {
     const raw = String(file || '');
@@ -231,13 +265,16 @@ function soundFileUrl(categoryId, file) {
 function playSoundPreview(categoryId) {
     const category = soundCategories.find((item) => item.id === categoryId);
     if (!category) return;
-    const picked = typeof soundPicks[categoryId] === 'string' ? soundPicks[categoryId] : '';
-    const file = picked || category.default;
+    if (!soundVolume) return;
+    const file = soundPicks[categoryId] ?? category.default;
     const url = soundFileUrl(categoryId, file);
     if (!url) return;
     try {
+        previewAudio?.pause();
         const audio = new Audio(url);
-        audio.volume = Math.min(1, Math.max(0, Number(soundVolume) || 0.6));
+        previewAudio = audio;
+        previewCategory = categoryId;
+        audio.volume = soundVolume;
         const played = audio.play();
         if (played && typeof played.catch === 'function') played.catch(() => {});
     } catch (error) {
@@ -263,7 +300,8 @@ function renderSoundShowcase() {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'snd-play';
-        button.textContent = '🔊 试听';
+        button.disabled = !soundVolume || soundPicks[category.id] === '';
+        button.textContent = button.disabled ? '已静音' : '🔊 试听';
         button.setAttribute('aria-label', `试听「${category.label}」`);
         button.addEventListener('click', () => playSoundPreview(category.id));
 
@@ -276,14 +314,12 @@ async function loadSoundShowcase() {
     try {
         const result = await api.invoke('setup-get-sounds');
         soundCategories = Array.isArray(result?.categories) ? result.categories : [];
-        soundPicks = result?.picks && typeof result.picks === 'object' ? result.picks : {};
-        const volume = Number(result?.volume);
-        if (Number.isFinite(volume)) soundVolume = Math.min(1, Math.max(0, volume));
+        updateSoundPreview({ soundEnabled: result?.enabled, soundVolume: result?.volume, soundPicks: result?.picks });
     } catch (error) {
         console.error('读取提示音目录失败:', error);
         soundCategories = [];
+        renderSoundShowcase();
     }
-    renderSoundShowcase();
 }
 
 async function init() {
@@ -307,12 +343,15 @@ async function init() {
     renderPersonas();
     await loadSoundShowcase();
 
-    show('welcome');
+    firstRun = !state.setupCompleted;
+    const step = firstRun && state.setupStep ? state.setupStep : 'welcome';
+    if (step === 'hooks') await loadTools();
+    renderStep(step);
 
     els.petName.addEventListener('input', updateHeroTitle);
 
     document.getElementById('btn-start').addEventListener('click', async () => {
-        await saveProfile();
+        if (await saveProfile() === false) return;
         show('play');
     });
     document.getElementById('btn-play-back').addEventListener('click', () => show('welcome'));
@@ -323,28 +362,50 @@ async function init() {
     document.getElementById('btn-settings-next').addEventListener('click', () => show('api'));
     document.getElementById('btn-api-back').addEventListener('click', () => show('settings'));
 
-    document.getElementById('btn-test').addEventListener('click', async () => {
+    const test = document.getElementById('btn-test');
+    const next = document.getElementById('btn-api-next');
+    const fields = [els.base, els.key, els.model];
+    let initial = JSON.stringify(currentForm());
+    let verified = state.configured && state.directMode ? initial : null;
+    function lock(locked) {
+        for (const control of [test, next, ...fields, document.getElementById('btn-api-back')]) control.disabled = locked;
+    }
+    fields.forEach(field => field.addEventListener('input', () => {
+        verified = null;
+        setResult('配置已更改，请重新测试连接。');
+    }));
+    test.addEventListener('click', async () => {
+        lock(true);
+        verified = null;
         setResult('正在测试…');
+        const values = currentForm();
         try {
-            const result = await api.invoke('setup-test-connection', currentForm());
+            const result = await api.invoke('setup-test-connection', values);
             if (result.ok) {
-                setResult(`连接正常，模型回复：${result.reply}`, true);
-            } else {
-                setResult(TEST_MESSAGES[result.kind] || result.message || '连接失败', false);
-            }
-        } catch (error) {
-            setResult(`测试失败：${error?.message || String(error)}`, false);
-        }
+                verified = JSON.stringify(values);
+                setResult('连接正常，模型回复：' + result.reply, true);
+            } else setResult(result.message || '连接失败', false);
+        } catch { setResult('测试失败，请重试。', false); }
+        finally { lock(false); }
     });
-
-    document.getElementById('btn-api-next').addEventListener('click', async () => {
-        try {
-            await api.invoke('setup-save-config', currentForm());
-        } catch (error) {
-            console.error('保存配置失败:', error);
+    next.addEventListener('click', async () => {
+        const values = currentForm();
+        const filled = Object.values(values).some(Boolean);
+        if (filled && verified !== JSON.stringify(values)) {
+            setResult('请先点「测试连接」，连接成功后再继续。', false);
+            return;
         }
-        await loadTools();
-        show('hooks');
+        lock(true);
+        try {
+            if (!filled || JSON.stringify(values) !== initial || !state.configured || verified !== initial) {
+                const result = await api.invoke('setup-save-config', values);
+                if (!result.ok) { setResult(result.message || '保存失败，请重试。', false); return; }
+                initial = JSON.stringify(values);
+            }
+            await loadTools();
+            await show('hooks');
+        } catch { setResult('未能保存配置，请检查文件权限后重试。', false); }
+        finally { lock(false); }
     });
 
     document.getElementById('btn-hooks-back').addEventListener('click', () => show('api'));

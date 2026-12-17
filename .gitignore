@@ -20,6 +20,12 @@ config.local.json
 memory.json
 settings.json
 workStatus.json
+chat-history.json
+*.json.bak
+*.json.corrupt*
+*.lanbao
+Backups/
+skins/
 
 # Logs
 *.log

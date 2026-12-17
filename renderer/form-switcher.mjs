@@ -10,7 +10,7 @@ import {
 import {
     FORM_TRANSFORM_OUT_MS,
     SPRITE_STATES,
-    getForm,
+    getForm, appearanceId, spritesFor,
     isFormId,
     listFormSpriteFiles,
     nextFormId
@@ -41,7 +41,7 @@ function scheduleWhenIdle(task) {
 }
 
 function currentFormSpriteFiles() {
-    return new Set(SPRITE_STATES.map((spriteState) => getForm(state.currentForm).sprites[spriteState]));
+    return new Set(Object.values(spritesFor(state.currentForm, state.settings)));
 }
 
 function preloadFormSprites() {
@@ -61,19 +61,23 @@ function preloadFormSprites() {
     scheduleWhenIdle(loadNext);
 }
 
-// 把某个形态落到界面上：六张状态图、爱心图标、输入框占位、三个按钮文案
+export function refreshAppearance() {
+    document.body.dataset.form = appearanceId(state.currentForm, state.settings);
+    const sprites = spritesFor(state.currentForm, state.settings);
+    for (const key of SPRITE_STATES) {
+        if (layers[key].getAttribute('src') !== sprites[key]) layers[key].src = sprites[key];
+    }
+}
+
 function applyForm(formId) {
     const form = getForm(formId);
     state.currentForm = form.id;
     targetFormId = form.id;
-    document.body.dataset.form = form.id;
 
-    SPRITE_STATES.forEach((spriteState) => {
-        layers[spriteState].src = form.sprites[spriteState];
-    });
+    refreshAppearance();
 
     heartIcon.textContent = form.heartIcon;
-    input.placeholder = form.inputPlaceholder;
+    input.placeholder = state.settings.temporaryChat ? '不保存记录' : form.inputPlaceholder;
     setButtonLabel(sleepButton, form.buttons.sleep);
     setButtonLabel(eatButton, form.buttons.eat);
     formButton.title = `变身：现在是${form.name}`;
@@ -128,9 +132,8 @@ export function switchForm(formId) {
     playTransformAnimation(() => applyForm(nextForm.id));
 
     // 思考中不打断正在输出的回答，只静默换形态
-    if (!state.isThinking) {
+    if (!state.isThinking && !(['chat', 'care'].includes(state.bubbleSource) && document.getElementById('chat-bubble-container').offsetHeight)) {
         showBubble(pickRandom(nextForm.lines.transformIn), 5000);
-        state.lastAutoTalkTime = Date.now();
     }
 
     return true;
@@ -144,6 +147,10 @@ export function cycleForm() {
 // 设置里改了「性格」：直接把对应形态落到界面上（不播变身动画）
 export function adoptFormSetting(formId) {
     if (!isFormId(formId)) return false;
+    clearTimeout(transformTimer);
+    transformTimer = null;
+    petStage.classList.remove('form-transform-in', 'form-transform-out');
+    state.isTransforming = false;
     applyForm(formId);
     return true;
 }

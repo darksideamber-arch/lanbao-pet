@@ -122,7 +122,7 @@ export function bindUiShellEvents(handlers) {
     sleepButton.addEventListener('click', handlers.onManualSleep);
     eatButton.addEventListener('click', handlers.onEatAction);
     formButton.addEventListener('click', handlers.onCycleForm);
-    workButton.addEventListener('click', handlers.onWorkButtonClick);
+    workButton.addEventListener('click', () => handlers.onWorkButtonClick());
     workButton.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         event.stopPropagation();

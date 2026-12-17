@@ -10,6 +10,7 @@
   },
   "updater": {
     "availableTitle": "发现新版本",
+    "manualBody": "蓝宝 {version} 已发布，点此选择适合你电脑的版本。",
     "availableBody": "正在后台下载蓝宝 {version}",
     "readyTitle": "新版本已就绪",
     "readyBody": "重启蓝宝就会用上新版本",

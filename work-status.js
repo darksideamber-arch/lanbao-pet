@@ -58,6 +58,8 @@ const RESULT_TTL_MS = 10 * 60 * 1000;
 const WAITING_REMIND_INTERVAL_MS = 30 * 1000;
 // 几秒就干完的短活不值得庆祝：只有开了头、并且干了这么久以上的活才播报“干完了”
 const QUICK_JOB_MS = 15 * 1000;
+// Stop 之后其他 hook 仍可能要求 Codex 继续。短暂保留工作牌，期间有新活动就撤销完成。
+const CODEX_STOP_GRACE_MS = 3000;
 // 单个任务连续跑这么久还在 working，提醒主人瞄一眼是不是卡住了（每件活最多提醒一次）
 const LONG_JOB_REMIND_MS = 5 * 60 * 1000;
 
@@ -193,7 +195,19 @@ function hookToStatusEvent(tool, rawPayload) {
     if (!isPlainObject(rawPayload)) return null;
 
     const source = normalizeSource(tool);
-    const id = cleanText(rawPayload.session_id || rawPayload.thread_id || rawPayload.conversationId, MAX_ID_LENGTH) || 'default';
+    const event = parseHookEvent(source, rawPayload);
+    if (!event || source.key !== 'codex') return event;
+
+    // session_id 标识线程，turn_id 才标识这一轮。旧版 notify 使用带连字符的字段。
+    const turnId = cleanText(rawPayload.turn_id || rawPayload['turn-id'], MAX_ID_LENGTH);
+    if (turnId) event.turnId = turnId;
+    if (turnId && rawPayload.hook_event_name === 'PreToolUse') event.toolStarting = true;
+    if (event.state === 'done') event.codexStop = true;
+    return event;
+}
+
+function parseHookEvent(source, rawPayload) {
+    const id = cleanText(rawPayload.session_id || rawPayload.thread_id || rawPayload['thread-id'] || rawPayload.conversationId, MAX_ID_LENGTH) || 'default';
     const toolCall = isPlainObject(rawPayload.toolCall) ? rawPayload.toolCall : null;
     const input = isPlainObject(rawPayload.tool_input)
         ? rawPayload.tool_input
@@ -285,6 +299,13 @@ function toPublicJob(job, now = Date.now) {
  */
 function createWorkTracker({ now = Date.now } = {}) {
     const jobs = new Map();
+    // 留下少量已结束的轮次编号，防止中断后迟到的工具结果把任务重新点亮。
+    const endedTurns = new Set();
+    function rememberEnd(job) {
+        if (!job?.turnId) return;
+        endedTurns.add(JSON.stringify([job.key, job.turnId]));
+        if (endedTurns.size > 128) endedTurns.delete(endedTurns.values().next().value);
+    }
 
     // 过期清理：没了动静的活直接丢掉；干完 / 出错的结果过一阵也丢掉
     function prune(time) {
@@ -316,20 +337,59 @@ function createWorkTracker({ now = Date.now } = {}) {
         if (!isPlainObject(event) || typeof event.key !== 'string' || !isPlainObject(event.source)) return [];
 
         const time = now();
+        const previous = jobs.get(event.key);
+        const turnKey = event.turnId && JSON.stringify([event.key, event.turnId]);
+        if (turnKey && endedTurns.has(turnKey)) {
+            // 同一轮确实开始下一次调用时允许继续。迟到的 PostToolUse 不能重新开工。
+            if (!event.toolStarting || previous?.state !== 'done' || previous.turnId !== event.turnId) return [];
+            endedTurns.delete(turnKey);
+        }
+        const differentTurn = previous?.turnId && event.turnId && previous.turnId !== event.turnId;
+        // 新一轮的用户输入可以接替旧轮次。旧工具回调、Stop 和 Interrupt 不能结束新一轮。
+        if (differentTurn && isActiveState(previous.state) && !event.questionResolved) return [];
+
+        if (differentTurn && event.questionResolved) rememberEnd(previous);
+        if (event.codexStop) {
+            // 没见过对应的活动、已结束或还在等用户回答时，孤立的 Stop 不表示工作完成。
+            if (!previous || !isActiveState(previous.state) || previous.awaitingAnswer) return [];
+            if (previous.turnId && !event.turnId) return [];
+            previous.pendingStop ??= { event, time };
+            return [];
+        }
+        return record(event, time);
+    }
+
+    function record(event, time) {
         if (event.state === CLEAR_STATE) {
+            rememberEnd(jobs.get(event.key) || event);
             jobs.delete(event.key);
             return [];
         }
         if (!isWorkState(event.state)) return [];
 
         const previous = jobs.get(event.key) || null;
+        if (event.source.key === 'codex' && !isActiveState(event.state) && !previous?.awaitingAnswer) rememberEnd(previous || event);
+        if (event.source.key === 'codex' && isActiveState(event.state) && !isActiveState(previous?.state)) {
+            // 下次被中断或过期时，不能再把之前其他线程的完成结果翻出来。
+            for (const [key, job] of jobs) {
+                if (job.source.key === 'codex' && job.state === 'done') jobs.delete(key);
+            }
+        }
+        // 同一来源的多个会话共用一句「Codex 干完了」。中间结果不参与之后的补报。
+        if (event.state === 'done' && event.source.key === 'codex' && [...jobs.values()].some(
+            job => job.key !== event.key && job.source.key === 'codex' && isActiveState(job.state)
+        )) {
+            jobs.delete(event.key);
+            return [];
+        }
         // Codex 的 request_user_input_async 是“异步提问”：工具立刻返回，但它还挂着等你回答。
         // 在用户回答（下一次 UserPromptSubmit）之前，这一轮一直算「等你确认」——
         // 不能被后来那些 working / done 的事件盖回去，不然“等你确认”一晃就没了。
         const awaitingAnswer = Boolean(previous?.awaitingAnswer) && event.questionResolved !== true;
         const state = awaitingAnswer ? 'waiting' : event.state;
         // 上一条还处在“干活 / 等确认”，说明这次事件属于同一轮；否则（没有记录，或上一轮已经结束）是新的一轮
-        const sameTurn = Boolean(previous) && isActiveState(previous.state);
+        const newPrompt = event.questionResolved && event.task && event.turnId && previous?.turnId && previous.turnId !== event.turnId;
+        const sameTurn = Boolean(previous) && isActiveState(previous.state) && !newPrompt;
         const wasWaiting = previous?.state === 'waiting';
         const wasFinishedAs = previous && !isActiveState(previous.state) ? previous.state : null;
         const isActive = isActiveState(state);
@@ -339,6 +399,8 @@ function createWorkTracker({ now = Date.now } = {}) {
             key: event.key,
             source: event.source,
             id: event.id,
+            // 只保留当前轮次。新的活动替换整条记录，也会自动取消尚未确认的 Stop。
+            turnId: event.turnId || (sameTurn ? previous.turnId : null),
             state,
             // 还挂着一个等用户回答的提问吗（Codex 的 request_user_input_async 是异步的，工具早返回了）
             awaitingAnswer: event.questionPending === true || awaitingAnswer,
@@ -379,6 +441,26 @@ function createWorkTracker({ now = Date.now } = {}) {
         return announcements;
     }
 
+    function nextStopDelay() {
+        let deadline = Infinity;
+        for (const job of jobs.values()) {
+            if (job.pendingStop) deadline = Math.min(deadline, job.pendingStop.time + CODEX_STOP_GRACE_MS);
+        }
+        return deadline === Infinity ? null : Math.max(0, deadline - now());
+    }
+
+    function flushStops() {
+        const time = now();
+        const announcements = [];
+        for (const job of jobs.values()) {
+            const stop = job.pendingStop;
+            if (!stop || time - stop.time < CODEX_STOP_GRACE_MS) continue;
+            // 耗时按实际收到 Stop 的时刻计算，不把确认窗口算进任务时间。
+            announcements.push(...record(stop.event, stop.time));
+        }
+        return announcements;
+    }
+
     function tick() {
         return prune(now());
     }
@@ -389,7 +471,7 @@ function createWorkTracker({ now = Date.now } = {}) {
         const announcements = [];
 
         jobs.forEach((job) => {
-            if (job.state !== 'working') return;
+            if (job.state !== 'working' || job.pendingStop) return;
             if (!Number.isFinite(job.startedAt) || job.longRunAnnouncedAt !== null) return;
             if (time - job.startedAt < LONG_JOB_REMIND_MS) return;
 
@@ -418,7 +500,7 @@ function createWorkTracker({ now = Date.now } = {}) {
         return { state, activeCount: active.length, jobs: list, updatedAt: time };
     }
 
-    return { apply, checkLongRunning, snapshot, tick };
+    return { apply, checkLongRunning, snapshot, tick, nextStopDelay, flushStops };
 }
 
 // 没有任何活时的状态。updatedAt 是这份状态的时间戳
@@ -478,7 +560,7 @@ const HOOK_RECIPES = Object.freeze({
     codex: Object.freeze({
         configPath: '~/.codex/hooks.json',
         wholeFile: true,
-        events: Object.freeze(['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'Stop', 'SessionEnd'])
+        events: Object.freeze(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'Interrupt', 'SessionEnd'])
     }),
     'claude-code': Object.freeze({
         configPath: '~/.claude/settings.json',
@@ -582,6 +664,7 @@ function buildStatusSnippet({ port = DEFAULT_STATUS_PORT, hookPath = '', hasToke
 module.exports = {
     AGGREGATE_STATES,
     CLEAR_STATE,
+    CODEX_STOP_GRACE_MS,
     DEFAULT_STATUS_PORT,
     HOOK_RECIPES,
     IDLE_STATE,

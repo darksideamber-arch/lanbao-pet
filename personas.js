@@ -21,7 +21,7 @@ const PERSONAS = {
         replies: {
             brainDead: '蓝宝刚刚走神了喵...',
             networkDown: '网络坏掉了喵！',
-            notConfigured: '你还没给我 API Key 喵，右键我 →「打开配置文件」填一下～',
+            notConfigured: '你还没给我 API Key 喵，打开「设置 → 工具 → 桌宠向导」填一下～',
             authFailed: '这个 Key 好像不对喵，去配置文件里检查一下？',
             timeout: '对面想太久了，我先喘口气…（超时了）'
         }
@@ -35,7 +35,7 @@ const PERSONAS = {
         replies: {
             brainDead: '财神爷打了个盹，啥也没算出来喵...',
             networkDown: '财运太旺，服务器爆了喵！',
-            notConfigured: '香火钱（API Key）还没给喵，右键「打开配置文件」～',
+            notConfigured: '香火钱（API Key）还没给喵，打开「设置 → 工具 → 桌宠向导」～',
             authFailed: '这炷香点不着喵，Key 好像填错了',
             timeout: '财路堵住了，等太久喵…'
         }
@@ -49,7 +49,7 @@ const PERSONAS = {
         replies: {
             brainDead: '牛马脑子死机了...',
             networkDown: '网络炸了，打工人罢工...',
-            notConfigured: '还没配 Key，打工人开不了工…右键「打开配置文件」',
+            notConfigured: '还没配 Key，打工人开不了工…打开「设置 → 工具 → 桌宠向导」',
             authFailed: 'Key 不对，今天白干…',
             timeout: '对面磨叽太久，牛马等不下去了…'
         }
@@ -63,7 +63,7 @@ const PERSONAS = {
         replies: {
             brainDead: '臣妾一时恍惚，什么都没想出来喵...',
             networkDown: '本宫的网线…断了喵！',
-            notConfigured: '本宫尚未得令（API Key），烦请右键「打开配置文件」喵',
+            notConfigured: '本宫尚未得令（API Key），烦请打开「设置 → 工具 → 桌宠向导」喵',
             authFailed: '此牒文不对喵，Key 似有误',
             timeout: '对面迟迟不答，本宫且歇一歇喵'
         }

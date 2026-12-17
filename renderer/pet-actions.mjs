@@ -1,11 +1,14 @@
+import { speech } from './speech.mjs';
 import { input } from './dom.mjs';
 import {
     isCoffeeTimeWindow,
     state,
     getActiveForm,
+    personalize,
     saveBehavior
 } from './state.mjs';
 import {
+    canSpeakUnprompted,
     clearActionTimeout,
     pickRandom,
     returnToIdle,
@@ -36,29 +39,39 @@ export function handlePetReminder(kind) {
         : (lines.remindSit || FALLBACK_REMIND_SIT);
     if (!Array.isArray(list) || list.length === 0) return;
 
-    showBubble(pickRandom(list), 8000);
-    playSound('reply');
+    speech.queue(kind, pickRandom(list));
 }
 
-export function autoTalk() {
-    const now = Date.now();
-
-    if (now - state.lastAutoTalkTime < 10000) return;
-    if (state.isSleeping || state.isThinking || document.activeElement === input) return;
-    // 人不在电脑前，或开了勿扰：不主动碎碎念
-    if (shouldStayQuiet()) return;
-
-    const { autoTalk: autoTalkLines } = getActiveForm().lines;
+export function offerScheduledSpeech() {
+    if (!canSpeakUnprompted()) return;
+    const item = speech.take();
+    if (!item) return;
+    if (item.kind !== 'talk') {
+        showBubble(item.text, 8000, { source: 'reminder' });
+        if (item.kind !== 'office') playSound('reply');
+        return;
+    }
+    const { lines } = getActiveForm();
+    if (state.behaviorMemory.introCount < lines.intro.length) {
+        const line = lines.intro[state.behaviorMemory.introCount++];
+        saveBehavior();
+        showBubble(personalize(line), 5000, { source: 'talk' });
+        return;
+    }
+    // 摸鱼小剧场与随机闲聊共用频率，不额外开启一个定时器。
+    if (Math.random() < 0.25) {
+        showBubble(pickRandom(getActiveForm().lines.fish), 8000, { source: 'talk' });
+        switchImg('serve');
+        return;
+    }
+    const { autoTalk: autoTalkLines } = lines;
 
     let pool = autoTalkLines.idle;
     if (state.lovePoints > 45) {
         pool = pool.concat(autoTalkLines.loveHigh);
-    } else if (state.lovePoints < 20) {
-        pool = autoTalkLines.complain;
     }
 
-    showBubble(pickRandom(pool), 3000);
-    state.lastAutoTalkTime = now;
+    showBubble(pickRandom(pool), 4000, { source: 'talk' });
 }
 
 // 提示音 'action' 只在吃饭和睡觉时响；摸头、拖拽、点爱心不响
@@ -66,7 +79,7 @@ export function eatAction() {
     const { lines } = getActiveForm();
 
     if (state.isSleeping) {
-        showBubble(lines.refuse.eat);
+        showBubble(lines.refuse.eat, 3000, { source: 'sleep' });
         return;
     }
 
@@ -96,38 +109,21 @@ export function forceSleep() {
     state.isThinking = false;
     state.isSleeping = true;
     switchImg('sleep');
-    showBubble(lines.forceSleep, 5000);
+    showBubble(lines.forceSleep, 5000, { source: 'sleep' });
     startSleepRecovery({ spiritStep: 1, wakeSpirit: 20, wakeMessage: lines.reboot });
 }
 
 export function handleManualSleep() {
+    if (state.isThinking || state.presence === 'locked') return;
+    state.sleepSource = null;
     stopSleepRecovery();
     clearActionTimeout();
     // 先响再睡：playSound 在 isSleeping 时不响
     playSound('action');
     state.isSleeping = true;
     switchImg('sleep');
-    showBubble(pickRandom(getActiveForm().lines.quotes.sleep));
+    showBubble(pickRandom(getActiveForm().lines.quotes.sleep), 5000, { source: 'sleep' });
     startSleepRecovery({ spiritStep: 1.5, maxTicks: 5 });
-}
-
-function randomFishTime() {
-    return Math.floor(Math.random() * (8 - 3 + 1) + 3) * 60000;
-}
-
-function triggerFishEvent() {
-    if (state.isSleeping || state.isEating || state.isThinking) return;
-    if (shouldStayQuiet()) return;
-
-    showBubble(pickRandom(getActiveForm().lines.fish), 8000);
-    switchImg('serve');
-}
-
-export function startFishSystem() {
-    setTimeout(() => {
-        triggerFishEvent();
-        startFishSystem();
-    }, randomFishTime());
 }
 
 export function checkOfficeTime() {
@@ -150,22 +146,22 @@ export function checkOfficeTime() {
     // 人不在电脑前或开了勿扰：只换图，不弹提醒（回到工位时还在咖啡时段的话，提醒会补上）
     if (shouldStayQuiet()) return;
 
-    if (isCoffeeTimeWindow(now) && state.lastCoffeePromptDate !== todayKey) {
+    if (!state.settings.skipCoffee && isCoffeeTimeWindow(now) && state.lastCoffeePromptDate !== todayKey) {
         state.lastCoffeePromptDate = todayKey;
-        showBubble(lines.office.coffee, 10000);
+        speech.queue('office', lines.office.coffee);
     }
 
     if (state.lastTriggeredMinute === reminderKey) return;
 
     if (timeStr === '11:30') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble(lines.office.lunch, 8000);
+        speech.queue('office', lines.office.lunch);
     } else if (timeStr === '14:30') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble(lines.office.afternoon, 8000);
+        speech.queue('office', lines.office.afternoon);
     } else if (timeStr === '17:00') {
         state.lastTriggeredMinute = reminderKey;
-        showBubble(lines.office.offWork, 10000);
+        speech.queue('office', lines.office.offWork);
     }
 }
 
@@ -189,6 +185,8 @@ function isPointerOnChatUi(event) {
     return Boolean(hit && typeof hit.closest === 'function' && hit.closest('#chat-bubble-container, .input-box-wrap'));
 }
 
+const greetedForms = new Set();
+
 export function handlePetMouseEnter(event) {
     setMouseInteractivity(false);
 
@@ -197,7 +195,7 @@ export function handlePetMouseEnter(event) {
         state.leaveTimer = null;
     }
 
-    if (!shouldGreetOnHover({
+    if (!canSpeakUnprompted() || state.checkingCare || !shouldGreetOnHover({
         pointerOnChatUi: isPointerOnChatUi(event),
         isSleeping: state.isSleeping,
         inputFocused: document.activeElement === input,
@@ -207,7 +205,10 @@ export function handlePetMouseEnter(event) {
 
     state.isHovered = true;
     switchImg('serve');
-    showBubble(pickRandom(getActiveForm().lines.quotes.serve));
+    const { lines } = getActiveForm();
+    const firstGreeting = state.behaviorMemory.introCount < lines.intro.length && !greetedForms.has(state.currentForm);
+    greetedForms.add(state.currentForm);
+    showBubble(personalize(firstGreeting ? lines.introHover : pickRandom(lines.quotes.serve)));
 }
 
 export function handlePetMouseLeave() {
@@ -229,7 +230,8 @@ function petOnce(line) {
     state.behaviorMemory.petCount += 1;
     saveBehavior();
     updateLove(1);
-    showBubble(line || pickRandom(getActiveForm().lines.quotes.pet));
+    if (line) showBubble(line, 5000, { source: 'work' });
+    else showBubble(pickRandom(getActiveForm().lines.quotes.pet));
     switchImg('serve');
 }
 
@@ -251,16 +253,11 @@ export function handlePetTap() {
 
 export function startSpiritLoop() {
     setInterval(() => {
-        if (state.isSleeping || state.isEating) return;
+        if (state.isSleeping || state.isEating || state.isThinking) return;
 
         if (state.spirit > 0) {
             state.spirit -= 1;
             updateSpiritUI();
-
-            if (state.spirit <= 0) {
-                state.spirit = 0;
-                forceSleep();
-            }
         }
     }, 72000);
 }

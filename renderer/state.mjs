@@ -18,9 +18,9 @@ function normalizeCounter(value) {
 function normalizeBehaviorMemory(rawBehavior) {
     const behavior = rawBehavior && typeof rawBehavior === 'object' ? rawBehavior : {};
 
-    // 只记“被摸了几次”（干饭时会用到）。以前还记过聊天、干饭次数，但从来没有被读取过
     return {
-        petCount: normalizeCounter(behavior.petCount)
+        petCount: normalizeCounter(behavior.petCount),
+        introCount: Math.floor(normalizeCounter(behavior.introCount))
     };
 }
 
@@ -38,6 +38,8 @@ let initialLovePoints = Number.parseInt(localStorage.getItem('lanbao_love_pts') 
 if (Number.isNaN(initialLovePoints)) {
     initialLovePoints = 5;
 }
+
+let spirit = 100;
 
 export const state = {
     isSleeping: false,
@@ -57,12 +59,15 @@ export const state = {
     // 干活状态的播报据此决定要不要等一等再开口（见 renderer/work-status.mjs）
     bubbleShownAt: 0,
     bubbleSource: '',
-    spirit: 100,
+    get spirit() { return spirit; },
+    set spirit(value) {
+        if (Number.isFinite(value)) spirit = Math.min(100, Math.max(0, value));
+    },
     lowEnergyCooldown: false,
     baseWindowHeight: window.innerHeight,
     basePetHeight: 0,
     requestedWindowHeight: window.innerHeight,
-    lastAutoTalkTime: 0,
+    checkingCare: false,
     lastTriggeredMinute: '',
     lastCoffeePromptDate: '',
     currentForm: DEFAULT_FORM_ID,
@@ -78,6 +83,8 @@ export const state = {
     // 主进程下发的设置里，渲染层用得到的部分（见 settings.mjs）
     settings: {
         doNotDisturb: false,
+        talkFrequency: 'normal',
+        temporaryChat: false,
         petName: '蓝宝',
         petForm: 'lanbao',
         soundEnabled: true,

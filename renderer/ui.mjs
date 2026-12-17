@@ -160,17 +160,18 @@ function createThinkingDots() {
     return dots;
 }
 
-function hideBubbleNow() {
+export function hideBubbleNow() {
+    clearTimeout(state.bubbleTimeout);
+    state.bubbleTimeout = null;
+    state.bubbleSource = '';
+    document.getElementById('care-actions').hidden = true;
     bubble.style.display = 'none';
     clearUserBubble();
-    assistantCard.classList.remove('is-thinking', 'is-typing');
+    assistantCard.classList.remove('is-thinking', 'is-typing', 'can-retry');
     // 窗口收回到“刚好装下蓝宝”的高度；头顶还挂着工作牌时要多留出它那一段
     syncWindowHeight();
 
-    if (!state.isSleeping && !state.isEating) {
-        state.isThinking = false;
-        returnToIdle();
-    }
+    if (!state.isSleeping && !state.isEating && !state.isThinking) returnToIdle();
 }
 
 function scheduleBubbleHide(delayMs) {
@@ -179,7 +180,7 @@ function scheduleBubbleHide(delayMs) {
     }
 
     state.bubbleTimeout = setTimeout(() => {
-        if (bubble.dataset.locked === 'true') {
+        if (bubble.dataset.locked === 'true' || (assistantCard.classList.contains('is-expanded') && bubble.matches(':hover'))) {
             scheduleBubbleHide(500);
             return;
         }
@@ -254,6 +255,10 @@ function extraHeight() {
 
 // 气泡和工作牌都显示出来之后重新量一次窗口需要的高度（工作牌出现、消失或换内容时由 renderer/work-status.mjs 调用）
 export function syncWindowHeight() {
+    const badge = workBadge.hidden ? 0 : workBadge.offsetHeight + 12;
+    const available = Math.floor(screen.availHeight / (state.settings.scale || 1)) - badge - 320;
+    bubble.style.setProperty('--chat-limit', Math.max(100, available) + 'px');
+    bubble.style.setProperty('--reading-height', Math.max(94, Math.min(420, available - 175)) + 'px');
     scheduleWindowResize(state.baseWindowHeight + extraHeight());
 }
 
@@ -336,6 +341,9 @@ function toggleBubbleExpand(event) {
     }
 }
 
+const readerButton = document.getElementById('read-reply');
+readerButton?.addEventListener('mousedown', event => event.stopPropagation());
+readerButton?.addEventListener('click', () => ipcRenderer.send('read-reply', state.lastBubbleText || ''));
 if (bubbleExpandButton) {
     bubbleExpandButton.addEventListener('mousedown', (event) => event.stopPropagation());
     bubbleExpandButton.addEventListener('click', toggleBubbleExpand);
@@ -362,6 +370,13 @@ function flushTypingHeight() {
     syncWindowHeight();
 }
 
+export function canSpeakUnprompted() {
+    return !state.standby && !state.isSleeping && !state.isThinking && !state.isEating &&
+        !state.isDragging && !state.isTransforming && !state.settings.doNotDisturb &&
+        state.presence === 'active' && document.activeElement?.id !== 'pet-input' &&
+        bubble.dataset.locked !== 'true' && !bubble.offsetHeight;
+}
+
 export function showBubble(text, duration = null, options = {}) {
     const keepUserBubble = options.keepUserBubble ?? false;
     // thinking：想事情中，台词后面跟三个跳动小点；typing：回复正在逐字上屏，末尾带光标
@@ -370,6 +385,7 @@ export function showBubble(text, duration = null, options = {}) {
 
     // 记下这句话是谁、在什么时候说的：之后干活状态的播报据此决定要不要等一等再开口（见 renderer/work-status.mjs）
     state.bubbleSource = typeof options.source === 'string' ? options.source : '';
+    document.getElementById('care-actions').hidden = !options.careActions;
     state.bubbleShownAt = Date.now();
     state.lastBubbleText = String(text || '');
 
@@ -379,6 +395,8 @@ export function showBubble(text, duration = null, options = {}) {
     }
     // 换了一句话就回到截断状态，别把上一条的展开状态带过来
     if (!typing) {
+        bubble.scrollTop = 0;
+        bubbleContentWrap.scrollTop = 0;
         assistantCard.classList.remove('is-expanded');
     }
     const plainText = String(text || '');
@@ -398,6 +416,7 @@ export function showBubble(text, duration = null, options = {}) {
     if (thinking) {
         bubbleContent.appendChild(createThinkingDots());
     }
+    assistantCard.classList.toggle('can-retry', options.retry === true);
     assistantCard.classList.toggle('is-chat', state.bubbleSource === 'chat');
     assistantCard.classList.toggle('is-thinking', thinking);
     assistantCard.classList.toggle('is-typing', typing);
@@ -426,16 +445,15 @@ export function setLowSpiritHandler(handler) {
 }
 
 export function updateSpiritUI() {
-    const percent = Math.max(0, Math.min(100, state.spirit));
-    spiritFill.style.height = `${percent}%`;
+    spiritFill.style.height = state.spirit + '%';
     spiritFill.style.background = state.spirit < 20 ? 'var(--apple-gery)' : 'var(--spirit-color)';
 
-    if (state.spirit < 20 && !state.isSleeping) {
+    if (state.spirit < 20 && !state.isSleeping && !state.isThinking) {
         lowSpiritHandler?.();
         return;
     }
 
-    if (state.spirit < 30 && state.spirit >= 20 && !state.lowEnergyCooldown && !state.isSleeping) {
+    if (state.spirit < 30 && state.spirit >= 20 && !state.lowEnergyCooldown && canSpeakUnprompted()) {
         showBubble(pickRandom(getActiveForm().lines.tired));
         state.lowEnergyCooldown = true;
         setTimeout(() => {
@@ -468,6 +486,16 @@ export function updateLove(delta) {
     }
 }
 
+export function wakePet(minimum = 0) {
+    stopSleepRecovery();
+    state.spirit = Math.max(minimum, state.spirit);
+    updateSpiritUI();
+    state.isSleeping = false;
+    state.sleepSource = null;
+    if (state.bubbleSource === 'sleep') hideBubbleNow();
+    else returnToIdle();
+}
+
 export function startSleepRecovery({ spiritStep, maxTicks = null, wakeSpirit = null, wakeMessage = '' }) {
     let ticks = 0;
 
@@ -482,12 +510,8 @@ export function startSleepRecovery({ spiritStep, maxTicks = null, wakeSpirit = n
 
         if (!reachedSpiritTarget && !reachedTickTarget) return;
 
-        stopSleepRecovery();
-        state.isSleeping = false;
-        returnToIdle();
+        wakePet();
 
-        if (wakeMessage) {
-            showBubble(wakeMessage);
-        }
+        if (wakeMessage && canSpeakUnprompted()) showBubble(wakeMessage);
     }, 1000);
 }

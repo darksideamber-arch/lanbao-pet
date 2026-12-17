@@ -2,9 +2,10 @@
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: file:; style-src 'self'; script-src 'self'">
     <title>蓝宝设置</title>
     <link rel="stylesheet" href="settings.css">
+    <link rel="stylesheet" href="skin-workshop.css">
 </head>
 <body>
     <main class="page">
@@ -18,20 +19,22 @@
             <div class="row">
                 <span class="row-text">
                     <span class="label">性格</span>
-                    <span class="desc">也是它的形态：平时一直是它，点 🎭 变身才会换。</span>
+                    <span class="desc">决定说话风格和互动。点 🎭 可以临时换性格。</span>
                 </span>
                 <select id="sel-petForm" aria-label="性格"></select>
             </div>
             <div class="row">
                 <span class="row-text">
                     <span class="label">皮肤</span>
-                    <span class="desc">皮肤工坊：自己做的蓝宝皮肤（文件夹名即皮肤名，里面放 idle / serve / coffee / eat / sleep 图片）。</span>
+                    <span class="desc">选定皮肤后，换性格也会保留外观。也可以上传图片。</span>
                 </span>
                 <select id="sel-skin" aria-label="皮肤"></select>
             </div>
-            <div class="row">
-                <button id="btn-skins-folder" class="btn" type="button">打开皮肤文件夹</button>
-                <button id="btn-skins-refresh" class="btn" type="button">刷新皮肤</button>
+            <div class="row skin-buttons">
+                <button class="btn primary" id="skin-add">＋ 添加皮肤</button>
+                <button class="btn" id="skin-manage">管理皮肤</button>
+                <button id="btn-skins-folder" class="btn" type="button">文件夹</button>
+                <button id="btn-skins-refresh" class="btn" type="button">刷新</button>
             </div>
             <div class="row">
                 <span class="label">大小</span>
@@ -62,6 +65,15 @@
                     <span class="desc">全屏应用、玩游戏、锁屏时自动进入勿扰，退出就恢复。</span>
                 </span>
                 <input type="checkbox" id="chk-autoDoNotDisturb">
+            </label>
+            <label class="row">
+                <span class="label">主动闲聊</span>
+                <select id="sel-talkFrequency">
+                    <option value="off">关闭</option>
+                    <option value="rare">30–60 分钟</option>
+                    <option value="normal">10–20 分钟</option>
+                    <option value="often">3–5 分钟</option>
+                </select>
             </label>
             <p id="auto-dnd-note" class="note" hidden></p>
             <div class="row">
@@ -101,7 +113,7 @@
             <div class="row">
                 <span class="label">音量</span>
                 <span class="volume-wrap">
-                    <input type="range" id="rng-soundVolume" min="0" max="100" step="5" aria-label="提示音音量">
+                    <input type="range" id="rng-soundVolume" min="0" max="100" step="1" aria-label="提示音音量">
                     <span id="sound-volume-value" class="volume-value"></span>
                 </span>
             </div>
@@ -135,19 +147,22 @@
             </label>
             <p class="note">勿扰时通知静音；「发送测试状态」例外：会临时把它叫出来演示，结束再藏回去。</p>
 
-            <p class="field-label">一键接入工具</p>
+            <div class="row"><span class="label">一键接入工具</span><button class="btn" type="button" id="check-tools">重新检测</button></div>
+            <p class="note">配置后请在对应工具中执行一次任务。这里仅记录本次启动后收到的实际事件，演示不计入连接状态。</p>
             <ul id="hook-list" class="hook-list"></ul>
 
             <div class="row">
                 <button id="btn-demo" class="btn" type="button">发送测试状态</button>
                 <button id="btn-copy-setup" class="btn" type="button">复制接入配置</button>
             </div>
+            <p id="demo-result" class="note" role="status" hidden></p>
             <p id="setup-port" class="note"></p>
         </section>
 
         <section class="group">
             <h2>工具</h2>
             <div class="links">
+                <button class="btn" type="button" data-action="find-pet">找回蓝宝</button>
                 <button class="btn" type="button" data-action="open-guide">使用指南</button>
                 <button class="btn" type="button" data-action="open-memory">管理记忆</button>
                 <button class="btn" type="button" data-action="open-chat-log">聊天记录</button>
@@ -155,8 +170,51 @@
                 <button class="btn" type="button" data-action="open-config">打开配置文件</button>
                 <button class="btn" type="button" data-action="check-updates">检查更新</button>
             </div>
+            <div class="row backup-row">
+                <span class="row-text"><span class="label">备份与迁移</span><span class="desc">设置、记忆、聊天记录和皮肤</span></span>
+                <button class="btn" type="button" id="backup-export">加密备份</button>
+                <button class="btn" type="button" id="backup-restore">恢复</button>
+            </div>
+            <button class="btn" type="button" id="backup-folder">查看恢复前备份</button>
         </section>
     </main>
+    <dialog id="backup-dialog" aria-labelledby="backup-title">
+        <form id="backup-form" autocomplete="off">
+            <h2 id="backup-title">加密备份</h2>
+            <p class="note" id="backup-intro"></p>
+            <label>备份密码<input type="password" required minlength="8" maxlength="256" id="backup-key" autocomplete="off" placeholder="至少 8 个字符"></label>
+            <label id="backup-confirm-label">确认密码<input type="password" id="backup-confirm" maxlength="256" autocomplete="off"></label>
+            <p class="note">不含 API 配置、工具授权、开机自启和窗口位置。换设备后请重新配置接口和工具。</p>
+            <p role="status" id="backup-message"></p>
+            <footer><button type="button" class="btn" id="backup-cancel">取消</button>
+            <button class="btn" id="backup-submit" type="submit">选择保存位置</button></footer>
+        </form>
+    </dialog>
+    <div id="settings-feedback" role="status" aria-live="polite" hidden>
+        <span></span><button type="button" hidden>撤销</button>
+    </div>
     <script src="settings-window.js"></script>
+    <dialog id="workshop" aria-labelledby="workshop-title">
+        <header><h2 id="workshop-title">我的皮肤</h2><button class="btn" id="skin-close">关闭</button></header>
+        <div id="gallery"></div>
+        <section id="editor" hidden>
+            <label>皮肤名称<input id="skin-name" maxlength="64" placeholder="给新皮肤起个名字"></label>
+            <button type="button" id="skin-drop"><canvas width="640" height="640"></canvas><span id="hint">点击选择，或将图片、ZIP 拖到这里</span></button>
+            <input hidden type="file" id="skin-file" accept=".png,.jpg,.jpeg,.gif,.webp,.zip" multiple>
+            <div class="note">支持 PNG、JPG、WebP、GIF 和皮肤包 ZIP。单图 ≤ 8 MB，整套 ≤ 32 MB。</div>
+            <div id="slots"></div>
+            <div class="note" id="slot-help"></div>
+            <fieldset id="adjust">
+                <label>缩放<input type="range" min="50" max="250" value="100" id="zoom"></label>
+                <label>左右<input type="range" min="-70" max="70" value="0" id="panX"></label>
+                <label>上下<input type="range" min="-70" max="70" value="0" id="panY"></label>
+            </fieldset>
+            <div class="tools"><button class="btn" id="reset-crop">重置位置</button><button class="btn" id="clear-slot">移除当前图</button></div>
+            <p class="note">调整后按预览方框裁剪为静态 PNG。保留动图请使用原始位置和大小。</p>
+            <footer><button class="btn" id="back">返回</button><button class="btn" id="only-save">保存</button><button class="btn primary" id="use-now">保存并使用</button></footer>
+        </section>
+        <div id="skin-result" role="status"></div>
+    </dialog>
+    <script src="skin-workshop.js"></script>
 </body>
 </html>

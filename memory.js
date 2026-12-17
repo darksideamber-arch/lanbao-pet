@@ -1,3 +1,4 @@
+const { scheduleOf, careOccurrence, pendingDay, localDay } = require('./important-dates');
 const { loadJson, saveJson } = require('./storage');
 
 const STOP_CHARS = new Set(['我', '你', '他', '她', '它', '的', '了', '吗', '呢', '啊', '呀', '是', '在']);
@@ -37,6 +38,8 @@ const GENERIC_PIN_TARGETS = new Set([
 ]);
 
 let memoryCache = null;
+// 会话内删除刚问候过的记忆时，仍保留当天的频率限制。
+let lastGreetingDay = '';
 let persistTimer = null;
 
 const CATEGORY_RULES = {
@@ -101,8 +104,8 @@ function createMemoryId(now) {
 }
 
 function getTimestamp(value, fallback) {
-    const timestamp = new Date(value || fallback).toISOString();
-    return timestamp === 'Invalid Date' ? fallback : timestamp;
+    const date = new Date(value || fallback);
+    return Number.isFinite(date.getTime()) ? date.toISOString() : fallback;
 }
 
 function buildMemoryEntry(content, existingEntry = null, now = new Date(), options = {}) {
@@ -111,6 +114,8 @@ function buildMemoryEntry(content, existingEntry = null, now = new Date(), optio
     const forcePinned = options.isPinned === true;
 
     return {
+        ...existingEntry,
+        origin: existingEntry?.origin || (forcePinned ? '聊天指定' : '自动记住'),
         id: existingEntry?.id || createMemoryId(now),
         content: trimmedContent,
         category: existingEntry?.category || inferCategory(trimmedContent),
@@ -122,6 +127,10 @@ function buildMemoryEntry(content, existingEntry = null, now = new Date(), optio
         accessCount: Math.max(0, Number(existingEntry?.accessCount || 0)),
         isPinned: forcePinned || Boolean(existingEntry?.isPinned)
     };
+}
+
+function readSchedule(entry) {
+    try { return scheduleOf(entry); } catch { return scheduleOf(); }
 }
 
 function normalizeMemoryEntry(entry, index, now = new Date()) {
@@ -139,6 +148,14 @@ function normalizeMemoryEntry(entry, index, now = new Date()) {
     const timestamp = now.toISOString();
 
     return {
+        ...readSchedule(entry),
+        origin: entry.origin || '早期记忆',
+        lastShown: entry.lastShown || '',
+        completedOn: entry.completedOn || '',
+        snoozeUntil: Number.isFinite(entry.snoozeUntil) ? entry.snoozeUntil : 0,
+        allowCare: entry.allowCare === true,
+        lastFollowUp: typeof entry.lastFollowUp === 'string' ? entry.lastFollowUp : '',
+        careRevision: Number.isSafeInteger(entry.careRevision) ? entry.careRevision : 0,
         id: typeof entry.id === 'string' && entry.id ? entry.id : createMemoryId(new Date(now.getTime() + index)),
         content,
         category: typeof entry.category === 'string' && entry.category ? entry.category : inferCategory(content),
@@ -251,23 +268,25 @@ function schedulePersistMemory() {
 }
 
 function persistMemoryEntries(memory, options = {}) {
-    memoryCache = memory;
-
     if (options.debounce) {
+        memoryCache = memory;
         schedulePersistMemory();
         return;
     }
 
     flushPersistTimer();
-    saveJson(MEMORY_FILE, memoryCache);
+    saveJson(MEMORY_FILE, memory);
+    memoryCache = memory;
 }
 
-// 仅供测试调用：取消费中的防抖持久化并丢弃缓存。
+// 恢复数据后或测试退出时取消尚未执行的写入，防止旧缓存覆盖新数据。
 // 单测若只删除 LANBAO_DATA_DIR 而不取消定时器，定时器稍后触发时已拿不到覆盖目录，
 // storage.js 在纯 Node 下会退回写到源码目录，把测试夹具泄漏进真实的 memory.json。
-function disposeMemoryForTests() {
+function resetMemoryCache() {
     flushPersistTimer();
     memoryCache = null;
+    lastGreetingDay = '';
+    undo = null;
 }
 
 function pruneMemoryEntries(memory, now = Date.now()) {
@@ -297,8 +316,9 @@ function isSameMemorySnapshot(left, right) {
 
 function cleanupMemory() {
     const now = Date.now();
-    const prunedMemory = pruneMemoryEntries(getMemoryEntries(), now);
-    persistMemoryEntries(prunedMemory);
+    const current = getMemoryEntries();
+    const prunedMemory = pruneMemoryEntries(current, now);
+    if (!isSameMemorySnapshot(current, prunedMemory)) persistMemoryEntries(prunedMemory);
     return prunedMemory;
 }
 
@@ -306,6 +326,8 @@ function shouldRememberUserText(text) {
     const trimmed = String(text || '').trim();
     if (trimmed.length < 4 || trimmed.length > 120) return false;
 
+    // 疑问、假设和举例并非用户在陈述自己的情况。明确的「记住：」仍走手动路径。
+    if (/[?？]|(?:吗|么|呢|对吧|是吧)[。！!…]*$|是不是|有没有|喜不喜欢|是否|什么|为什么|哪[个里些种天]|怎么|多少|谁|你(?:知道|猜|还?记得)|如果|假如|假设|比如|举例|例如|要是我|假装|帮我翻译/.test(trimmed)) return false;
     return Object.values(MEMORY_CAPTURE_PATTERNS)
         .flat()
         .some((pattern) => pattern.test(trimmed));
@@ -377,6 +399,8 @@ function upsertMemory(text, options = {}) {
 
     const memory = pruneMemoryEntries(getMemoryEntries());
     const existingIndex = findExistingMemoryIndex(memory, trimmed);
+    if (existingIndex < 0 && memory.length >= MEMORY_LIMIT && memory.every(m => m.isPinned)) return null;
+    undo = null;
     const now = new Date();
 
     if (existingIndex >= 0) {
@@ -491,54 +515,182 @@ function searchMemory(query) {
     }
 
     touchMemoryEntries(prunedMemory, new Set(scoredMemory.map((item) => item.entry.id)));
-    return scoredMemory.map((item) => item.entry.content).join('\n');
+    return scoredMemory.map(({ entry }) => entry.date
+        ? entry.content + '（' + (entry.annual ? '每年 ' : '') + entry.date + ' ' + entry.time + '）'
+        : entry.content).join('\n');
 }
 
-function getForgetMatchScore(query, entry) {
-    const normalizedQuery = normalizeText(query);
-    const normalizedContent = normalizeText(entry.content);
-    const queryKeywords = extractKeywords(query);
-    const matchedKeywords = queryKeywords.filter((keyword) => entry.keywords.includes(keyword));
+let undo;
+function rememberUndo(entry, previous = null) {
+    undo = { entry, previous, until: Date.now() + 30000 };
+    return entry.id;
+}
 
-    let score = similarityScore(query, entry);
+function undoMemory(id) {
+    if (!undo || undo.entry.id !== id || undo.until < Date.now()) return false;
+    const { entry, previous } = undo;
+    const memory = getMemoryEntries().filter(item => item.id !== id);
+    if (previous && findExistingMemoryIndex(memory, previous.content) >= 0) return false;
+    if (previous) memory.push(previous);
+    persistMemoryEntries(memory);
+    undo = null;
+    return true;
+}
 
-    if (normalizedQuery && normalizedContent === normalizedQuery) {
-        score += 120;
-    } else if (normalizedQuery && normalizedContent.includes(normalizedQuery)) {
-        score += 80;
-    } else if (normalizedQuery && normalizedQuery.includes(normalizedContent)) {
-        score += 40;
-    }
-
-    score += matchedKeywords.length * 6;
-    return score;
+function editMemory(input, origin = '手动添加') {
+    const content = String(input.content || '').trim();
+    if (!content || content.length > 4000) throw new Error('请填写 1 至 4000 个字');
+    const memory = pruneMemoryEntries(getMemoryEntries());
+    const old = memory.find(m => m.id === input.id);
+    if (input.id && (!old || (input.updatedAt && old.updatedAt !== input.updatedAt))) throw new Error('记忆已变化，请刷新');
+    if (memory.some(m => m.id !== input.id && normalizeText(m.content) === normalizeText(content))) throw new Error('已经记住这件事了');
+    if (!old && memory.length >= MEMORY_LIMIT) throw new Error('记忆已满，请先整理');
+    const schedule = scheduleOf(input);
+    const unchanged = old && old.date === schedule.date && old.time === schedule.time && old.annual === schedule.annual;
+    const entry = {
+        ...buildMemoryEntry(content), ...schedule,
+        origin: old?.origin || origin,
+        isPinned: Boolean(schedule.date || input.pinned),
+        lastShown: unchanged ? old.lastShown : '',
+        completedOn: unchanged ? old.completedOn : '',
+        snoozeUntil: unchanged ? old.snoozeUntil : 0,
+        allowCare: input.allowCare === true,
+        lastFollowUp: old?.lastFollowUp || '',
+        careRevision: (old?.careRevision || 0) + 1
+    };
+    if (old) Object.assign(entry, { id: old.id, createdAt: old.createdAt, accessCount: old.accessCount, mentionCount: old.mentionCount });
+    persistMemoryEntries([...memory.filter(m => m !== old), entry]);
+    undo = null;
+    return entry;
 }
 
 function forgetMemory(query) {
-    const trimmed = String(query || '').trim();
-    if (!trimmed) return [];
-
+    const key = normalizeText(String(query || '').trim());
+    if (!key) return [];
     const memory = pruneMemoryEntries(getMemoryEntries());
-    const matches = memory
-        .map((entry) => ({
-            entry,
-            score: getForgetMatchScore(trimmed, entry)
-        }))
-        .filter((item) => item.score >= 10)
-        .sort((a, b) => b.score - a.score);
-
-    if (!matches.length) {
-        return [];
-    }
-
-    const removedIds = new Set(matches.map((item) => item.entry.id));
-    const nextMemory = memory.filter((entry) => !removedIds.has(entry.id));
-    persistMemoryEntries(nextMemory);
-
-    return matches.map((item) => item.entry);
+    const exact = memory.find(m => normalizeText(m.content) === key);
+    const matches = exact ? [exact] : memory.filter(m => normalizeText(m.content).includes(key));
+    if (matches.length !== 1) return [];
+    deleteMemoryById(matches[0].id);
+    return matches;
 }
 
-function listMemories() {
+function clearMemories() {
+    flushPersistTimer();
+    saveJson(MEMORY_FILE, [], { purgeCorrupt: true });
+    memoryCache = [];
+    lastGreetingDay = '';
+    undo = null;
+}
+
+function pendingCare(now = new Date()) {
+    const today = localDay(now);
+    const due = getMemoryEntries().map(item => ({ item, day: careOccurrence(item, now) }))
+        .filter(record => record.day)
+        .sort((a,b) => b.day.localeCompare(a.day) || a.item.time.localeCompare(b.item.time));
+    if (!due.length) return null;
+    const { item, day } = due[0];
+    const message = day === today ? item.time + ' · ' + careMessage(item)
+        : '补提醒 · ' + day + ' ' + item.time + ' 的「' + item.content.slice(0,80) + '」，还需要处理吗？';
+    return { id: item.id, updatedAt: item.updatedAt, day, revision: item.careRevision || 0, message };
+}
+
+function markCareShown(ref, now = new Date()) {
+    const memory = getMemoryEntries();
+    const item = memory.find(m => m.id === ref.id && m.updatedAt === ref.updatedAt);
+    if (!item || ref.revision !== (item.careRevision || 0) || !ref.day || ref.day !== careOccurrence(item, now)) return false;
+    persistMemoryEntries(memory.map(m => m === item ? { ...m, lastShown: ref.day, snoozeUntil: 0 } : m));
+    return true;
+}
+
+function actOnCare(ref, action, now = new Date(), fromPanel = false) {
+    if (!['snooze','complete'].includes(action)) return false;
+    const memory = getMemoryEntries();
+    const item = memory.find(m => m.id === ref.id && m.updatedAt === ref.updatedAt);
+    if (!item?.date || !ref.day || pendingDay(item, now) !== ref.day || (!fromPanel && item.lastShown !== ref.day) ||
+        (item.careRevision || 0) !== ref.revision) return false;
+    const patch = action === 'snooze' ? { snoozeUntil: now.getTime() + 600000 }
+        : { completedOn: ref.day, snoozeUntil: 0 };
+    persistMemoryEntries(memory.map(m => m === item ? { ...m, ...patch, lastShown: ref.day, careRevision: ref.revision + 1 } : m));
+    return true;
+}
+
+// 主动关心只使用本机模板。桌面不展示原文、人名、地点或项目名。
+function avoidsCoffee(text) {
+    return /(?:不喝|不爱|不喜欢|不能喝|少喝|戒|别|避免|讨厌|不要|不想).{0,8}(?:咖啡|拿铁|美式)|(?:咖啡|拿铁|美式).{0,6}(?:戒了|过敏|不喝)/.test(text);
+}
+
+function skipCoffeePrompt() {
+    return getMemoryEntries().some(m => m.allowCare && !isExpired(m) && avoidsCoffee(m.content));
+}
+
+function followUpMessage(item, tomorrow, yesterday, hour) {
+    const text = item.content;
+    const event = text.match(/面试|考试|答辩|汇报|演讲|比赛/)?.[0];
+    if (item.date) {
+        const matches = day => day >= item.date && (item.annual ? item.date.slice(5) === day.slice(5) : item.date === day);
+        if (matches(tomorrow) && hour >= 16) {
+            if (/生日/.test(text)) return '明天有个生日，要不要先想好一句祝福？';
+            return event ? '明天有' + event + '，把要带的东西放在手边，今晚早点休息吧。'
+                : '明天有件你在意的事。要不要花两分钟，想想还要准备什么？';
+        }
+        if (matches(yesterday)) return event ? '昨天的' + event + '辛苦了。想聊聊感受吗？我听着呢。'
+            : '昨天那件重要的事，后来怎么样了？想说的时候我在。';
+        return '';
+    }
+    if (/咖啡|拿铁|美式/.test(text)) {
+        if (avoidsCoffee(text)) return '休息一下吧，今天就用一杯温水陪你缓缓。';
+        if (hour < 14) return '忙到现在，想给自己留一小段咖啡时间吗？';
+        return '';
+    }
+    if (/早睡|熬夜/.test(text)) return hour >= 19 ? '记得你提过作息。把明天要做的事记下来，今晚早点收工吧。' : '';
+    if (/项目|作品|论文|进度/.test(text)) return '上次提到的' + (text.match(/项目|作品|论文/)?.[0] || '进度') + '，最近顺利吗？有卡住的地方，可以一起理一理。';
+    if (/跑步|散步|运动/.test(text)) return '今天有空活动一下吗？哪怕只是慢慢走一小段也好。';
+    return '之前你想让我记挂的那件事，最近还顺利吗？想聊的时候我在。';
+}
+
+function pendingFollowUp(now = new Date()) {
+    const hour = now.getHours();
+    if (hour < 9 || hour >= 21) return null;
+    const memory = getMemoryEntries();
+    const day = localDay(now);
+    if (lastGreetingDay === day || memory.some(m => m.lastFollowUp === day)) return null;
+    const offset = n => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 12));
+    const weekAgo = offset(-7), tomorrow = offset(1), yesterday = offset(-1);
+    const candidates = memory.filter(m => m.allowCare && !isExpired(m, now.getTime()) &&
+        (m.date || !m.lastFollowUp || m.lastFollowUp <= weekAgo))
+        .sort((a,b) => Boolean(b.date) - Boolean(a.date) || (a.lastFollowUp || '').localeCompare(b.lastFollowUp || ''));
+    for (const item of candidates) {
+        const message = followUpMessage(item, tomorrow, yesterday, hour);
+        if (message) return { kind:'followUp', id:item.id, revision:item.careRevision, day, message };
+    }
+    return null;
+}
+
+function updateFollowUp(ref, mute, now = new Date()) {
+    const memory = getMemoryEntries();
+    const item = memory.find(m => m.id === ref.id);
+    if (!item?.allowCare || ref.revision !== item.careRevision || !ref.day) return false;
+    if (mute) {
+        if (item.lastFollowUp !== ref.day) return false;
+    } else {
+        const next = pendingFollowUp(now);
+        if (next?.id !== ref.id || next.day !== ref.day || next.message !== ref.message) return false;
+    }
+    const patch = mute ? { allowCare:false, careRevision:item.careRevision + 1 } : { lastFollowUp:ref.day };
+    persistMemoryEntries(memory.map(m => m === item ? { ...m, ...patch } : m));
+    if (!mute) lastGreetingDay = ref.day;
+    return true;
+}
+
+function careMessage(item) {
+    const title = item.content.slice(0, 80);
+    if (/生日/.test(title)) return '今天是「' + title + '」，愿今天有蛋糕，也有好心情～';
+    if (/面试|考试|答辩|汇报/.test(title)) return '今天有「' + title + '」。深呼吸，慢慢来，我给你加油！';
+    return '今天别忘了「' + title + '」呀。我陪着你，慢慢来～';
+}
+
+function listMemories(now = new Date()) {
     const memory = pruneMemoryEntries(getMemoryEntries());
     return [...memory]
         .sort((a, b) => {
@@ -549,6 +701,11 @@ function listMemories() {
             id: entry.id,
             category: entry.category,
             content: entry.content,
+            ...readSchedule(entry),
+            pendingDay: pendingDay(entry, now), careRevision: entry.careRevision || 0,
+            allowCare: entry.allowCare === true,
+            lastShown: entry.lastShown, completedOn: entry.completedOn, snoozeUntil: entry.snoozeUntil,
+            createdAt: entry.createdAt, origin: entry.origin,
             pinned: Boolean(entry.isPinned),
             updatedAt: entry.updatedAt || entry.createdAt
         }));
@@ -563,6 +720,8 @@ function deleteMemoryById(id) {
     if (nextMemory.length === memory.length) return false;
 
     persistMemoryEntries(nextMemory);
+    const removed = memory.find(m => m.id === targetId);
+    rememberUndo(removed, removed);
     return true;
 }
 
@@ -574,6 +733,8 @@ function toggleMemoryPinById(id) {
     const target = memory.find((entry) => entry.id === targetId);
     if (!target) return null;
 
+    if (target.date) throw new Error('请先移除重要日期');
+    undo = null;
     target.isPinned = !target.isPinned;
     target.updatedAt = new Date().toISOString();
     persistMemoryEntries(memory);
@@ -587,11 +748,13 @@ function toggleMemoryPinById(id) {
 }
 
 module.exports = {
+    editMemory, clearMemories, pendingCare, markCareShown, actOnCare, pendingFollowUp, updateFollowUp, skipCoffeePrompt, rememberUndo, undoMemory,
     MEMORY_CLEANUP_INTERVAL_MS,
     addMemory,
     cleanupMemory,
     deleteMemoryById,
-    disposeMemoryForTests,
+    disposeMemoryForTests: resetMemoryCache, resetMemoryCache,
+    backupMemory: () => getMemoryEntries().map(entry => ({ ...entry })),
     extractForgetMemoryTarget,
     extractPinMemoryTarget,
     forgetMemory,

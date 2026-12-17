@@ -7,12 +7,12 @@
 
 import { state, getActiveForm } from './state.mjs';
 import {
+    canSpeakUnprompted,
     clearActionTimeout,
     pickRandom,
-    returnToIdle,
     showBubble,
     startSleepRecovery,
-    stopSleepRecovery,
+    wakePet,
     switchImg
 } from './ui.mjs';
 
@@ -32,14 +32,6 @@ function enterSleep() {
     startSleepRecovery({ spiritStep: 1.5 });
 }
 
-function wakeUp() {
-    stopSleepRecovery();
-    state.isSleeping = false;
-    state.sleepSource = null;
-    state.spirit = Math.min(100, state.spirit);
-    returnToIdle();
-}
-
 function enterLocked() {
     state.lockedWasSleeping = state.isSleeping;
     if (state.isSleeping) return;
@@ -53,9 +45,7 @@ function enterLocked() {
 function leaveLocked() {
     if (state.sleepSource !== 'locked') return;
 
-    state.isSleeping = false;
-    state.sleepSource = null;
-    returnToIdle();
+    wakePet();
 }
 
 /**
@@ -71,9 +61,9 @@ export function applyPresence(presence) {
     if (presence === 'active') {
         const wasAway = previous !== 'active';
         leaveLocked();
-        if (state.sleepSource === 'presence') wakeUp();
+        if (state.sleepSource === 'presence') wakePet();
 
-        if (wasAway && !state.isSleeping && !state.settings.doNotDisturb) {
+        if (wasAway && canSpeakUnprompted()) {
             showBubble(pickRandom(getActiveForm().lines.back), 5000);
         }
         return;

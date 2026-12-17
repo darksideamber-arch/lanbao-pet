@@ -24,6 +24,8 @@ const TOOL_HEADER = 'x-lanbao-tool';
 // 每隔这么久清一次过期的活（没了动静的、结束很久的）
 const PRUNE_INTERVAL_MS = 60 * 1000;
 const MAX_URL_LENGTH = 200;
+// 真正的工具回调会携带整段工具输出或最终回复，超出普通状态消息的 16 KiB 很常见。
+const MAX_HOOK_BYTES = 1024 * 1024;
 
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -103,6 +105,7 @@ function createStatusServer({
     port,
     token = '',
     host = '127.0.0.1',
+    onHook = () => {},
     onUpdate = () => {},
     onAnnouncement = () => {},
     setTimer = setInterval,
@@ -115,6 +118,7 @@ function createStatusServer({
 
     let server = null;
     let pruneTimer = null;
+    let stopTimer = null;
 
     function sendJson(res, status, payload, extraHeaders = {}) {
         if (res.destroyed || res.writableEnded) return;
@@ -135,17 +139,35 @@ function createStatusServer({
         res.end(body);
     }
 
-    function applyEvent(event, res) {
-        const announcements = tracker.apply(event);
+    function publish(announcements) {
         const snapshot = tracker.snapshot();
         onUpdate(snapshot);
         announcements.forEach((announcement) => onAnnouncement(announcement));
+        return snapshot;
+    }
+
+    // 所有线程共用一个一次性定时器。直接回复 hook，不让 Codex 等待确认。
+    function scheduleStops() {
+        if (stopTimer !== null || !server) return;
+        const delay = tracker.nextStopDelay?.();
+        if (delay == null) return;
+        stopTimer = setTimeout(() => {
+            stopTimer = null;
+            if (tracker.nextStopDelay() === 0) publish(tracker.flushStops());
+            scheduleStops();
+        }, delay);
+        stopTimer.unref?.();
+    }
+
+    function applyEvent(event, res) {
+        const snapshot = publish(tracker.apply(event));
+        if (event.codexStop) scheduleStops();
 
         sendJson(res, 200, { ok: true, applied: true, state: snapshot.state, activeCount: snapshot.activeCount });
     }
 
-    async function readEventBody(req) {
-        const raw = await readBody(req, MAX_BODY_BYTES);
+    async function readEventBody(req, pathname) {
+        const raw = await readBody(req, pathname === HOOK_PATH ? MAX_HOOK_BYTES : MAX_BODY_BYTES);
         try {
             return JSON.parse(raw);
         } catch (_error) {
@@ -199,7 +221,7 @@ function createStatusServer({
                 return;
             }
 
-            const payload = await readEventBody(req);
+            const payload = await readEventBody(req, pathname);
             const tool = String(req.headers[TOOL_HEADER] || '');
             if (pathname === HOOK_PATH) {
                 const event = hookToStatusEvent(tool, payload);
@@ -208,6 +230,7 @@ function createStatusServer({
                     sendJson(res, 200, { ok: true, applied: false });
                     return;
                 }
+                onHook(event.source.key);
                 applyEvent(event, res);
                 return;
             }
@@ -284,6 +307,8 @@ function createStatusServer({
 
     function stop() {
         return new Promise((resolve) => {
+            clearTimeout(stopTimer);
+            stopTimer = null;
             if (pruneTimer !== null) {
                 clearTimer(pruneTimer);
                 pruneTimer = null;

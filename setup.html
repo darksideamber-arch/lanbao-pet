@@ -22,7 +22,7 @@
             </label>
             <p class="field-label">选一种性格</p>
             <div id="persona-list" class="persona-list"></div>
-            <p class="hint">选中的性格就是它的形态，不会自己变；想换形态可以按 🎭 变身，或在 设置… → 外观 → 性格 里换。</p>
+            <p class="hint">默认外观跟随性格。点 🎭 可临时变身，也可以在「设置 → 外观」单独选定皮肤。</p>
             <div class="row-actions">
                 <button id="btn-start" class="btn primary">下一步</button>
             </div>
@@ -41,11 +41,11 @@
                     </li>
                     <li>
                         <span class="s-btn s-bar"><i></i></span>
-                        <span class="s-text"><b>精力条</b>：它的“电量”，掉光了会自己睡着</span>
+                        <span class="s-text"><b>精力条</b>：范围 0～100，低于 20 时会睡着</span>
                     </li>
                     <li>
                         <span class="s-btn">💤</span>
-                        <span class="s-text"><b>小憩</b>：让它睡一会儿，精力慢慢回满</span>
+                        <span class="s-text"><b>小憩</b>：让它睡一会儿，恢复一些精力</span>
                     </li>
                     <li>
                         <span class="s-btn">🍱</span>
@@ -57,7 +57,7 @@
                     </li>
                     <li>
                         <span class="s-btn">📋</span>
-                        <span class="s-text"><b>AI 干活状态</b>：点一下播报进度，右键收起 / 展开工作牌</span>
+                        <span class="s-text"><b>AI 干活状态</b>：点一下播报进度，右键开关工作牌</span>
                     </li>
                 </ul>
                 <div class="play-side" aria-hidden="true">
@@ -75,11 +75,11 @@
             <p class="field-label">还有这些手势</p>
             <ul class="gestures gestures-quick">
                 <li><span class="g-icon">💬</span><span><b>点一下它</b>：摸摸头，说一句</span></li>
-                <li><span class="g-icon">⌨️</span><span><b>在输入框打字</b>：聊天，回车发送</span></li>
+                <li><span class="g-icon">⌨️</span><span><b>在输入框打字</b>：回车发送，Esc 收起，失败可点「重新发送」</span></li>
                 <li><span class="g-icon">🖐</span><span><b>按住拖</b>：放任意角落，松手滑行、贴边</span></li>
-                <li><span class="g-icon">🖱</span><span><b>右键</b>：变身一次、勿扰、设置…、显示 / 隐藏、退出</span></li>
+                <li><span class="g-icon">🖱</span><span><b>右键</b>：变身、切换模式、设置…、退出</span></li>
                 <li><span class="g-icon">📋</span><span><b>AI 干活时</b>头顶会亮工作牌</span></li>
-                <li><span class="g-icon">⌘</span><span><b>⌘⇧9</b> 显示 / 隐藏（Windows 是 Ctrl+Shift+9）</span></li>
+                <li><span class="g-icon">⌘</span><span><b>⌘⇧9</b> 切换正常和待命（Windows 用 Ctrl+Shift+9）</span></li>
             </ul>
 
             <div class="row-actions">
@@ -91,7 +91,7 @@
         <!-- 第 2 步：提示音 -->
         <section id="step-sounds" class="step" hidden>
             <h2>② 提示音</h2>
-            <p class="sub">蓝宝的一大亮点：AI 的每一步、每次互动，都有声音应你一声——点 🔊 先听听看</p>
+            <p class="sub">蓝宝的一大亮点：点击 🔊 试听。总开关关闭、音量为零或该场景静音时，试听也会静音。</p>
 
             <ul id="sound-showcase" class="sound-showcase"></ul>
 
@@ -107,15 +107,16 @@
         <!-- 第 3 步：设置窗口介绍 -->
         <section id="step-settings" class="step" hidden>
             <h2>③ 设置窗口</h2>
-            <p class="sub">右键蓝宝（或菜单栏托盘）→「设置…」：原来一大串菜单设置，现在都收在这扇窗口里</p>
+            <p class="sub">右键蓝宝（或菜单栏托盘）→「设置…」：保存后会有提示，部分更改可以直接撤销</p>
 
             <ul class="settings-list">
-                <li><span class="set-name">外观</span><span class="set-desc">大小 75%–150%、跟随所有桌面、开机自启</span></li>
+                <li><span class="set-name">外观</span><span class="set-desc">添加皮肤、切换性格、大小、跟随所有桌面、开机自启</span></li>
                 <li><span class="set-name">勿扰</span><span class="set-desc">勿扰模式、自动勿扰（全屏 / 游戏 / 锁屏）、离开后睡着</span></li>
+                <li><span class="set-name">提醒</span><span class="set-desc">设置喝水和久坐提醒的间隔</span></li>
                 <li><span class="set-name">提示音</span><span class="set-desc">总开关、音量，7 个场景换音色 / 静音 + 试听</span></li>
                 <li><span class="set-name">AI 对话</span><span class="set-desc">切换模型、清空对话上下文</span></li>
                 <li><span class="set-name">AI 干活状态</span><span class="set-desc">联动、系统通知、一键接入工具、发送测试状态、复制接入配置</span></li>
-                <li><span class="set-name">工具</span><span class="set-desc">使用指南、管理记忆、聊天记录、桌宠向导、打开配置文件、检查更新</span></li>
+                <li><span class="set-name">工具</span><span class="set-desc">找回蓝宝、使用指南、管理记忆、聊天记录、备份与迁移等</span></li>
             </ul>
 
             <p class="hint">🔔 提示音：AI 开工 / 等你确认 / 干完了 / 出错、回复完、吃饭睡觉时响一声；可开关、调音量、换音色，勿扰时不响。</p>
@@ -130,7 +131,7 @@
         <!-- 第 3 步：填接口 -->
         <section id="step-api" class="step" hidden>
             <h2>④ 让蓝宝会聊天</h2>
-            <p class="sub">填 DeepSeek 或任意 OpenAI 兼容接口；Key 只存在你本机</p>
+            <p class="sub">请填写可信的 OpenAI 兼容接口。Key 保存在本机，测试和聊天时会发送给所填服务。</p>
             <label class="field">
                 <span>API 地址</span>
                 <input id="api-base" type="text" placeholder="https://api.deepseek.com" autocomplete="off">
@@ -145,7 +146,7 @@
             </label>
             <button id="btn-test" class="btn line">测试连接</button>
             <div id="test-result" class="result" role="status"></div>
-            <p class="hint">聊过的对话会记在「设置… → 聊天记录」里（最近 200 条，可清空）。</p>
+            <p class="hint">填写后请先测试连接。首次使用可留空全部三项，继续了解 AI 工具。</p>
             <div class="row-actions">
                 <button id="btn-api-back" class="btn ghost">上一步</button>
                 <button id="btn-api-next" class="btn primary">下一步</button>
@@ -155,10 +156,10 @@
         <!-- 第 4 步：AI 联动 -->
         <section id="step-hooks" class="step" hidden>
             <h2>⑤ 让蓝宝看着 AI 干活</h2>
-            <p class="sub">接上后，蓝宝会在这些工具开工 / 等你确认 / 出错时表演</p>
+            <p class="sub">接入后请在工具中执行一次任务，打开「设置 → AI 干活状态」查看最近通信。</p>
             <ul id="tool-list" class="tool-list"></ul>
             <button id="btn-hooks-all" class="btn line">一键全部接入</button>
-            <p class="hint">Codex 首次运行要在终端里按一次「Trust all and continue」，之后就不用管了。</p>
+            <p class="hint">如果 Codex 提示审核 Hooks，请先检查内容，全部可信时再选「Trust all and continue」。</p>
 
             <p class="field-label">工作牌怎么看</p>
             <ul class="legend">
@@ -167,9 +168,9 @@
                 <li><span class="dot error"></span>红 = 出错了</li>
                 <li><span class="dot done"></span>蓝 = 干完了</li>
             </ul>
-            <p class="hint">「等你确认」那行点「去确认 ›」会切到对应窗口；× 只是暂时收起，来新任务会自己再出现。</p>
-            <p class="hint">聊完想让它记住点事：说「记住：xxx」长期记住，说「忘记：xxx」删掉（冒号必须有）。</p>
-            <p class="hint">想先看效果：右键 →「设置…」→「发送测试状态」；提示音与系统通知也在这儿开关。</p>
+            <p class="hint">「等你确认」那行点「去确认 ›」可尝试切到对应窗口。点 × 暂时收起，点 📋 可恢复。</p>
+            <p class="hint">聊完想让它记住点事：说「记住：我喜欢薄荷茶」或「忘记：我喜欢薄荷茶」。忘记不会删除聊天记录。</p>
+            <p class="hint">想先看效果：设置 → AI 干活状态 → 发送测试状态。接入工具可选。</p>
 
             <div class="row-actions">
                 <button id="btn-guide" class="btn ghost">查看完整使用指南</button>

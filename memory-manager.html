@@ -1,153 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
     <title>蓝宝记忆管理</title>
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-            background: #f5f5f7;
-            color: #1d1d1f;
-            padding: 16px;
-        }
-        header {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            margin-bottom: 12px;
-        }
-        h1 { font-size: 16px; margin: 0; }
-        .count { font-size: 12px; color: #6e6e73; }
-        .list { display: flex; flex-direction: column; gap: 8px; }
-        .card {
-            background: #fff;
-            border-radius: 10px;
-            padding: 10px 12px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 10px;
-        }
-        .card.pinned { border-left: 3px solid #f5a623; }
-        .meta { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-        .tag {
-            font-size: 11px;
-            padding: 1px 6px;
-            border-radius: 6px;
-            background: #eef4ff;
-            color: #007aff;
-        }
-        .tag.pin { background: #fff4df; color: #b86e00; }
-        .content { font-size: 13px; line-height: 1.45; word-break: break-word; }
-        .actions { display: flex; gap: 6px; flex-shrink: 0; }
-        button {
-            border: 1px solid #d2d2d7;
-            background: #fff;
-            color: #1d1d1f;
-            border-radius: 6px;
-            padding: 4px 8px;
-            font-size: 12px;
-            cursor: pointer;
-        }
-        button:hover { background: #f0f0f5; }
-        button.danger { color: #ff3b30; border-color: #ffd1ce; }
-        button.danger:hover { background: #fff2f1; }
-        .empty {
-            text-align: center;
-            color: #6e6e73;
-            font-size: 13px;
-            padding: 48px 16px;
-            background: #fff;
-            border-radius: 10px;
-        }
-    </style>
+    <link rel="stylesheet" href="settings.css">
+    <link rel="stylesheet" href="memory-panel.css">
 </head>
-<body>
-    <header>
-        <h1>蓝宝记住的信息</h1>
-        <span class="count" id="count"></span>
-    </header>
-    <div class="list" id="list"></div>
-    <script>
-        const CATEGORY_LABELS = {
-            identity: '身份',
-            preference: '偏好',
-            habit: '习惯',
-            context: '近期'
-        };
-
-        async function refresh() {
-            const items = await window.electronAPI.invoke('list-memories');
-            const list = document.getElementById('list');
-            const count = document.getElementById('count');
-            count.textContent = `共 ${items.length} 条`;
-            list.innerHTML = '';
-
-            if (!items.length) {
-                const empty = document.createElement('div');
-                empty.className = 'empty';
-                empty.textContent = '蓝宝目前还没有记住什么。在聊天里说说你的偏好或习惯，它会自动记下来～';
-                list.appendChild(empty);
-                return;
-            }
-
-            items.forEach((item) => {
-                const card = document.createElement('div');
-                card.className = `card${item.pinned ? ' pinned' : ''}`;
-
-                const left = document.createElement('div');
-                const meta = document.createElement('div');
-                meta.className = 'meta';
-
-                const catTag = document.createElement('span');
-                catTag.className = 'tag';
-                catTag.textContent = CATEGORY_LABELS[item.category] || item.category;
-                meta.appendChild(catTag);
-
-                if (item.pinned) {
-                    const pinTag = document.createElement('span');
-                    pinTag.className = 'tag pin';
-                    pinTag.textContent = '长期置顶';
-                    meta.appendChild(pinTag);
-                }
-
-                const text = document.createElement('div');
-                text.className = 'content';
-                text.textContent = item.content;
-
-                left.appendChild(meta);
-                left.appendChild(text);
-
-                const actions = document.createElement('div');
-                actions.className = 'actions';
-
-                const pinBtn = document.createElement('button');
-                pinBtn.textContent = item.pinned ? '取消置顶' : '长期置顶';
-                pinBtn.onclick = async () => {
-                    await window.electronAPI.invoke('toggle-memory-pin', item.id);
-                    refresh();
-                };
-
-                const delBtn = document.createElement('button');
-                delBtn.className = 'danger';
-                delBtn.textContent = '删除';
-                delBtn.onclick = async () => {
-                    await window.electronAPI.invoke('delete-memory-by-id', item.id);
-                    refresh();
-                };
-
-                actions.appendChild(pinBtn);
-                actions.appendChild(delBtn);
-                card.appendChild(left);
-                card.appendChild(actions);
-                list.appendChild(card);
-            });
-        }
-
-        refresh();
-    </script>
-</body>
-</html>
+<body><main><h1>记忆与隐私</h1>
+<section class="group">
+<h2>聊天偏好</h2>
+<label class="row">
+<span class="row-text">
+<span class="label">自动记忆</span>
+<span class="desc">从对话中记住偏好、习惯和近况。关闭后仍可说「记住：…」。</span>
+</span>
+<input type="checkbox" id="autoMemory">
+</label>
+<label class="row">
+<span class="row-text">
+<span class="label">临时聊天</span>
+<span class="desc">切换时开始新对话。开启后不读写记忆、不存聊天记录，仍会向模型发送对话。</span>
+</span>
+<input type="checkbox" id="temporaryChat">
+</label>
+<label class="row">
+<span class="row-text">
+<span class="label">重要日期关怀</span>
+<span class="desc">错过后 7 天内补提醒。气泡消失后仍可在「待处理」查看。</span>
+</span>
+<input type="checkbox" id="dateCare">
+</label>
+<label class="row">
+<span class="row-text">
+<span class="label">基于记忆的主动关心</span>
+<span class="desc">只关心你勾选的记忆。每天 9 点到 21 点最多一次，不显示原文。</span>
+</span>
+<input type="checkbox" id="memoryCare">
+</label>
+</section>
+<div id="memories">
+</div>
+<div class="row">
+<button class="btn" id="logs">聊天记录</button>
+<button class="btn danger" id="erase">清除记忆与聊天数据…</button>
+</div>
+</main><script src="memory-panel.js"></script></body></html>

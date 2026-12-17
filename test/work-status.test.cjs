@@ -194,7 +194,9 @@ test('every new job announces its start, even while another job is still running
     assert.deepEqual(tracker.apply(working({ id: 's2' })).map((entry) => entry.kind), ['start'], '第二件活（另一个 AI / 会话）开工也要播报，不能因为已有活在干就不响');
 
     clock.advance(20000);
-    assert.deepEqual(tracker.apply(done()).map((entry) => entry.kind), ['done']);
+    assert.deepEqual(tracker.apply(done()), [], '另一个 Codex 会话还在运行，中间不报完成');
+    assert.equal(tracker.snapshot().activeCount, 1);
+    assert.deepEqual(tracker.apply(done({ id: 's2' })).map((entry) => entry.kind), ['done']);
 });
 
 test('the start is announced again once everything has finished and a new job begins', () => {

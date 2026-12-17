@@ -16,6 +16,7 @@ function canAutoUpdate({ isPackaged, autoUpdater }) {
 function createUpdateChecker({
     app,
     autoUpdater,
+    openDownloads,
     notify = () => {},
     t = (key, vars) => (vars ? `${key}` : key),
     log = () => {},
@@ -30,8 +31,13 @@ function createUpdateChecker({
         if (wired || !autoUpdater) return;
         wired = true;
 
-        autoUpdater.autoDownload = true;
+        // 本地签名的 Mac 版和 Windows 便携版需要用户手动替换。
+        autoUpdater.autoDownload = !openDownloads;
         autoUpdater.on('update-available', (info) => {
+            if (openDownloads) {
+                notify(t('updater.availableTitle'), t('updater.manualBody', { version: info.version }), { onClick: openDownloads });
+                return;
+            }
             notify(
                 t('updater.availableTitle'),
                 t('updater.availableBody', { version: info?.version || '' }).trim()

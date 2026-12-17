@@ -17,6 +17,17 @@ const FRAME_MS = 16;
 // 渲染层意外丢掉 mouseup 时的兜底：拖这么久还没松手就当作已经松开
 const DRAG_TIMEOUT_MS = 60 * 1000;
 
+// 以鼠标所在屏幕的可用区域为准，包括在主屏左侧、上方的负坐标屏幕。
+function recoveryBounds(area, bounds) {
+    const width = Math.min(bounds.width, area.width);
+    const height = Math.min(bounds.height, area.height);
+    return {
+        x: Math.round(area.x + (area.width - width) / 2),
+        y: Math.round(area.y + (area.height - height) / 2),
+        width, height
+    };
+}
+
 function createWindowMotion({
     getWindow,
     screen,
@@ -160,4 +171,4 @@ function createWindowMotion({
     return { startDrag, stopDrag, settle, stop, getMode: () => mode };
 }
 
-module.exports = { DRAG_TIMEOUT_MS, FRAME_MS, createWindowMotion };
+module.exports = { DRAG_TIMEOUT_MS, FRAME_MS, createWindowMotion, recoveryBounds };

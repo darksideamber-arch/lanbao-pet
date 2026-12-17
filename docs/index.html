@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f8fc">
+<title>蓝宝桌宠 · 下载 Mac 和 Windows 版</title>
+<meta name="description" content="让蓝宝住进你的桌面，陪你聊天，记住重要日子，帮你留意 AI 任务进度。">
+<link rel="icon" href="lanbao.webp">
+<link rel="stylesheet" href="download.css">
+<script src="download.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.9 1c.14 1.3-.52 2.78-1.32 3.7-.86 1-2.25 1.78-3.58 1.68-.19-1.27.47-2.69 1.3-3.62C14.2 1.74 15.69 1.08 16.9 1Zm4.2 16.04c-.46 1.3-1.13 2.55-2.04 3.82-1.06 1.48-2.02 2.26-3.25 2.22-1.21-.03-2.04-.76-3.7-.76-1.65 0-2.55.77-3.65.8-1.16.04-2.2-.87-3.3-2.47C2.8 17.23 1.4 11.77 3.85 8.46 5.03 6.9 6.67 6.1 8.35 6.1c1.36 0 2.66.89 3.66.89.95 0 2.65-1.06 4.48-.94 1.54.06 3.01.67 4.1 2.14-3.56 2.08-3.07 7.03.51 8.85Z"/></symbol>
+<symbol id="windows" viewBox="0 0 24 24"><path fill="currentColor" d="M1 1h10.5v10.5H1zm11.7 0H23v10.5H12.7zM1 12.7h10.5V23H1zm11.7 0H23V23H12.7z"/></symbol>
+</defs></svg>
+<header><a class="brand" href="./"><img src="lanbao.webp" alt="">蓝宝桌宠</a>
+<nav><a href="#help">安装指南</a><a href="https://github.com/darksideamber-arch/lanbao-pet/releases/latest">更新记录 ↗</a><a href="https://github.com/darksideamber-arch/lanbao-pet">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div class="copy"><div class="version"><i></i> 正式版 <span id="version">v2.6.5</span></div>
+<h1>给桌面添个<span>小伙伴。</span></h1>
+<p>蓝宝陪你聊聊天，记住重要日子。<br>AI 干完活了，它也会来告诉你。</p>
+</div>
+<div class="art">
+<svg class="land" viewBox="0 0 640 310" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#ffffffa6" d="M49 160a23 23 0 0 1 24-22 38 38 0 0 1 72 4 19 19 0 0 1 21 18zM480 98a16 16 0 0 1 18-16 27 27 0 0 1 52 3 15 15 0 0 1 16 13z"/>
+<path fill="#b0d8fc" d="M0 310Q135 175 310 238Q427 259 485 206T640 166V310Z"/>
+<path fill="#88bbee" d="M40 310Q165 233 280 255Q383 285 509 237Q577 210 640 234V310Z"/>
+<path fill="#609ee5" d="M170 310 Q372 224 555 268L640 282V310Z"/>
+</svg>
+<div class="bubble" aria-live="polite">嗨，我是蓝宝！</div>
+<button id="pet" aria-label="摸摸蓝宝，听它说话" title="摸摸蓝宝"><img src="lanbao.webp" alt="蓝宝"></button>
+</div></section>
+<div class="heading"><h2>下载蓝宝</h2><a href="#help">怎么选版本？</a></div>
+<div class="cards">
+<section data-os="mac"><h3><svg><use href="#apple"/></svg> macOS</h3>
+<a class="download" data-file="arm64.dmg" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.dmg"><svg><use href="#arrow"/></svg>下载 Apple 芯片版<span> M 系列</span></a>
+<a class="download" data-file="x64.dmg" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.dmg"><svg><use href="#arrow"/></svg>下载 Intel 版</a>
+<p>打开 DMG，将蓝宝拖进「应用程序」。</p></section>
+<section data-os="win"><h3><svg><use href="#windows"/></svg> Windows</h3>
+<a class="download" data-file="x64-setup.exe" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64-setup.exe"><svg><use href="#arrow"/></svg>下载 x64 安装版<span> Intel / AMD</span></a>
+<a class="download" data-file="arm64-setup.exe" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64-setup.exe"><svg><use href="#arrow"/></svg>下载 ARM64 安装版</a>
+<p>免安装便携版　<a data-file="x64.exe" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.exe">x64</a>　<a data-file="arm64.exe" href="https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.exe">ARM64</a></p></section>
+</div>
+<section id="help"><h2>安装指南</h2>
+<details><summary>我的电脑适合哪个版本？</summary><p>Mac 点左上角  →「关于本机」。看到 Apple M 系列芯片就选 Apple 芯片版，看到 Intel 就选 Intel 版。<br>Windows 打开「设置 → 系统 → 系统信息」，查看「系统类型」。基于 x64 的处理器选 x64，基于 ARM 的处理器选 ARM64。安装版可以自动更新，便携版可以直接运行。</p></details>
+<details><summary>为什么会看到安全提示？</summary><p>Mac 版只有本地签名，未经 Apple 公证。Windows 版未签名。请核对下载来自本项目的 <a href="https://github.com/darksideamber-arch/lanbao-pet/releases/latest">GitHub 发布页</a>，可使用 SHA256SUMS 校验。来源不明或校验失败时，请停止安装。Mac 可在「系统设置 → 隐私与安全性」查看系统提示。</p></details>
+<details><summary>第一次使用需要 API Key 吗？</summary><p>首次打开会进入桌宠向导。可以先取名、选性格，了解 AI 对话和工具联动。没有 API Key 也能用基础桌宠功能。在向导里留空接口信息，完成向导后就能看到蓝宝。配置自己的模型服务后才能使用 AI 对话。</p></details>
+<details><summary>升级时如何保留记忆和皮肤？</summary><p>建议先在「设置 → 工具」创建加密备份并记好密码。完全退出旧版再安装新版。升级时保留原有用户数据目录。不要把自己的备份、密钥或聊天记录分享给其他人。</p></details>
+</section></main>
+<footer>蓝宝桌宠 <a href="https://github.com/darksideamber-arch/lanbao-pet/issues">反馈问题 ↗</a></footer>
+</body></html>

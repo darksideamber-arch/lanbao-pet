@@ -15,6 +15,7 @@ const els = {
     doNotDisturb: document.getElementById('chk-doNotDisturb'),
     autoDoNotDisturb: document.getElementById('chk-autoDoNotDisturb'),
     autoDndNote: document.getElementById('auto-dnd-note'),
+    talkFrequency: document.getElementById('sel-talkFrequency'),
     idleSleep: document.getElementById('sel-idleSleep'),
     workStatus: document.getElementById('chk-workStatus'),
     workNotify: document.getElementById('chk-workNotify'),
@@ -33,7 +34,7 @@ const els = {
     sitInterval: document.getElementById('sel-sitInterval')
 };
 
-// 性格 = 形态（和向导里的四张卡一一对应）
+// 性格选项（和向导里的四张卡一一对应）
 const PERSONA_OPTIONS = [
     { id: 'lanbao', name: '🐱 蓝宝猫喵' },
     { id: 'caishen', name: '🧧 财神爷' },
@@ -63,8 +64,9 @@ function buildSkinOptions(skins) {
 
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = '默认（蓝宝）';
+    none.textContent = '跟随性格（默认）';
     els.skin.appendChild(none);
+    for (const persona of PERSONA_OPTIONS) els.skin.add(new Option(persona.name, 'builtin:' + persona.id));
 
     (Array.isArray(skins) ? skins : []).forEach((skin) => {
         const option = document.createElement('option');
@@ -111,14 +113,19 @@ function buildReminderOptions() {
     });
 }
 
+let savedSettings;
 function render(state) {
     const settings = state?.settings || {};
+    savedSettings = settings;
 
     document.getElementById('version').textContent = state?.version ? `v${state.version}` : '';
 
     els.petForm.value = settings.petForm || 'lanbao';
     buildSkinOptions(state?.skins || []);
     els.skin.value = settings.skinId || '';
+    if (settings.skinId && els.skin.selectedIndex < 0) {
+        els.skin.add(new Option(settings.skinId + '（未找到，暂时跟随性格）', settings.skinId, false, true));
+    }
 
     [...els.scaleOptions.children].forEach((button) => {
         button.classList.toggle('active', Number(button.dataset.scale) === settings.scale);
@@ -128,6 +135,7 @@ function render(state) {
     els.openAtLogin.checked = settings.openAtLogin === true;
     els.doNotDisturb.checked = settings.doNotDisturb === true;
     els.autoDoNotDisturb.checked = settings.autoDoNotDisturb !== false;
+    els.talkFrequency.value = settings.talkFrequency;
     els.idleSleep.value = String(settings.idleSleepMinutes);
     els.workStatus.checked = settings.workStatus === true;
     els.workNotify.checked = settings.workNotify !== false;
@@ -153,6 +161,7 @@ function render(state) {
     els.soundVolumeValue.textContent = `${els.soundVolume.value}%`;
 
     renderSoundList(state);
+    syncPreviewVolume();
     renderDirectModel(state);
     renderHooks(state);
 
@@ -175,9 +184,25 @@ function soundPreviewUrl(categoryId, file) {
 // 试听：用当前滑杆的音量放一下，方便边调边听。
 // 要留一个引用：不然 Chromium 的 GC 可能在播放途中把它收走，试听会被掐断。
 let previewAudio = null;
+let previewCategory = '';
+
+function syncPreviewVolume() {
+    const volume = els.soundEnabled.checked ? Math.min(1, Math.max(0, Number(els.soundVolume.value) / 100)) : 0;
+    if (previewAudio) {
+        previewAudio.volume = volume;
+        if (!volume || savedSettings?.soundPicks?.[previewCategory] === '') previewAudio.pause();
+    }
+    for (const controls of els.soundList.querySelectorAll('.sound-controls')) {
+        const button = controls.querySelector('button');
+        button.disabled = !volume || !controls.querySelector('select').value;
+        button.textContent = button.disabled ? '已静音' : '试听';
+    }
+    return volume;
+}
 
 function previewSound(categoryId, file) {
-    if (!file) return;
+    const volume = syncPreviewVolume();
+    if (!file || !volume) return;
     try {
         if (previewAudio) {
             try { previewAudio.pause(); } catch {}
@@ -185,9 +210,10 @@ function previewSound(categoryId, file) {
         }
         const audio = new Audio(soundPreviewUrl(categoryId, file));
         previewAudio = audio;
+        previewCategory = categoryId;
         audio.addEventListener('ended', () => { if (previewAudio === audio) previewAudio = null; });
         audio.addEventListener('error', () => { if (previewAudio === audio) previewAudio = null; });
-        audio.volume = Math.min(1, Math.max(0, Number(els.soundVolume.value) / 100));
+        audio.volume = volume;
         const played = audio.play();
         if (played && typeof played.catch === 'function') played.catch(() => {});
     } catch (error) {
@@ -235,6 +261,7 @@ function renderSoundList(state) {
         });
         select.value = Object.prototype.hasOwnProperty.call(picks, category.id) ? picks[category.id] : (category.default || '');
         select.addEventListener('change', () => {
+            if (previewCategory === category.id) previewAudio?.pause();
             patch({ soundPicks: { [category.id]: select.value } });
         });
 
@@ -282,43 +309,120 @@ function renderHooks(state) {
         const label = document.createElement('span');
         label.className = 'label';
         label.textContent = tool.label;
+        const info = document.createElement('span');
+        info.className = 'row-text';
+        const health = document.createElement('span');
+        health.className = 'desc hook-health ' + tool.health.level;
+        health.textContent = tool.health.text;
+        info.append(label, health);
 
         const input = document.createElement('input');
         input.type = 'checkbox';
         input.checked = tool.installed === true;
-        input.disabled = !state?.hookAvailable;
-        input.title = tool.installed ? '已接入，取消勾选就移除' : '勾选后接入';
+        input.disabled = !state?.hookAvailable || tool.unreadable;
+        input.setAttribute('aria-label', tool.label + ' 接入');
+        input.title = tool.installed ? '已配置，取消勾选就移除' : '勾选后接入';
         input.addEventListener('change', async () => {
-            try {
-                await api.invoke('settings-window-action', 'toggle-hook-install', tool.tool);
-            } catch (error) {
-                console.error('切换工具接入失败:', error);
-            }
+            input.disabled = true;
+            await runAction('toggle-hook-install', tool.tool, input.checked ? '配置已保存，等待实际事件' : '已移除接入');
             refresh();
         });
 
-        row.append(label, input);
+        row.append(info);
+        if (tool.needsUpdate && state.hookAvailable) {
+            const update = document.createElement('button');
+            update.type = 'button';
+            update.className = 'btn';
+            update.textContent = '更新接入';
+            update.title = '重新写入蓝宝的事件配置，补齐中断和工具执行后的通知';
+            update.onclick = async () => {
+                if (!window.confirm('更新 ' + tool.label + ' 的蓝宝接入配置？其他工具的配置会保留。更新后可能需要重新审核并重启对应工具。')) return;
+                update.disabled = true;
+                try {
+                    const result = await api.invoke('setup-install-tool', tool.tool);
+                    notice(result.ok ? '配置已更新，请在工具中运行任务验证' : '更新失败，请检查配置和权限', {error:!result.ok});
+                } catch { notice('更新未完成，请重试', {error:true}); }
+                finally { await refresh(); }
+            };
+            row.append(update);
+        }
+        row.append(input);
         els.hookList.appendChild(row);
     });
+}
+
+const feedback = document.getElementById('settings-feedback');
+let feedbackTimer;
+function notice(text, { error = false, undo } = {}) {
+    clearTimeout(feedbackTimer);
+    feedback.hidden = false;
+    feedback.classList.toggle('error', error);
+    feedback.querySelector('span').textContent = text;
+    const button = feedback.querySelector('button');
+    button.hidden = !undo;
+    button.onclick = undo ? () => { button.hidden = true; undo(); } : null;
+    feedbackTimer = setTimeout(() => { feedback.hidden = true; }, undo ? 6500 : error ? 6000 : 2400);
 }
 
 async function refresh() {
     try {
         render(await api.invoke('settings-window-state'));
-    } catch (error) {
-        console.error('读取设置失败:', error);
+    } catch {
+        notice('未能读取设置，请重新打开设置窗口。', { error: true });
     }
 }
 
-async function patch(next) {
+async function runAction(action, value, success) {
     try {
-        render(await api.invoke('settings-window-set', next));
-    } catch (error) {
-        console.error('保存设置失败:', error);
+        const result = await api.invoke('settings-window-action', action, value);
+        if (!result?.ok) notice(result?.message || '操作失败，请重试。', { error: true });
+        else if (result.message || success) notice(result.message || success);
+    } catch {
+        notice('操作失败，请稍后重试。', { error: true });
+    }
+}
+
+// 每次只撤销刚修改的字段，保留其他窗口随后做的更改。
+async function patch(next, undoing = false) {
+    const before = savedSettings;
+    try {
+        const result = await api.invoke('settings-window-set', next);
+        render(result);
+        if (undoing) return notice('已撤销更改');
+        if (!before) return notice('设置已保存');
+        const keys = Object.keys(next);
+        const previous = Object.fromEntries(keys.map(key => [key, before[key]]));
+        if (next.soundPicks) {
+            const id = Object.keys(next.soundPicks)[0];
+            previous.soundPicks = { [id]: before.soundPicks[id] };
+        }
+        notice('设置已保存', { undo: () => {
+            if (keys.some(key => JSON.stringify(savedSettings[key]) !== JSON.stringify(result.settings[key]))) {
+                notice('设置已变化，无法撤销。', { error: true });
+                return;
+            }
+            patch(previous, true);
+        } });
+    } catch {
+        await refresh();
+        notice(undoing ? '撤销失败，请重试。' : '设置未保存，请检查文件权限和可用空间。', { error: true });
+    }
+}
+
+async function checkConnections(manual = false) {
+    if (!manual && (document.hidden || !document.hasFocus() || els.hookList.contains(document.activeElement))) return;
+    try {
+        renderHooks(await api.invoke('tool-connections'));
+        if (manual) notice('已检查接入配置和最近通信');
+    } catch {
+        if (manual) notice('暂时无法读取连接状态', { error:true });
     }
 }
 
 function bind() {
+    document.getElementById('check-tools').onclick = () => checkConnections(true);
+    window.addEventListener('focus', () => checkConnections());
+    setInterval(checkConnections, 15000);
     els.scaleOptions.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-scale]');
         if (!button) return;
@@ -330,15 +434,19 @@ function bind() {
     els.skinsFolder.addEventListener('click', () => {
         api.invoke('open-skins-folder')
             .then(() => refresh())
-            .catch((error) => console.error(error));
+            .catch(() => notice('无法打开皮肤文件夹。', { error: true }));
     });
-    els.skinsRefresh.addEventListener('click', () => refresh());
+    els.skinsRefresh.addEventListener('click', () => api.invoke('skin-workshop', 'refresh').then(() => notice('皮肤已刷新')).catch(() => notice('刷新失败，请重试。', { error: true })));
     els.followSpaces.addEventListener('change', () => patch({ followSpaces: els.followSpaces.checked }));
     els.openAtLogin.addEventListener('change', () => patch({ openAtLogin: els.openAtLogin.checked }));
     els.doNotDisturb.addEventListener('change', () => patch({ doNotDisturb: els.doNotDisturb.checked }));
     els.autoDoNotDisturb.addEventListener('change', () => patch({ autoDoNotDisturb: els.autoDoNotDisturb.checked }));
     els.idleSleep.addEventListener('change', () => patch({ idleSleepMinutes: Number(els.idleSleep.value) }));
-    els.workStatus.addEventListener('change', () => patch({ workStatus: els.workStatus.checked }));
+    els.talkFrequency.addEventListener('change', () => patch({ talkFrequency: els.talkFrequency.value }));
+    els.workStatus.addEventListener('change', () => {
+        document.getElementById('demo-result').hidden = true;
+        patch({ workStatus: els.workStatus.checked });
+    });
     els.workNotify.addEventListener('change', () => patch({ workNotify: els.workNotify.checked }));
 
     els.reminderEnabled.addEventListener('change', () => {
@@ -350,12 +458,21 @@ function bind() {
     els.waterInterval.addEventListener('change', () => patch({ waterIntervalMinutes: Number(els.waterInterval.value) }));
     els.sitInterval.addEventListener('change', () => patch({ sitIntervalMinutes: Number(els.sitInterval.value) }));
 
-    els.demoButton.addEventListener('click', () => {
-        api.invoke('settings-window-action', 'run-work-demo').catch((error) => console.error(error));
+    els.demoButton.addEventListener('click', async () => {
+        const result = document.getElementById('demo-result');
+        result.hidden = false;
+        els.demoButton.disabled = true;
+        try {
+            const reply = await api.invoke('settings-window-action', 'run-work-demo');
+            result.textContent = reply.ok ? '测试已发送，蓝宝将依次展示工作、等待和完成状态。' : reply.message;
+        } catch {
+            result.textContent = '测试发送失败，请稍后重试。';
+        } finally { els.demoButton.disabled = false; }
     });
 
     els.soundEnabled.addEventListener('change', () => patch({ soundEnabled: els.soundEnabled.checked }));
     els.soundVolume.addEventListener('input', () => {
+        syncPreviewVolume();
         els.soundVolumeValue.textContent = `${els.soundVolume.value}%`;
     });
     els.soundVolume.addEventListener('change', () => {
@@ -364,30 +481,22 @@ function bind() {
 
     els.directModel.addEventListener('change', async () => {
         if (!els.directModel.value) return;
-        try {
-            await api.invoke('settings-window-action', 'set-direct-model', els.directModel.value);
-        } catch (error) {
-            console.error('切换模型失败:', error);
-        }
+        await runAction('set-direct-model', els.directModel.value, '模型已切换');
         refresh();
     });
 
     els.clearChat.addEventListener('click', async () => {
         if (!window.confirm('清空当前对话上下文？')) return;
-        try {
-            await api.invoke('settings-window-action', 'clear-chat');
-        } catch (error) {
-            console.error(error);
-        }
+        await runAction('clear-chat', undefined, '已开始新对话，聊天记录已保留');
     });
 
     els.copySetup.addEventListener('click', () => {
-        api.invoke('settings-window-action', 'copy-work-status-setup').catch((error) => console.error(error));
+        runAction('copy-work-status-setup', undefined, '接入配置已复制');
     });
 
     document.querySelectorAll('[data-action]').forEach((button) => {
         button.addEventListener('click', () => {
-            api.invoke('settings-window-action', button.dataset.action).catch((error) => console.error(error));
+            runAction(button.dataset.action);
         });
     });
 
@@ -402,3 +511,55 @@ buildIdleOptions();
 buildReminderOptions();
 bind();
 refresh();
+
+function bindBackup() {
+    const el = suffix => document.getElementById('backup-' + suffix);
+    const dialog = el('dialog');
+    const form = el('form');
+    let mode, busy = false;
+    for (const action of ['export','restore']) el(action).onclick = () => {
+        mode = action;
+        clearTimeout(feedbackTimer);
+        feedback.hidden = true;
+        const exporting = mode === 'export';
+        el('title').textContent = exporting ? '创建加密备份' : '从备份恢复';
+        el('intro').textContent = exporting ? '请妥善保存密码，忘记后无法解密。'
+            : '输入原备份密码并选择文件。核对内容并确认后才会替换数据。';
+        el('confirm-label').hidden = !exporting;
+        el('confirm').required = exporting;
+        el('message').textContent = '';
+        el('submit').textContent = exporting ? '选择保存位置' : '选择备份文件';
+        dialog.showModal();
+        el('key').focus();
+    };
+    el('folder').onclick = async () => {
+        const result = await api.invoke('pet-backup', 'folder').catch(() => null);
+        if (!result?.ok) notice(result?.error || '无法打开备份文件夹。', {error:true});
+    };
+    el('cancel').onclick = () => dialog.close();
+    dialog.oncancel = e => { if (busy) e.preventDefault(); };
+    dialog.onclose = () => form.reset();
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (busy) return;
+        const message = el('message');
+        const password = el('key').value;
+        if (mode === 'export' && password !== el('confirm').value) {
+            message.textContent = '两次密码不一致，请重新输入。';
+            return;
+        }
+        busy = true;
+        for (const field of form.elements) field.disabled = true;
+        message.textContent = '正在处理，请稍候…';
+        try {
+            const result = await api.invoke('pet-backup',mode,password);
+            if (result.ok) { dialog.close(); notice(result.message || '已恢复，正在重启。'); }
+            else message.textContent = result.canceled ? '已取消，原数据未更改。' : result.error;
+        } catch { message.textContent = '操作未完成，请重试。'; }
+        finally {
+            busy = false;
+            for (const field of form.elements) field.disabled = false;
+        }
+    };
+}
+bindBackup();

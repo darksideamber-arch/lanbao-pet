@@ -69,11 +69,20 @@ function render(entries) {
     }
 }
 
+const statusBar = document.getElementById('history-status');
+let statusTimer;
+function feedback(text) {
+    clearTimeout(statusTimer);
+    statusBar.hidden = false;
+    statusBar.textContent = text;
+    statusTimer = setTimeout(() => { statusBar.hidden = true; }, 3500);
+}
+
 async function load() {
     try {
         render(await api.invoke('chat-log-list'));
     } catch (error) {
-        console.error('读取聊天记录失败:', error);
+        feedback('读取聊天记录失败，请稍后刷新。');
     }
 }
 
@@ -84,8 +93,9 @@ els.clear.addEventListener('click', async () => {
     if (!ok) return;
     try {
         render(await api.invoke('chat-log-clear'));
+        feedback('已清空聊天记录，当前对话已保留。');
     } catch (error) {
-        console.error('清空聊天记录失败:', error);
+        feedback('清空失败，请检查文件权限。');
     }
 });
 

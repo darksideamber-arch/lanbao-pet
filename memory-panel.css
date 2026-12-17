@@ -1,0 +1,37 @@
+[hidden]{display:none!important}
+body{padding:20px 22px}
+h1{font-size:18px;margin:0 0 16px}
+.group{padding:12px 15px 6px;margin-bottom:20px}
+.row{padding:11px 0}
+.row-text{min-width:0}
+.tools{display:flex;align-items:center;gap:8px}
+.meta,.muted{color:var(--ink-2);font-size:12px}
+input[type=search],input[type=date],input[type=time],textarea{font:inherit;font-size:13px;color:inherit;background:var(--surface);border:1px solid var(--hairline);border-radius:8px;padding:7px 10px;min-width:0}
+.btn.primary{background:var(--accent);color:white}
+.danger,.error{color:#c53730}
+@media(prefers-color-scheme:dark){.danger,.error{color:#ff827c}#entries .date{color:#82bdff}}
+#pending:not([hidden]){display:block;margin:0 0 10px;color:var(--accent)}
+#entries .links{margin-top:8px;flex-wrap:wrap}
+dialog{max-height:92vh;overflow:auto}
+.tools{flex-wrap:wrap;margin:14px 0 10px}
+.tools input{flex:1;width:120px}
+.tools strong{font-size:16px;margin-right:auto}
+.entry{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;line-height:1.5}
+.meta{line-height:1.6;margin-top:4px}
+.date{color:#1670d4;font-size:12px;font-weight:550}
+.empty{text-align:center;padding:22px 0;font-size:14px;line-height:1.8}
+.empty img{width:78px;height:72px;object-fit:contain;display:block;margin:auto}
+dialog{background:var(--surface);color:inherit;border:none;border-radius:18px;box-shadow:0 14px 55px #0003;width:min(440px,95vw);padding:24px}
+dialog::backdrop{background:#10162850}
+dialog h2{margin:0 0 14px;font-size:18px}
+textarea{width:100%;resize:vertical}
+dialog .links{justify-content:flex-end;margin-top:12px}
+#feedback,.status{font-size:13px;background:var(--surface-2);padding:9px;border-radius:9px}
+.status{position:sticky;bottom:8px;box-shadow:0 3px 14px #0001;z-index:1}
+#entries .row-text{flex:1}
+#entries .row:first-child{border-top:0}
+#entries .row{gap:8px}
+#entries .btn{padding:5px 10px}
+#entries .danger{border-color:transparent;box-shadow:none;background:none}
+#entries .danger:hover{background:var(--hairline)}
+#entries .row-text{padding-right:6px}

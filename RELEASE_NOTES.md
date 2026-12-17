@@ -1,19 +1,52 @@
-## 快速开始
+## [下载蓝宝桌宠 2.6.5](https://darksideamber-arch.github.io/lanbao-pet/)
 
-**1. 下载**（选你电脑对应的）
-- macOS M 系列芯片：`lanbao-pet-2.6.2-arm64.dmg`
-- macOS Intel：`lanbao-pet-2.6.2-x64.dmg`
-- Windows：`lanbao-pet-2.6.2-x64-setup.exe`（安装版）或 `lanbao-pet-2.6.2-x64.exe`（绿色便携版）
+| 电脑 | 推荐下载 | 其他选择 |
+| --- | --- | --- |
+| Mac · Apple 芯片（M 系列） | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.dmg) | |
+| Mac · Intel | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.dmg) | |
+| Windows · Intel / AMD | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.exe) |
+| Windows · ARM | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.exe) |
 
-**2. 安装**
-- macOS：打开 dmg，把「蓝宝桌宠」拖进「应用程序」，双击打开。首次若提示「无法验证开发者」→ 右键蓝宝 → 打开
-- Windows：双击 exe 运行
+打开 DMG 并将蓝宝拖入「应用程序」，或在 Windows 上运行安装程序。首次使用将进入桌宠向导，API 和 AI 工具可稍后配置。升级前建议在「设置 → 工具」中备份，退出旧版后再安装。
 
-**3. 配置**（首次启动自动弹向导，跟着点就行）
-- 给它起名、选性格 → 认识右侧按钮 → 填 API Key（带「测试连接」按钮）→ 一键接入你的 AI 工具
-- 没有 Key？点「先不用，只当桌宠」，之后随时右键 →「设置…」→ 桌宠向导
+Mac 版仅本地签名，未经 Apple 公证。Windows 版未签名。系统可能提示无法验证开发者，请核对来源和 SHA256SUMS。自动更新使用的 ZIP、YML 和 blockmap 文件不需要手动下载。
 
-> 详细说明：App 内「右键蓝宝 →「设置…」→ 使用指南」，或 [docs/GUIDE.md](https://github.com/darksideamber-arch/lanbao-pet/blob/main/docs/GUIDE.md)
+## v2.6.5 更新内容
+
+- 性格和皮肤可以自由搭配，上传皮肤后也能保留喜欢的性格。
+- 「管理记忆」可查看待处理提醒，气泡消失后仍可推迟或完成。
+- 可以逐条允许蓝宝主动关心。旧记忆默认关闭，问候使用本地短句。
+- 更新清单覆盖两种架构。Mac 和 Windows 便携版通过通知前往下载页更新。
+
+## v2.6.4 更新内容
+
+- 「设置 → AI 干活状态」显示工具配置和最近一次实际通信，测试演示单独标识。旧版 Codex 配置可点「更新接入」补齐中断事件。
+- 迟到的工具结果不会让已中断或已结束的轮次重新开工。长时间没有上报时，工作牌会显示「暂无新进度」。
+- 重要日期提醒可选「10 分钟后提醒」或「已完成」。错过后 7 天内补提醒一次，年度事项按次处理。
+- 「设置 → 工具」可创建加密备份，迁移设置、记忆、聊天记录与皮肤。恢复前自动保留加密副本。
+- 向导和聊天使用同一套故障提示，区分余额、频率限制、模型、权限和网络故障。
+
+## v2.6.3 更新内容
+
+- 修复 Codex 提前报完成的问题。蓝宝会核对会话和轮次，忽略没有对应活动的结束消息。只要还有 Codex 任务在运行或等你确认，就不会播报「Codex 干完了」。
+
+- 在托盘和「设置…」→「工具」增加「找回蓝宝」。待命或手动勿扰时也能找回。
+- 聊天失败可点「重新发送」，保留新草稿。蓝宝窗口有焦点时按 Esc 可收起回复。
+- 精力限制在 0～100，睡醒后清理睡眠台词。新用户会先听到轻松的问候。
+- 试听遵循音量和静音设置。保存结果会显示在窗口内，部分更改可撤销。
+- 同步向导和指南中的皮肤、快捷键、工作牌、记忆及提醒说明。
+
+- 💾 **保存数据更稳了：不会因为「写到一半出事」把数据弄丢**
+  - 以前保存设置、记忆、聊天记录是直接覆盖原文件。蓝宝正好在保存的那一瞬间崩溃 / 被强杀，文件就只写了一半；下次启动读不出来，只能当成空的，再一保存数据就真没了
+  - 现在先写一个临时文件，写完整了再一步换成正式文件：正式文件随时都是完整的一份。写到一半失败时，原数据原样留着
+  - 一键接入时改 Codex / Claude Code / WorkBuddy 的配置文件也是同样的写法，不会把工具自己的配置写坏
+  - 只防「写到一半出事」；断电时最后几秒的保存不保证（和以前一样）
+- 🔑 **API Key 文件改成只有当前用户能读**：`config.local.json` 的权限从 644 收紧为 600，老版本留下的文件下次启动时自动改过来
+  - Linux 上以前同一台机器的别的账户读得到；macOS / Windows 上靠用户目录的权限本来就挡住了，这次是再加一道保险
+- 🛡️ **窗口加了导航守卫**：蓝宝的每个窗口只许显示自己的那一页，跳到外部网站、打开本机别的文件、新开窗口一律拦下
+  - 现在应用里没有任何链接出口，这是提前把口子堵上；以后要让聊天里的链接能点，会在这套守卫里显式放行
+- 🔧 内部：新增 `safe-write.js`（原子写 + 权限）和 `navigation-guard.js`（导航守卫）两个模块；`npm run check` 补上了漏掉的 `skins.js`
+- 验证包括自动化测试、Electron 交互测试和打包后的首次启动检查
 
 ## v2.6.2 更新内容
 

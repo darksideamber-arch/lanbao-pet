@@ -1,6 +1,8 @@
+import { syncPlayingVolume } from './sounds.mjs';
+import { speech } from './speech.mjs';
 // 渲染层用得到的设置（主进程 settings.js 的子集）。改设置统一走主进程，这里只是接收和缓存。
-import { state } from './state.mjs';
-import { isFormId, setLanbaoSkin } from './forms.mjs';
+import { state, getActiveForm } from './state.mjs';
+import { isFormId } from './forms.mjs';
 
 // 「性格」只在页面加载后的第一次设置里定初始形态。之后任何设置变化（音量、勿扰…）
 // 都不能把已经变过身的当前形态悄悄拨回 petForm。
@@ -13,6 +15,15 @@ export function applySettings(nextSettings) {
     // 手动勿扰或自动勿扰（全屏 / 游戏 / 锁屏）都会让渲染层进入“安静”状态
     state.settings.doNotDisturb = incoming.doNotDisturb === true || incoming.dndActive === true;
 
+    if (Number.isInteger(incoming.contextVersion)) state.contextVersion = incoming.contextVersion;
+    state.settings.scale = Number(incoming.scale) || 1;
+    state.settings.temporaryChat = incoming.temporaryChat === true;
+    state.settings.skipCoffee = incoming.skipCoffee === true;
+    state.settings.talkFrequency = incoming.talkFrequency || 'normal';
+    speech.configure(state.settings.talkFrequency);
+    const field = document.getElementById('pet-input');
+    if (field) field.placeholder = state.settings.temporaryChat ? '不保存记录' : getActiveForm().inputPlaceholder;
+    document.getElementById('temporary-label').hidden = !state.settings.temporaryChat;
     const petName = typeof incoming.petName === 'string' ? incoming.petName.trim() : '';
     if (petName) {
         state.settings.petName = petName.slice(0, 12);
@@ -29,7 +40,8 @@ export function applySettings(nextSettings) {
 
     // 皮肤工坊：自定义皮肤（主进程扫描 userData/skins/ 后传来各状态图片 URL）
     state.settings.skinId = typeof incoming.skinId === 'string' ? incoming.skinId : '';
-    setLanbaoSkin(incoming.skinStates || null);
+    state.settings.skinUrl = incoming.skinStates?.idle || '';
+    state.settings.skinStates = incoming.skinStates || null;
 
     // 提示音：开关、音量、每个类别选的音色
     state.settings.soundEnabled = incoming.soundEnabled !== false;
@@ -39,5 +51,6 @@ export function applySettings(nextSettings) {
         state.settings.soundPicks = { ...incoming.soundPicks };
     }
 
+    syncPlayingVolume();
     return { ...state.settings };
 }

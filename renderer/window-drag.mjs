@@ -13,16 +13,10 @@ const TAP_MAX_DURATION_MS = 400;
 let press = null;
 let tapHandler = () => {};
 
-function beginDrag(event) {
+function beginDrag() {
     state.isDragging = true;
     document.body.classList.add('dragging-window');
     motionLayer.classList.add('is-grabbed');
-
-    try {
-        petStage.setPointerCapture(event.pointerId);
-    } catch (_error) {
-        // 某些环境不支持指针捕获，忽略即可
-    }
 
     ipcRenderer.send('drag-start');
 }
@@ -40,6 +34,9 @@ function handlePointerDown(event) {
     if (event.button !== 0) return;
     if (event.target instanceof HTMLTextAreaElement) return;
 
+    if (press) handlePointerCancel();
+    // 按下即捕获，轻点移出头像后松手也能收到 pointerup。
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* 由窗口事件兜底 */ }
     press = {
         pointerId: event.pointerId,
         startX: event.screenX,
@@ -50,10 +47,10 @@ function handlePointerDown(event) {
 }
 
 function handlePointerMove(event) {
-    if (!press) return;
+    if (!press || press.pointerId !== event.pointerId) return;
 
     // 按键已经松开却没收到 pointerup（比如松在了别的应用上）：当场收尾，免得一直“粘”在光标上
-    if (press.dragged && event.buttons === 0) {
+    if ((event.buttons & 1) === 0) {
         endDrag();
         press = null;
         return;
@@ -61,7 +58,7 @@ function handlePointerMove(event) {
 
     if (!press.dragged && Math.hypot(event.screenX - press.startX, event.screenY - press.startY) >= TAP_MAX_DISTANCE_PX) {
         press.dragged = true;
-        beginDrag(event);
+        beginDrag();
     }
 }
 
@@ -78,7 +75,8 @@ function handlePointerUp(event) {
     press = null;
 }
 
-function handlePointerCancel() {
+function handlePointerCancel(event) {
+    if (event?.pointerId != null && event.pointerId !== press?.pointerId) return;
     endDrag();
     press = null;
 }
@@ -107,12 +105,11 @@ export function bindWindowDrag({ onPetTap } = {}) {
     const targets = [petStage, standbyAvatar].filter(Boolean);
     targets.forEach((el) => {
         el.addEventListener('pointerdown', handlePointerDown);
-        el.addEventListener('pointermove', handlePointerMove);
-        el.addEventListener('pointerup', handlePointerUp);
-        el.addEventListener('pointercancel', handlePointerCancel);
+        el.addEventListener('lostpointercapture', handlePointerCancel);
     });
-    window.addEventListener('blur', () => {
-        endDrag();
-        press = null;
-    });
+    window.addEventListener('pointermove', handlePointerMove, true);
+    window.addEventListener('pointerup', handlePointerUp, true);
+    window.addEventListener('pointercancel', handlePointerCancel, true);
+    window.addEventListener('blur', handlePointerCancel);
+    window.addEventListener('pagehide', handlePointerCancel);
 }

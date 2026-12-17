@@ -183,3 +183,18 @@ test('system prompt is built from the active form persona and falls back to the 
     assert.ok(personas.buildSystemPrompt(personas.getPersona('nope')).includes('蓝宝猫喵'));
     assert.ok(personas.buildSystemPrompt(null).includes('蓝宝猫喵'), '没有人设时退回默认形态');
 });
+
+test('固定内置或上传的皮肤时，变身只改变性格，缺图不会污染其他性格', async () => {
+    const { spritesFor, appearanceId, FORM_ORDER, getForm } = await forms;
+    const custom = { skinId:'测试', skinStates:{ idle:'a.gif', eat:'b.png' } };
+    for (const id of FORM_ORDER) {
+        const original = { ...getForm(id).sprites };
+        for (const skin of FORM_ORDER) {
+            assert.deepEqual(spritesFor(id, {skinId:'builtin:' + skin}), getForm(skin).sprites);
+        }
+        assert.equal(appearanceId(id, custom), 'custom');
+        assert.deepEqual(spritesFor(id,custom), {idle:'a.gif', serve:'a.gif', eat:'b.png', coffee:'a.gif', sleep:'a.gif'});
+        assert.deepEqual(spritesFor(id,{ skinId:'missing' }), original);
+        assert.deepEqual(spritesFor(id,{ skinId:'' }), original);
+    }
+});

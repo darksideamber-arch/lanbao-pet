@@ -10,6 +10,7 @@
   },
   "updater": {
     "availableTitle": "Update available",
+    "manualBody": "Lanbao {version} is available. Click to choose a download for your computer.",
     "availableBody": "Downloading Lanbao {version} in the background",
     "readyTitle": "Update ready",
     "readyBody": "Restart Lanbao to use the new version",

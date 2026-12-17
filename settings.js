@@ -4,6 +4,7 @@ const { loadJson, saveJson } = require('./storage');
 const { normalizeSoundPicks } = require('./sounds');
 
 const SETTINGS_FILE = 'settings.json';
+const SETUP_STEPS = Object.freeze(['welcome', 'play', 'sounds', 'settings', 'api', 'hooks']);
 
 // 窗口缩放：范围与可选档位
 const SCALE_MIN = 0.75;
@@ -25,6 +26,11 @@ const PET_FORM_IDS = Object.freeze(['lanbao', 'caishen', 'niuma', 'zhenhuan']);
 const DEFAULT_SOUND_PICKS = Object.freeze(normalizeSoundPicks(null));
 
 const DEFAULT_SETTINGS = Object.freeze({
+    temporaryChat: false,
+    autoMemory: true,
+    dateCare: true,
+    memoryCare: true,
+    talkFrequency: 'normal',
     scale: 1,
     openAtLogin: false,
     // 手动勿扰：开启后整个蓝宝隐藏，托盘图标带小月亮
@@ -56,7 +62,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     petForm: 'lanbao',
     // 皮肤工坊：userData/skins/<名字>/ 里的自定义皮肤；'' = 默认皮肤
     skinId: '',
-    // 桌宠向导是否已经走完（填了 Key、接入工具，或明确点了「稍后再说」）
+    // 只在首次向导中记录所在页。配置 API 或接入工具都不能替代最后的确认。
+    setupStep: 'welcome',
     setupCompleted: false
 });
 
@@ -124,6 +131,12 @@ function normalizeSettings(rawSettings) {
     const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
 
     return {
+        temporaryChat: normalizeBoolean(raw.temporaryChat, false),
+        autoMemory: normalizeBoolean(raw.autoMemory, true),
+        dateCare: normalizeBoolean(raw.dateCare, true),
+        memoryCare: normalizeBoolean(raw.memoryCare, true),
+        talkFrequency: ['off', 'rare', 'normal', 'often'].includes(raw.talkFrequency)
+            ? raw.talkFrequency : DEFAULT_SETTINGS.talkFrequency,
         scale: normalizeScale(raw.scale),
         openAtLogin: normalizeBoolean(raw.openAtLogin, DEFAULT_SETTINGS.openAtLogin),
         doNotDisturb: normalizeBoolean(raw.doNotDisturb, DEFAULT_SETTINGS.doNotDisturb),
@@ -143,6 +156,8 @@ function normalizeSettings(rawSettings) {
         petName: normalizePetName(raw.petName),
         petForm: normalizePetForm(raw.petForm),
         skinId: normalizeSkinId(raw.skinId),
+        setupStep: raw.setupCompleted !== true && SETUP_STEPS.includes(raw.setupStep)
+            ? raw.setupStep : DEFAULT_SETTINGS.setupStep,
         setupCompleted: normalizeBoolean(raw.setupCompleted, DEFAULT_SETTINGS.setupCompleted)
     };
 }
@@ -162,6 +177,7 @@ module.exports = {
     DEFAULT_SOUND_PICKS,
     IDLE_SLEEP_OPTIONS,
     PET_FORM_IDS,
+    isBuiltinSkin: id => typeof id === 'string' && id.startsWith('builtin:') && PET_FORM_IDS.includes(id.slice(8)),
     WATER_INTERVAL_OPTIONS,
     SIT_INTERVAL_OPTIONS,
     SCALE_MAX,
@@ -169,6 +185,7 @@ module.exports = {
     SCALE_OPTIONS,
     SCALE_STEP,
     SETTINGS_FILE,
+    SETUP_STEPS,
     loadSettings,
     normalizeSettings,
     saveSettings

@@ -28,7 +28,7 @@ const SKIN_README = `蓝宝皮肤工坊
 function findImage(dir, base) {
     for (const ext of SKIN_EXTS) {
         const file = path.join(dir, `${base}.${ext}`);
-        if (fs.existsSync(file)) return file;
+        if (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return file;
     }
     return '';
 }

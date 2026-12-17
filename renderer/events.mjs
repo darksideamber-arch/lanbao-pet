@@ -1,5 +1,6 @@
 import { ipcRenderer, petStage } from './dom.mjs';
 import {
+    isTyping, resetMemoryContext, dismissBubble, retryChat,
     clearChatHistory,
     copyLastReply,
     handleChatResponseChunk,
@@ -7,7 +8,7 @@ import {
     skipTypewriter
 } from './chat-actions.mjs';
 import {
-    autoTalk,
+    offerScheduledSpeech,
     checkOfficeTime,
     eatAction,
     handleHeartClick,
@@ -17,16 +18,15 @@ import {
     handlePetMouseLeave,
     handlePetTap,
     handlePetReminder,
-    startFishSystem,
     startSpiritLoop
 } from './pet-actions.mjs';
 import { applyPresence } from './presence.mjs';
-import { adoptFormSetting, cycleForm, startFormSwitcher } from './form-switcher.mjs';
+import { refreshAppearance, adoptFormSetting, cycleForm, startFormSwitcher } from './form-switcher.mjs';
 import { startIdleMotion } from './motion.mjs';
 import { applySettings } from './settings.mjs';
 import { getActiveForm, personalize, state } from './state.mjs';
 import { blurInitialInput, bindUiShellEvents } from './ui-shell-events.mjs';
-import { captureWindowBaseline, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
+import { canSpeakUnprompted, hideBubbleNow, captureWindowBaseline, syncWindowHeight, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
 import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
 import {
     applyWorkAnnouncement,
@@ -44,6 +44,22 @@ const CONTEXT_ACTION_CYCLE_FORM = 'cycle-form';
 const CONTEXT_ACTION_CLEAR_CHAT = 'clear-chat';
 
 function bindGlobalEvents() {
+    window.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.isComposing) return;
+        if (dismissBubble()) event.preventDefault();
+    }, true);
+    const closeButton = document.getElementById('bubble-dismiss-btn');
+    closeButton.addEventListener('mousedown', event => {
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    closeButton.addEventListener('click', dismissBubble);
+    const retryButton = document.getElementById('bubble-retry-btn');
+    retryButton.addEventListener('mousedown', event => {
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    retryButton.addEventListener('click', retryChat);
     document.body.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         ipcRenderer.send('open-context-menu');
@@ -83,6 +99,28 @@ function bindElementEvents() {
 
 // 主进程 → 渲染层
 function bindIpcEvents() {
+    ipcRenderer.on('memory-context-reset', resetMemoryContext);
+    ipcRenderer.on('memory-changed', data => { state.settings.skipCoffee = data.skipCoffee; });
+    const notice = document.getElementById('memory-notice');
+    let expiry;
+    ipcRenderer.on('memory-notice', ({ id, text }) => {
+        clearTimeout(expiry);
+        notice.hidden = false;
+        notice.textContent = text + ' · 撤销';
+        notice.onclick = async () => {
+            notice.onclick = null;
+            try {
+                const ok = await ipcRenderer.invoke('memory-undo', id);
+                notice.textContent = ok ? '已撤销' : '记忆已变化，无法撤销';
+            } catch {
+                notice.textContent = '撤销失败，请检查本地存储。';
+            }
+            notice.hidden = false;
+            clearTimeout(expiry);
+            expiry = setTimeout(() => { notice.hidden = true; }, 3000);
+        };
+        expiry = setTimeout(() => { notice.hidden = true; }, 30000);
+    });
     ipcRenderer.on('chat-response-chunk', handleChatResponseChunk);
     ipcRenderer.on('presence-changed', (presence) => {
         applyPresence(presence);
@@ -91,19 +129,23 @@ function bindIpcEvents() {
     });
     ipcRenderer.on('drag-motion', handleDragMotion);
     ipcRenderer.on('settings-changed', (payload) => {
+        const previousScale = state.settings.scale;
         const previousPetForm = state.settings.petForm;
-        const previousSkinId = state.settings.skinId;
+        const { skinId, skinUrl } = state.settings;
         applySettings(payload);
-        // 在设置窗口 / 向导里换了「性格」：把形态也切过去，别让说话味道和样子对不上
+        const actions = document.getElementById('care-actions');
+        if (!actions.hidden && (payload.temporaryChat || payload.dndActive ||
+            (actions.dataset.kind === 'followUp' ? !payload.memoryCare || payload.talkFrequency === 'off' : !payload.dateCare))) hideBubbleNow();
+        if (state.settings.scale !== previousScale) syncWindowHeight();
         if (state.settings.petForm !== previousPetForm) adoptFormSetting(state.settings.petForm);
-        // 换了皮肤：按新皮肤把当前形态的图重新贴一遍
-        if (state.settings.skinId !== previousSkinId) adoptFormSetting(state.currentForm);
+        else if (skinId !== state.settings.skinId || skinUrl !== state.settings.skinUrl) refreshAppearance();
     });
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));
     ipcRenderer.on('standby-changed', (on) => {
         state.standby = Boolean(on);
         document.body.classList.toggle('standby', Boolean(on));
+        if (!on) syncWindowHeight();
     });
     ipcRenderer.on('mouse-cursor', (cursor) => {
         if (!cursor || typeof cursor.x !== 'number' || typeof cursor.y !== 'number') return;
@@ -144,15 +186,76 @@ async function loadInitialState() {
 
 function startBackgroundLoops() {
     startSpiritLoop();
+    const actions = document.getElementById('care-actions');
+    actions.addEventListener('mousedown', event => event.stopPropagation());
+    let currentCare = null;
+    actions.onclick = async event => {
+        const action = event.target.dataset.care;
+        const item = currentCare;
+        if (!action || !item || actions.hidden) return;
+        currentCare = null;
+        try {
+            const ok = await ipcRenderer.invoke('care-action', item, action);
+            if (ok && action === 'manage') {
+                if (!actions.hidden && !currentCare) hideBubbleNow();
+                return;
+            }
+            if (!actions.hidden && !currentCare) showBubble(ok
+                ? (action === 'mute' ? '好，以后不再主动问这件事。' : action === 'snooze' ? '好，10 分钟后再提醒你。' : '已完成这次提醒。')
+                : '提醒已变化，请到管理记忆查看。', 3000, { source:'care' });
+        } catch {
+            if (!actions.hidden && !currentCare) {
+                currentCare = item;
+                showBubble('未能保存，请重试。', 30000, { source:'care', careActions:true });
+            }
+        }
+    };
+    const quietMoment = () => canSpeakUnprompted() && !isTyping();
+    // 先取到本地日期提醒，确认气泡仍空闲，再依次处理短时提醒或闲聊。
+    async function offerCare() {
+        if (state.checkingCare || !quietMoment()) return;
+        state.checkingCare = true;
+        try {
+            const item = await ipcRenderer.invoke('care-poll');
+            if (!quietMoment()) return;
+            if (item) {
+                currentCare = item;
+                const follow = item.kind === 'followUp';
+                actions.dataset.kind = item.kind || 'reminder';
+                const [first, second] = actions.querySelectorAll('button');
+                first.dataset.care = follow ? 'mute' : 'snooze';
+                first.textContent = follow ? '不再问这件事' : '10 分钟后提醒';
+                second.dataset.care = follow ? 'manage' : 'complete';
+                second.textContent = follow ? '查看记忆' : '已完成';
+                actions.inert = true;
+                showBubble(item.message, 30000, { source:'care', careActions:true });
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                if (actions.hidden || item !== currentCare) return;
+                let saved = false;
+                try {
+                    saved = await ipcRenderer.invoke('care-shown', item);
+                } finally {
+                    actions.inert = false;
+                    if (!saved && item === currentCare && !actions.hidden) hideBubbleNow();
+                }
+            } else {
+                offerScheduledSpeech();
+            }
+        } catch (error) { console.error('重要日期读取失败', error); }
+        finally { state.checkingCare = false; }
+    }
     setInterval(checkOfficeTime, 30000);
-    setInterval(autoTalk, 15000);
+    setTimeout(offerCare, 5500);
+    setInterval(offerCare, 15000);
 }
 
 function initializeStatefulUi() {
     updateLove(0);
     updateSpiritUI();
     checkOfficeTime();
-    showBubble(personalize(getActiveForm().lines.hello));
+    const { lines } = getActiveForm();
+    const firstChats = state.behaviorMemory.introCount < lines.intro.length;
+    showBubble(personalize((firstChats && lines.introHello) || lines.hello), 5000);
 }
 
 export async function initializeRenderer() {
@@ -167,6 +270,5 @@ export async function initializeRenderer() {
     startIdleMotion();
     startBackgroundLoops();
     initializeStatefulUi();
-    startFishSystem();
     blurInitialInput();
 }

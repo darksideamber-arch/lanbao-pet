@@ -1,0 +1,30 @@
+.skin-buttons { gap: 6px; flex-wrap:wrap }
+.skin-buttons .btn { flex:1; white-space:nowrap; padding-inline:8px }
+.skin-buttons .primary,#workshop .primary { background:#086ed8;color:white }
+#workshop { border:none;border-radius:18px;background:var(--surface);color:var(--ink-1);width:min(470px,94vw);max-height:94vh;overflow:auto;padding:18px 20px;box-shadow:0 14px 60px #0003;font-size:13px }
+#workshop::backdrop { background:#10152055 }
+#workshop header,#workshop footer,#workshop .tools,#workshop .item,#slots,#adjust {display:flex;align-items:center;gap:7px}
+#workshop header {justify-content:space-between;margin-bottom:14px}
+#workshop h2 {margin:0;font-size:17px}
+#workshop footer {justify-content:flex-end;border-top:1px solid var(--hairline);padding-top:12px}
+#workshop label {display:flex;align-items:center;gap:8px}
+#skin-name {background:var(--surface-2);color:inherit;border:1px solid var(--hairline);padding:7px 10px;border-radius:8px;flex:1;min-width:0}
+#skin-drop {width:100%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);border:1px dashed var(--hairline);margin:12px 0 6px;padding:6px;border-radius:12px;cursor:pointer;font-size:12px}
+#skin-drop:hover,#skin-drop.over {border-color:var(--accent)}
+#skin-drop canvas {width:clamp(100px,24vh,200px);aspect-ratio:1;background:repeating-conic-gradient(#8882 0% 25%,transparent 0% 50%) 0 0/22px 22px;margin:4px 0 8px}
+#slots {margin:12px 0 7px}
+#slots button {flex:1;padding:5px 1px}
+#slots img {display:block;width:36px;height:36px;object-fit:contain;margin:0 auto 4px}
+#slots [aria-pressed=true] {border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#adjust {border:none;padding:6px 0;margin:0;justify-content:space-between}
+#adjust label {min-width:0;flex:1;flex-direction:column;gap:1px;color:var(--ink-2);font-size:12px}
+#adjust input {width:94%;accent-color:var(--accent)}
+#workshop .tools {margin:6px 0}
+#workshop .item {padding:10px 0;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+#gallery .item img {width:58px;height:58px;object-fit:contain}
+#gallery .item span {flex:1;overflow-wrap:anywhere;min-width:60px}
+#gallery .item button {padding:5px 7px}
+#gallery .remove,#skin-result.error {color:#df4343}
+#skin-result:not(:empty) {margin-top:10px;font-size:12px}
+#gallery>.btn {margin-top:16px}
+#workshop button:disabled {opacity:.45;cursor:default}

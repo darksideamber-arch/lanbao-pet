@@ -17,6 +17,7 @@ const ACTIONS = Object.freeze({
     openConfig: 'open-config',
     openSetup: 'open-setup',
     openGuide: 'open-guide',
+    findPet: 'find-pet',
     openSettings: 'open-settings',
     openChatLog: 'open-chat-log',
     checkUpdates: 'check-updates',
@@ -40,12 +41,13 @@ function modeItems(settings, { standby = false } = {}) {
     ];
 }
 
-// 菜单栏托盘：模式单选 + 设置 + 退出
+// 菜单栏托盘：模式单选、找回蓝宝、设置、退出
 // 其它设置都收进「设置…」窗口，托盘不再摊开一大串
 function buildTrayTemplate(settings, { standby = false } = {}) {
     return [
         ...modeItems(settings, { standby }),
         { type: 'separator' },
+        { label: '找回蓝宝', action: ACTIONS.findPet },
         { label: '设置…', action: ACTIONS.openSettings },
         { type: 'separator' },
         { label: '退出蓝宝', action: ACTIONS.quit }

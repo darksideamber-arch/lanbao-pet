@@ -19,7 +19,7 @@ test('preload 暴露了桌宠向导的 IPC 通道', () => {
     const src = read('preload.js');
     for (const channel of ['setup-get-state', 'setup-get-sounds', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',
-                           'setup-finish']) {
+                           'setup-step', 'setup-finish']) {
         assert.ok(src.includes(`'${channel}'`), `缺少通道 ${channel}`);
     }
 });
@@ -28,11 +28,13 @@ test('主进程注册了桌宠向导的 handler 和首次自动弹出', () => {
     const src = read('main.js');
     for (const channel of ['setup-get-state', 'setup-get-sounds', 'setup-save-config', 'setup-save-profile',
                            'setup-test-connection', 'setup-detect-tools', 'setup-install-tool',
-                           'setup-finish']) {
+                           'setup-step', 'setup-finish']) {
         assert.ok(src.includes(`ipcMain.handle('${channel}'`), `缺少 handler ${channel}`);
     }
     assert.ok(src.includes('function openSetupWindow()'), '要有打开向导的函数');
-    assert.ok(src.includes('!settings.setupCompleted && !isApiConfigured()'), '首次运行要自动弹出');
+    const startup = src.slice(src.indexOf('function startApp()'), src.indexOf('function startPet()'));
+    assert.doesNotMatch(startup, /isApiConfigured|createWindow\(/, '不能凭 API 配置跳过向导或提前创建桌宠');
+    assert.match(startup, /if \(!settings\.setupCompleted\)\s*\{\s*openSetupWindow\(\);\s*return;\s*\}\s*startPet\(\);/);
 });
 
 test('设置窗口里有「桌宠向导」入口，主进程处理 openSetup', () => {
@@ -228,4 +230,65 @@ test('向导不能「先不用，只当桌宠」跳过', () => {
     assert.ok(!html.includes('btn-skip'), '跳过按钮要删掉');
     assert.ok(!html.includes('先不用，只当桌宠'), '不能再有跳过的文案');
     assert.ok(!js.includes('btn-skip'), '跳过按钮的监听也要删掉');
+});
+
+test('向导中途关闭能恢复当前页，已完成或无效进度回到首页', t => {
+    const { saveSettings, loadSettings, SETUP_STEPS } = require('../settings');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'lanbao-setup-'));
+    const old = process.env.LANBAO_DATA_DIR;
+    process.env.LANBAO_DATA_DIR = dir;
+    t.after(() => {
+        if (old === undefined) delete process.env.LANBAO_DATA_DIR;
+        else process.env.LANBAO_DATA_DIR = old;
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    assert.equal(loadSettings().setupStep, 'welcome');
+    assert.deepEqual(SETUP_STEPS, ['welcome', 'play', 'sounds', 'settings', 'api', 'hooks']);
+    for (const setupStep of SETUP_STEPS) {
+        saveSettings({ setupStep });
+        assert.equal(loadSettings().setupStep, setupStep);
+        assert.equal(loadSettings().setupCompleted, false);
+    }
+    assert.equal(saveSettings({ setupStep: 'invalid' }).setupStep, 'welcome');
+    saveSettings({ setupStep: 'hooks', petName: '小米' });
+    saveSettings({ setupCompleted: true });
+    const saved = loadSettings();
+    assert.equal(saved.setupCompleted, true);
+    assert.equal(saved.setupStep, 'welcome');
+    assert.equal(saved.petName, '小米');
+});
+
+test('向导必须逐页前进，只有本窗口的最后一步能启动桌宠，保存失败可重试', () => {
+    // 使用实际 IPC 处理函数，在内存中替代 Electron 窗口和落盘操作。
+    const { normalizeSettings, SETUP_STEPS } = require('../settings');
+    const handlers = new Map();
+    const state = {
+        ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+        settings: normalizeSettings({}),
+        setupWin: { webContents: {} },
+        SETUP_STEPS,
+        saveSettings(patch) { return normalizeSettings({ ...state.settings, ...patch }); },
+        startPet() { state.starts++; },
+        starts: 0
+    };
+    const src = read('main.js');
+    const register = src.slice(src.indexOf('function registerSetupIpc()'), src.indexOf('function focusWorkTool('));
+    require('node:vm').runInNewContext(register + '\nregisterSetupIpc();', state);
+    const event = { sender: state.setupWin.webContents };
+    const step = handlers.get('setup-step');
+    const finish = handlers.get('setup-finish');
+    assert.throws(() => step(event, 'hooks'));
+    assert.throws(() => finish(event));
+    for (const page of SETUP_STEPS.slice(1)) step(event, page);
+    assert.throws(() => finish({ sender: {} }));
+    const save = state.saveSettings;
+    state.saveSettings = () => { throw Error('write failed'); };
+    assert.throws(() => finish(event), /write failed/);
+    assert.equal(state.starts, 0);
+    assert.equal(state.settings.setupCompleted, false);
+    state.saveSettings = save;
+    finish(event);
+    finish(event);
+    assert.equal(state.settings.setupCompleted, true);
+    assert.equal(state.starts, 1);
 });

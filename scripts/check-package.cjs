@@ -1,0 +1,21 @@
+const asar = require('@electron/asar');
+const fs = require('node:fs');
+const path = require('node:path');
+const { build, version } = require('../package.json');
+
+const file = process.argv[2];
+const entries = asar.listPackage(file).map(n=>n.replaceAll('\\','/').replace(/^\//,''));
+const denied = /(^|\/)(config\.local\.json|\.env(\..*)?|settings\.json|memory\.json|chat-history\.json|workStatus\.json|.*\.(pem|bak|lanbao|key|p12|log)|skins|Backups)(\/|$)/i;
+const privateFiles = entries.filter(n=>denied.test(n));
+if (privateFiles.length) throw Error('包含私有文件 '+privateFiles.join(', '));
+const root = path.join(__dirname,'..');
+const pkg = JSON.parse(asar.extractFile(file,'package.json'));
+if (pkg.version !== version) throw Error('应用版本不匹配');
+for (const name of build.files) {
+    if (name.includes('*') || name === 'package.json') continue;
+    if (!asar.extractFile(file,name).equals(fs.readFileSync(path.join(root,name)))) throw Error('打包版本与源码不一致 '+name);
+}
+for (const name of fs.readdirSync(path.join(file,'..','hooks'))) {
+    if (!['lanbao-hook.sh','lanbao-run.sh'].includes(name)) throw Error('额外的 hooks 文件 '+name);
+}
+console.log('Checked package',version,entries.length,'entries');

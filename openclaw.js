@@ -86,12 +86,21 @@ function formatOpenClawTargetLabel(openclawConfig) {
         : openclawConfig.target;
 }
 
-async function fetchWithResponseTimeout(url, init, timeoutMs) {
+async function fetchWithResponseTimeout(url, init, timeoutMs, consume = res => res, idleMs = 0) {
     const controller = new AbortController();
     const mergedInit = { ...init, signal: controller.signal };
     const upstreamSignal = init?.signal;
     let timedOut = false;
     let timeoutId = null;
+    let idleTimer;
+    function resetIdleTimeout() {
+        if (idleMs <= 0) return;
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, idleMs);
+    }
     const handleUpstreamAbort = () => controller.abort();
 
     if (upstreamSignal) {
@@ -110,16 +119,19 @@ async function fetchWithResponseTimeout(url, init, timeoutMs) {
     }
 
     try {
-        return await fetch(url, mergedInit);
+        const response = await fetch(url, mergedInit);
+        // 必须 await 到正文消费完，才能在 finally 释放超时和上游取消监听。
+        return await consume(response, resetIdleTimeout);
     } catch (error) {
         if (timedOut) {
-            const timeoutError = new Error(`OpenClaw 请求超时（${timeoutMs}ms）`);
+            const timeoutError = new Error(`OpenClaw 请求超时`);
             timeoutError.name = 'TimeoutError';
             throw timeoutError;
         }
 
         throw error;
     } finally {
+        clearTimeout(idleTimer);
         if (timeoutId) {
             clearTimeout(timeoutId);
         }
@@ -286,16 +298,51 @@ function buildOpenClawChatRequest(openclawConfig, messages, options = {}) {
     };
 }
 
-// 聊天失败到底属于哪一类：未配置 / 鉴权失败 / 超时 / 网络（其余都算网络）
+// 供应商的错误正文可能含密钥或请求片段。只保留本地分类，不把正文传给渲染层或日志。
+const API_HINTS = {
+    notConfigured: '还没有配置接口。请到设置 → 工具 → 桌宠向导填写地址、Key 和模型。',
+    authFailed: '接口拒绝了验证。请检查 Key 是否正确、已过期或缺少权限。',
+    balance: '额度已用完或余额不足，请检查服务商的余额和使用限额。',
+    rateLimit: '请求过于频繁，请稍等一会儿再试。',
+    model: '模型不可用。请检查模型名称以及账号是否有访问权限。',
+    endpoint: '找不到对话接口，请检查 API 地址和路径。',
+    permission: '没有访问权限，请检查账号、地区限制和接口授权。',
+    timeout: '请求超时，请检查网络或稍后重试。',
+    tooLong: '对话太长了，请缩短内容或开始新对话。',
+    invalid: '接口未返回有效回复，请检查地址、模型和兼容性。',
+    service: '模型服务暂时不可用，请稍后重试。',
+    network: '无法连接接口，请检查网络、代理和 API 地址。'
+};
+
 function classifyChatError(error) {
     if (!error || typeof error !== 'object') return 'network';
+    if (Object.hasOwn(API_HINTS, error.kind)) return error.kind;
     if (error.code === 'not-configured') return 'notConfigured';
     if (error.name === 'TimeoutError') return 'timeout';
-
     const status = Number(error.status);
-    if (status === 401 || status === 403) return 'authFailed';
-
+    const hint = [error.code, error.type, error.message].filter(v => typeof v === 'string').join(' ').slice(0, 4096);
+    if (status === 401 || /invalid.api.key|authentication_error|key.*(?:失效|无效)/i.test(hint)) return 'authFailed';
+    if (status === 402 || /insufficient[_ -](quota|balance|credit)|balance.*insufficient|billing_hard_limit|credit balance|exceeded your current quota|余额不足|额度不足|额度已用完|欠费/i.test(hint)) return 'balance';
+    if (/model[_ -](?:not[_ -]found|unavailable|not[_ -]supported|does not exist)|(?:model|模型).{0,120}(?:not exist|not available|no access|do not have access|不存在|不可用|未开通)|unknown model|invalid.model/i.test(hint)) return 'model';
+    if (status === 429 || /rate[_ -]limit|too many requests|限流/i.test(hint)) return 'rateLimit';
+    if (status === 403) return /forbidden|permission|region|地区|无权/i.test(hint) ? 'permission' : 'authFailed';
+    if (status === 404 || status === 405) return 'endpoint';
+    if (status === 408 || status === 504) return 'timeout';
+    if (status === 413 || /context_length_exceeded|maximum context length|上下文过长/i.test(hint)) return 'tooLong';
+    if (status >= 500 || /overloaded|server_error/i.test(hint)) return 'service';
+    if (status >= 400 || error.name === 'SyntaxError') return 'invalid';
     return 'network';
+}
+
+function apiFailure(status, payload) {
+    if (typeof payload === 'string') payload = parseJsonSafely(payload) ?? payload;
+    const body = payload?.error ?? payload;
+    const code = body?.code;
+    const kind = classifyChatError({
+        status: Number(status) >= 400 ? status : Number(body?.status || code) || 400,
+        code, type: body?.type, message: typeof body === 'string' ? body : body?.message
+    });
+    return Object.assign(new Error(API_HINTS[kind]), { status, kind });
 }
 
 module.exports = {
@@ -303,7 +350,7 @@ module.exports = {
     DEFAULT_OPENCLAW_TARGET,
     assertOpenClawConfig,
     buildOpenClawChatRequest,
-    classifyChatError,
+    classifyChatError, apiFailure, API_HINTS,
     buildOpenClawHeaders,
     buildOpenClawPayload,
     extractAssistantText,

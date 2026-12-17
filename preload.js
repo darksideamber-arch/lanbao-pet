@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const sendChannels = new Set([
     'set-ignore-mouse-events',
     'set-window-height',
+    'read-reply', 'cancel-chat',
     'drag-start',
     'drag-end',
     'focus-input',
@@ -18,6 +19,7 @@ const invokeChannels = new Set([
     'get-response',
     'get-settings',
     'get-work-status',
+    'memory-options', 'memory-edit', 'memory-undo', 'memory-erase', 'care-poll', 'care-shown',
     'list-memories',
     'delete-memory-by-id',
     'toggle-memory-pin',
@@ -29,18 +31,22 @@ const invokeChannels = new Set([
     'setup-test-connection',
     'setup-detect-tools',
     'setup-install-tool',
+    'setup-step',
     'setup-finish',
     'setup-open-guide',
     // 设置窗口 / 聊天记录
+    'tool-connections', 'pet-backup', 'care-action',
     'settings-window-state',
     'settings-window-set',
     'settings-window-action',
     'chat-log-list',
     'chat-log-clear',
+    'skin-workshop',
     'open-skins-folder'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([
+    'reader-text', 'memory-context-reset', 'memory-changed', 'memory-reveal', 'memory-notice',
     'chat-response-chunk',
     'presence-changed',
     'settings-changed',

@@ -38,7 +38,10 @@ export const FORMS = {
             sleep: sprite('pet_sleep.webp')
         },
         lines: {
+            introHello: '蓝宝来啦，今天也陪着你喵～',
             hello: '蓝宝上线喵～有事说事，没事一起摸鱼。',
+            introHover: '我在这儿，想聊什么都可以喵。',
+            intro: ['给我挪个喜欢的位置吧，按住我就能拖动喵。', '忙你的吧，蓝宝在旁边陪你。', '今天有什么开心的小事吗？我想听喵～'],
             // 人离开一段时间后回来时的问好
             back: [
                 '你回来啦喵～蓝宝一直在这儿等着。',
@@ -208,6 +211,8 @@ export const FORMS = {
             sleep: sprite('pet_caishen.webp')
         },
         lines: {
+            introHover: '见面有喜，今天也给你送好运！',
+            intro: ['按住我就能挪个位置，哪里顺眼哪里就是财位。', '祝你今天办的事，件件都有好消息。', '忙完手上这件事，记得犒劳一下自己。'],
             hello: '财神爷驾到！今天也要财气满满喵～',
             back: [
                 '财神爷掐指一算，就知道你这时候回来喵！',
@@ -358,7 +363,10 @@ export const FORMS = {
             sleep: sprite('horse_sleep.webp')
         },
         lines: {
+            introHello: '搭子到位，今天咱俩一起开工。',
             hello: '又上班了？老熟人',
+            introHover: '我在工位上，需要搭把手尽管说。',
+            intro: ['按住我就能换工位，今天坐你旁边。', '先挑最容易的一件做，慢慢来。', '今天完成的小事也值得记一笔。'],
             back: [
                 '回来了？工位还热着，继续吧。',
                 '你也回来了，那就凑合着干。'
@@ -515,6 +523,8 @@ export const FORMS = {
             sleep: sprite('pet_zhenhuan.webp')
         },
         lines: {
+            introHover: '皇上有话，臣妾听着呢。',
+            intro: ['皇上按住臣妾，便可择个清静的地方落座。', '今日诸事，愿皇上皆能如意。', '忙里偷闲，一盏清茶也是极好的。'],
             hello: '臣妾参见皇上，今天也要保重龙体喵。',
             back: [
                 '皇上可算回来了，臣妾一直在这儿候着喵。',
@@ -651,22 +661,17 @@ export const FORMS = {
     }
 };
 
-// 皮肤工坊：记住蓝宝的默认精灵，让自定义皮肤接管（也能恢复默认）
-const LANBAO_DEFAULT_SPRITES = Object.freeze({ ...FORMS.lanbao.sprites });
+// 空值保留旧版的跟随行为。固定皮肤只决定贴图，不修改性格模板。
+export function appearanceId(formId, { skinId, skinStates } = {}) {
+    if (skinId?.startsWith('builtin:') && isFormId(skinId.slice(8))) return skinId.slice(8);
+    return skinId && skinStates?.idle ? 'custom' : getForm(formId).id;
+}
 
-export function setLanbaoSkin(states) {
-    if (!states || typeof states !== 'object') {
-        FORMS.lanbao.sprites = { ...LANBAO_DEFAULT_SPRITES };
-        return;
-    }
-    const idle = states.idle || LANBAO_DEFAULT_SPRITES.idle;
-    FORMS.lanbao.sprites = {
-        idle,
-        serve: states.serve || idle,
-        coffee: states.coffee || idle,
-        eat: states.eat || idle,
-        sleep: states.sleep || idle
-    };
+export function spritesFor(formId, settings = {}) {
+    const id = appearanceId(formId, settings);
+    if (id !== 'custom') return getForm(id).sprites;
+    const { skinStates } = settings;
+    return Object.fromEntries(SPRITE_STATES.map(key => [key, skinStates[key] || skinStates.idle]));
 }
 
 export function isFormId(value) {

@@ -764,7 +764,7 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
     line-height: 1.4;
 }
 
-/* 超过 5 行：底部渐隐 + 「展开」按钮，不再用滚动条 */
+/* 超过 5 行时先折叠。展开后的正文可在气泡内滚动。 */
 #bubble-content-wrap {
     height: auto;
     overflow: hidden;
@@ -777,7 +777,8 @@ body[data-presence="active"] .work-badge[data-state="waiting"]::after {
 }
 
 #assistant-bubble-card.is-expanded #bubble-content-wrap {
-    max-height: none;
+    max-height: var(--reading-height, 220px);
+    overflow-y: auto;
     -webkit-mask-image: none;
     mask-image: none;
 }
@@ -994,6 +995,11 @@ body.dragging-window .pet-stage {
     pointer-events:none;
 }
 
+#temporary-label {
+    position:absolute; top:50%; left:10px; transform:translateY(-50%);
+    color:var(--accent); font-size:11px; font-weight:600; pointer-events:none;
+}
+#temporary-label:not([hidden]) + #pet-input { padding-left:62px; }
         #pet-input {
     -webkit-backdrop-filter: var(--material-blur);
     backdrop-filter: var(--material-blur);
@@ -1081,6 +1087,9 @@ body.dragging-window .pet-stage {
     border-top: 1px solid var(--hairline);
 }
 
+#bubble-retry-btn { display:none; color:var(--accent); font-weight:600; }
+#assistant-bubble-card.can-retry #bubble-retry-btn { display:block; margin-right:auto; }
+#assistant-bubble-card.can-retry .bubble-actions,
 #assistant-bubble-card.is-chat:not(.is-thinking):hover .bubble-actions {
     display: flex;
 }
@@ -1211,7 +1220,19 @@ body.standby #standby-avatar {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-2px); }
 }
-    </style>
+    #care-actions:not([hidden]) { display:flex; justify-content:space-between; gap:6px; margin-top:8px; }
+    #care-actions button { font-size:12px; padding:5px 8px; }
+    #care-actions button:last-child { background:#0769db; color:white; }
+    #memory-notice { border:none; background:transparent; color:#1462b5; font:12px -apple-system,sans-serif; cursor:pointer; padding:4px; }
+
+#user-bubble-content-wrap { max-height: 60px; overflow-y:auto; overflow-wrap:anywhere; }
+#assistant-bubble-card.is-clamped .bubble-expand,
+#assistant-bubble-card.is-expanded .bubble-expand { display:inline-block; width:auto; margin-right:12px; }
+#chat-bubble-container { max-height: var(--chat-limit, 450px); overflow-y:auto; }
+#chat-bubble-container > .chat-bubble-card { flex-shrink:0; }
+#bubble-content-wrap, #user-bubble-content-wrap, #chat-bubble-container { user-select:text; -webkit-user-select:text; }
+#assistant-bubble-card.is-expanded #bubble-content-wrap {overscroll-behavior:contain}
+</style>
 </head>
 <body data-form="lanbao" data-presence="active" data-thinking="false">
 
@@ -1238,10 +1259,18 @@ body.standby #standby-avatar {
                     <div id="bubble-content-wrap">
                         <div id="bubble-content"></div>
                     </div>
+                    <div id="care-actions" hidden>
+                        <button type="button" class="bubble-action-btn" data-care="snooze">10 分钟后提醒</button>
+                        <button type="button" class="bubble-action-btn" data-care="complete">已完成</button>
+                    </div>
+                    <button id="memory-notice" hidden></button>
+                    <button class="bubble-expand" id="read-reply" type="button">独立阅读</button>
                     <button class="bubble-expand" id="bubble-expand" type="button">展开全文</button>
                     <div class="bubble-actions" id="bubble-actions">
+                        <button class="bubble-action-btn" id="bubble-retry-btn" type="button">重新发送</button>
                         <button class="bubble-action-btn" id="bubble-copy-btn" title="复制回复全文">复制</button>
                         <button class="bubble-action-btn" id="bubble-clear-btn" title="清空当前对话上下文">新对话</button>
+                        <button class="bubble-action-btn" id="bubble-dismiss-btn" title="收起气泡 (Esc)">收起</button>
                     </div>
                 </div>
             </div>
@@ -1256,6 +1285,7 @@ body.standby #standby-avatar {
                 </div>
             </div>
             <div class="input-box-wrap ui-element">
+                <span id="temporary-label" hidden>临时聊天</span>
                 <textarea id="pet-input" rows="1" placeholder="来聊个五毛钱的天吧～"></textarea>
             </div>
         </div>

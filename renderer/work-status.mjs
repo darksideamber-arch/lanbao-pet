@@ -28,13 +28,15 @@ import {
 } from './dom.mjs';
 import { playMotion } from './motion.mjs';
 import { getActiveForm, state } from './state.mjs';
-import { showBubble, syncWindowHeight } from './ui.mjs';
+import { hideBubbleNow, showBubble, syncWindowHeight } from './ui.mjs';
 import {
     WORK_BUBBLE_MS,
+    QUIET_WARN_MS,
     WORK_KINDS,
     buildWorkLine,
     canAnnounceWork,
     leadWorkJob,
+    isCurrentCompletion,
     latestWorkResult,
     nextWorkAnnouncement,
     workBadgeAgents,
@@ -47,8 +49,6 @@ import { workMotionName } from './idle-motion.mjs';
 
 // 气泡里别的话说了多久之内不被干活播报打断
 const BUBBLE_GRACE_MS = 6000;
-// 蓝宝自己的回复是你问出来的，多留一会儿再让位
-const REPLY_GRACE_MS = 15000;
 // 现在不方便开口时，每隔这么久再看一次。人不在电脑前或开了勿扰时，这些状态一停就是好一阵，不用盯得那么紧
 const RETRY_MS = 1000;
 const RETRY_WHEN_AWAY_MS = 5000;
@@ -61,6 +61,7 @@ const ELAPSED_REFRESH_MS = 1000;
 let latest = null;
 // 攒下来还没说的播报（种类见 work-lines.mjs 的 WORK_KINDS）
 const pending = new Set();
+let pendingCompletion = null;
 // 你刚回到电脑前：下一句先用“你不在的时候……”的说法
 let justReturned = false;
 let retryTimer = null;
@@ -102,13 +103,14 @@ function isBubbleBusy(now) {
     if (bubble.dataset.locked === 'true') return true;
 
     const age = now - state.bubbleShownAt;
-    if (state.bubbleSource === 'chat') return age < REPLY_GRACE_MS;
+    if (['care', 'chat', 'reminder'].includes(state.bubbleSource)) return true;
     // 上一句干活播报还没到它自己的停留时间
     if (lastBubble.kind && now - lastBubble.at < WORK_BUBBLE_MS[lastBubble.kind]) return true;
     return age < BUBBLE_GRACE_MS;
 }
 
 function canSpeak(now) {
+    if (state.standby || snoozedKeys || state.checkingCare) return false;
     return canAnnounceWork({
         presence: state.presence,
         doNotDisturb: state.settings.doNotDisturb,
@@ -146,6 +148,10 @@ function flushWorkAnnouncements(now = Date.now()) {
         return false;
     }
 
+    if (pending.has('done') && !isCurrentCompletion(latest, pendingCompletion)) {
+        pending.delete('done');
+        pendingCompletion = null;
+    }
     const pick = nextWorkAnnouncement(pending, latest, { returned: justReturned });
     if (!pick) {
         // 攒下的播报已经对不上任何一件活（比如那一轮被手动打断、或者早就结束了）：全部作废
@@ -164,7 +170,7 @@ function flushWorkAnnouncements(now = Date.now()) {
 
     const line = buildWorkLine(getActiveForm(), pick.kind, latest, { now });
     if (line) {
-        lastBubble = { at: now, kind: pick.kind };
+        lastBubble = { at: now, kind: pick.kind, completion: pick.drop.includes('done') ? pendingCompletion : null };
         showBubble(line, WORK_BUBBLE_MS[pick.kind], { source: 'work' });
     }
     const motion = workMotionName(pick.kind);
@@ -261,6 +267,10 @@ function renderWorkBadge(now = Date.now()) {
     }
 
     const listItems = workBadgeJobList(latest, now);
+    const lead = leadWorkJob(latest);
+    if (lead?.state === 'working' && now - lead.updatedAt >= QUIET_WARN_MS) {
+        model.status = '暂无新进度';
+    }
     // 两个以上平台同时干活时，工作牌分栏显示：每个平台一栏
     const isMulti = listItems.length > 0;
     const listSig = listItems
@@ -405,6 +415,10 @@ function pulseWorkBadge() {
 // 主进程送来最新的干活状态
 export function applyWorkStatus(snapshot) {
     latest = snapshot && typeof snapshot === 'object' ? snapshot : null;
+    if (lastBubble.completion && !isCurrentCompletion(latest, lastBubble.completion)) {
+        if (state.bubbleSource === 'work') hideBubbleNow();
+        lastBubble = { at: 0, kind: '' };
+    }
     renderWorkBadge();
     pulseWorkBadge();
     // 状态变了，攒着的播报可能现在说得上了（比如那件活已经结束，不用再等它）
@@ -424,7 +438,12 @@ const WORK_SOUND_KINDS = Object.freeze({
 // 否则在打字、气泡没收起这些情况下，声音会被推迟好几秒，跟进度对不上。
 export function applyWorkAnnouncement(announcement) {
     const kind = announcement && typeof announcement === 'object' ? announcement.kind : null;
-    if (!WORK_KINDS.includes(kind)) return;
+    if (!WORK_KINDS.includes(kind) || snoozedKeys || !workDisplayEnabled) return;
+
+    if (kind === 'done') {
+        if (!isCurrentCompletion(latest, announcement.job)) return;
+        pendingCompletion = announcement.job;
+    }
 
     if (state.presence === 'active') {
         // 「开工」音效按 job 分别防抖：两个 AI 同时开工，各自的开工音都能响
@@ -448,19 +467,22 @@ export function notePresenceForWork(presence) {
 // 轻点蓝宝时汇报进度；关闭展示或没有活时返回空字符串，由调用方照常说撒娇的话
 export function workTapLine(now = Date.now()) {
     if (!workDisplayEnabled || !latest || !workBadgeModel(latest, now)) return '';
+    const completion = !leadWorkJob(latest) ? latestWorkResult(latest) : null;
+    lastBubble = { at: now, kind: 'tap', completion: completion?.state === 'done' ? completion : null };
     return buildWorkLine(getActiveForm(), 'tap', latest, { now });
 }
 
 function announceCurrentWork(now = Date.now()) {
-    if (state.isSleeping) return;
+    if (state.isSleeping || state.isThinking || isTyping() ||
+        (['chat','care'].includes(state.bubbleSource) && isBubbleBusy(now))) return;
 
     const hasVisibleWork = Boolean(latest && workBadgeModel(latest, now));
     const kind = hasVisibleWork ? 'tap' : 'idle';
-    const line = buildWorkLine(getActiveForm(), kind, latest, { now });
+    const line = hasVisibleWork ? workTapLine(now) : buildWorkLine(getActiveForm(), kind, latest, { now });
     if (line) {
         pending.clear();
         justReturned = false;
-        lastBubble = { at: now, kind };
+        if (!hasVisibleWork) lastBubble = { at: now, kind };
         showBubble(line, WORK_BUBBLE_MS[kind], { source: 'work' });
     }
 }
@@ -471,6 +493,7 @@ function setWorkDisplayEnabled(enabled, now = Date.now()) {
     syncWorkDisplayButton();
 
     if (!workDisplayEnabled) {
+        pending.clear();
         clearRetryTimer();
         hideWorkBadge();
         return false;
@@ -484,11 +507,8 @@ function setWorkDisplayEnabled(enabled, now = Date.now()) {
 
 // 侧栏按钮左键：已隐藏时恢复显示并播报；已在显示时直接播报当前进度（不再需要点两下）
 export function handleWorkButtonClick(now = Date.now()) {
-    if (!workDisplayEnabled) {
-        setWorkDisplayEnabled(true, now);
-    } else {
-        renderWorkBadge(now);
-    }
+    if (!Number.isFinite(now)) now = Date.now();
+    setWorkDisplayEnabled(true, now);
     announceCurrentWork(now);
 }
 
@@ -505,10 +525,12 @@ export function hideWorkDisplay() {
         ? latest.jobs.filter((job) => job.state === 'working' || job.state === 'waiting')
         : [];
     snoozedKeys = new Set(active.map((job) => job.key));
+    pending.clear();
+    clearRetryTimer();
     hideWorkBadge();
 
     // 第一次收起时解释一句，免得以为被永久关掉了
-    if (!snoozeHintShown) {
+    if (!snoozeHintShown && !isBubbleBusy(Date.now()) && !state.isThinking && !isTyping()) {
         snoozeHintShown = true;
         showBubble('先收起来，有新任务再叫你喵。', 2600);
     }

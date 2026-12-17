@@ -8,7 +8,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeFileAtomic } = require('./safe-write');
 const {
+    TOOL_LABELS,
     buildStatusSnippet,
     createWorkTracker,
     idleWorkSnapshot,
@@ -39,6 +41,10 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
     }
 
     let tracker = null;
+    // 只记真实 /hook 的时间。手动 /status、演示和上一次监听均不能证明工具已连通。
+    const received = new Map();
+    function lastHookAt(tool) { return received.get(tool) ?? null; }
+    function resetHook(tool) { received.delete(tool); }
     let server = null;
     // 运行中的实际参数：port 是真正监听的端口；fallback 为 true 表示配置的端口被占用、换了别的
     let running = null;
@@ -55,14 +61,12 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
     function writeStatusFile() {
         const target = statusFilePath(dataDir);
         try {
-            fs.mkdirSync(path.dirname(target), { recursive: true });
-            fs.writeFileSync(
+            // 原子写；改名会把临时文件的权限一起带过去，不用再补一次 chmod
+            writeFileAtomic(
                 target,
                 JSON.stringify({ port: running.port, token: running.token, updatedAt: Date.now() }, null, 2),
                 { mode: STATUS_FILE_MODE }
             );
-            // mode 只在新建文件时生效；文件已存在时再改一次权限
-            fs.chmodSync(target, STATUS_FILE_MODE);
         } catch (error) {
             log(`[work-status] 状态文件写入失败，转发脚本会改用默认端口: ${error?.message || error}`);
         }
@@ -87,7 +91,11 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         if (ticket !== session) return null;
 
         tracker = createWorkTracker();
-        const created = createStatusServer({ tracker, port, token, onUpdate, onAnnouncement, log });
+        const created = createStatusServer({ tracker, port, token, onUpdate, onAnnouncement, log,
+            onHook(tool) {
+                if (ticket === session && Object.hasOwn(TOOL_LABELS, tool)) received.set(tool, Date.now());
+            }
+        });
 
         let boundPort = port;
         let fallback = false;
@@ -123,6 +131,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
 
     async function close() {
         clearDemoTimers();
+        received.clear();
         const current = server;
         server = null;
         tracker = null;
@@ -165,7 +174,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         const demoId = 'lanbao-demo';
         const push = (payload) => {
             if (!running || !tracker) return;
-            const event = normalizeStatusEvent({ source: 'codex', id: demoId, ...payload });
+            const event = normalizeStatusEvent({ source: '演示', id: demoId, ...payload });
             if (!event) return;
             const announcements = tracker.apply(event);
             onUpdate(tracker.snapshot());
@@ -197,7 +206,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         return true;
     }
 
-    return { start, stop, snapshot, info, buildSetupText, runDemo };
+    return { start, stop, snapshot, info, buildSetupText, runDemo, lastHookAt, resetHook };
 }
 
 module.exports = { STATUS_FILE, createWorkStatusService, isPortUnavailableError, statusFilePath };

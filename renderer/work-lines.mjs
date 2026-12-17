@@ -96,6 +96,14 @@ export function latestWorkResult(snapshot) {
     return latestBy(finishedWorkJobs(snapshot), 'finishedAt');
 }
 
+// 播报可能因输入、勿扰等原因晚到。只允许当时那条完成记录发声，不能借另一轮的结果补报。
+export function isCurrentCompletion(snapshot, job) {
+    if (job?.state !== 'done') return false;
+    const result = latestWorkResult(snapshot);
+    return result?.state === 'done' && result.key === job.key && result.finishedAt === job.finishedAt
+        && !(job.source === 'Codex' && activeWorkJobs(snapshot).some(active => active.source === job.source));
+}
+
 // 某种播报说的是哪件活：干完 / 出错说最近结束的那件，其余说最要紧的正在进行的那件
 export function workJobForKind(snapshot, kind) {
     if (kind === 'done' || kind === 'error') {
@@ -386,7 +394,7 @@ export function nextWorkAnnouncement(pending, snapshot, { returned = false } = {
     let kind = null;
     if (kinds.includes('error') && result?.state === 'error') kind = 'error';
     else if (kinds.includes('waiting') && active.some((job) => job.state === 'waiting')) kind = 'waiting';
-    else if (kinds.includes('done') && result?.state === 'done') kind = 'done';
+    else if (kinds.includes('done') && isCurrentCompletion(snapshot, result)) kind = 'done';
     else if (kinds.includes('long') && active.some((job) => job.state === 'working')) kind = 'long';
     else if (kinds.includes('start') && active.some((job) => job.state === 'working')) kind = 'start';
     if (!kind) return null;

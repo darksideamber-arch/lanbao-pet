@@ -1,12 +1,14 @@
-import { bubbleCopyButton, input, ipcRenderer } from './dom.mjs';
+import { bubble, bubbleCopyButton, input, ipcRenderer } from './dom.mjs';
 import { MAX_HISTORY, getActiveForm, state } from './state.mjs';
 import { setThinkingMotion } from './motion.mjs';
 import {
     clearUserBubble,
+    hideBubbleNow,
     pickRandom,
     returnToIdle,
     showBubble,
     showUserBubble,
+    wakePet,
     stopThinkingLoop,
     switchImg
 } from './ui.mjs';
@@ -47,10 +49,44 @@ export function skipTypewriter() {
     return true;
 }
 
-export async function fetchAI(userText) {
+let activeRequest = null;
+let dismissed = false;
+let retryText = '';
+
+// Esc 只收起本轮显示。保留草稿、上下文与正在接收的回答，不让后续分片重新弹出。
+export function dismissBubble() {
+    if (!bubble.offsetHeight) return false;
+    dismissed = true;
+    retryText = '';
+    reveal.reset();
+    stopThinkingPresentation();
+    document.getElementById('memory-notice').hidden = true;
+    hideBubbleNow();
+    return true;
+}
+
+function showFailure(userText, message) {
+    if (dismissed) return;
+    reveal.reset();
+    retryText = userText;
+    showUserBubble(userText);
+    showBubble(message, null, { keepUserBubble: true, source: 'chat', retry: true });
+}
+
+export function retryChat() {
+    if (!retryText || activeRequest || state.isSleeping || state.isThinking) return;
+    fetchAI(retryText, true);
+}
+
+export async function fetchAI(userText, retry = false) {
     if (state.isSleeping || state.isThinking) return;
 
     const { lines } = getActiveForm();
+    document.getElementById('memory-notice').hidden = true;
+    const id = crypto.randomUUID();
+    activeRequest = id;
+    dismissed = false;
+    retryText = '';
     state.isThinking = true;
     state.streamingReply = '';
     showUserBubble(userText);
@@ -68,22 +104,31 @@ export async function fetchAI(userText) {
     }, 1500);
 
     try {
-        const reply = await ipcRenderer.invoke('get-response', userText, state.chatHistory, state.currentForm);
-        state.chatHistory.push({ role: 'user', content: userText });
-        state.chatHistory.push({ role: 'assistant', content: reply });
+        const result = await ipcRenderer.invoke('get-response', userText, state.chatHistory, state.currentForm, id, state.contextVersion || 0, retry);
+        if (activeRequest !== id) return;
+        if (result?.failed || !result) {
+            showFailure(userText, result?.text || lines.networkDown);
+            return;
+        }
+        const reply = result?.localOnly ? result.text : result;
+        if (!result?.localOnly) {
+            state.chatHistory.push({ role: 'user', content: userText });
+            state.chatHistory.push({ role: 'assistant', content: reply });
+        }
 
         if (state.chatHistory.length > MAX_HISTORY) {
             state.chatHistory = state.chatHistory.slice(-MAX_HISTORY);
         }
 
         // 流式分片到齐了就只是收尾；没走流式（比如“记住 / 忘记”直接返回结果）则从这里开始逐字放
-        reveal.finish(reply || lines.networkDown);
+        if (!dismissed) reveal.finish(reply || lines.networkDown);
     } catch (error) {
+        if (activeRequest !== id) return;
         console.error(error);
-        reveal.reset();
-        stopThinkingPresentation();
-        showBubble(lines.networkDown, null, { keepUserBubble: true });
+        showFailure(userText, lines.networkDown);
     } finally {
+        if (activeRequest !== id) return;
+        activeRequest = null;
         stopThinkingPresentation();
         state.isThinking = false;
         state.streamingReply = '';
@@ -91,7 +136,8 @@ export async function fetchAI(userText) {
     }
 }
 
-export function handleChatResponseChunk(partialReply) {
+export function handleChatResponseChunk(partialReply, id) {
+    if (dismissed || !activeRequest || activeRequest !== id) return;
     if (typeof partialReply !== 'string' || !partialReply) return;
 
     state.streamingReply = partialReply;
@@ -119,7 +165,33 @@ export function copyLastReply() {
 }
 
 // 清空最近几轮对话上下文，开启新对话
+export function resetMemoryContext({ version, cancel }) {
+    retryText = '';
+    state.contextVersion = version;
+    state.chatHistory = [];
+    if (cancel) {
+        document.getElementById('memory-notice').hidden = true;
+        if (activeRequest) stopThinkingPresentation();
+        activeRequest = null;
+        state.isThinking = false;
+        state.streamingReply = '';
+        reveal.reset();
+        clearUserBubble();
+        returnToIdle();
+        showBubble('记忆已更新，已开始新对话。', 2200);
+    }
+}
+
 export function clearChatHistory() {
+    retryText = '';
+    document.getElementById('memory-notice').hidden = true;
+    if (activeRequest) {
+        ipcRenderer.send('cancel-chat', activeRequest);
+        activeRequest = null;
+        stopThinkingPresentation();
+        state.isThinking = false;
+        returnToIdle();
+    }
     state.chatHistory = [];
     state.streamingReply = '';
     reveal.reset();
@@ -150,13 +222,10 @@ export function handleChatInputKeydown(event) {
         return;
     }
 
-    input.value = '';
-
     if (decision === 'sleeping') {
-        showUserBubble(value);
-        showBubble(getActiveForm().lines.refuse.chat, 2000, { keepUserBubble: true });
-        return;
+        if (state.presence === 'locked') return;
+        wakePet(20);
     }
-
+    input.value = '';
     fetchAI(value);
 }

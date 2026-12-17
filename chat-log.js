@@ -40,7 +40,7 @@ function appendChatExchange(userText, assistantText, now = Date.now()) {
 }
 
 function clearChatLog() {
-    saveJson(CHAT_LOG_FILE, []);
+    saveJson(CHAT_LOG_FILE, [], { purgeCorrupt: true });
 }
 
 module.exports = {

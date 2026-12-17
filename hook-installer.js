@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { HOOK_RECIPES, TOOL_LABELS, buildHookConfig } = require('./work-status');
+const { writeFileAtomic } = require('./safe-write');
 
 const HOOK_TOOLS = Object.freeze(Object.keys(HOOK_RECIPES));
 const HOOK_SCRIPT_MARKER = 'lanbao-hook.sh';
@@ -63,13 +64,44 @@ function hasLanbaoHook(data) {
     );
 }
 
+function hookProblem(data, tool) {
+    if (!hasLanbaoHook(data)) return '';
+    for (const event of ['UserPromptSubmit', 'PreToolUse', 'Stop']) {
+        const groups = data.hooks[event];
+        if (!Array.isArray(groups) || !groups.some(isLanbaoHookGroup)) return '接入配置不完整，请重新接入';
+        const valid = groups.filter(isLanbaoHookGroup).some(group => group.hooks.some(entry => {
+            if (!isLanbaoHookEntry(entry)) return false;
+            const parts = entry.command.match(/^\/bin\/sh '(.*)' ([\w-]+)$/);
+            if (!parts || parts[2] !== tool) return false;
+            const file = parts[1].replaceAll("'\\''", "'");
+            try { return path.isAbsolute(file) && fs.statSync(file).isFile(); } catch { return false; }
+        }));
+        if (!valid) return '转发脚本路径无效，请重新接入';
+    }
+    return '';
+}
+
+function hookHealth(status, { enabled, running, lastAt }, now = Date.now()) {
+    if (status.error) return { level: 'bad', text: '配置读取失败，请检查配置文件' };
+    if (status.problem) return { level: 'bad', text: status.problem };
+    if (!enabled) return { level: 'idle', text: '联动已关闭' };
+    if (!running) return { level: 'bad', text: '接收器未启动，请重新开启联动' };
+    if (!lastAt) return { level: 'idle', text: status.installed ? '已配置，等待首次事件' : '未接入' };
+    const age = Math.max(0, now - lastAt);
+    const time = new Date(lastAt).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+    return { level: age < 180000 ? 'ok' : 'idle', text: (age < 180000 ? '连接正常' : '已收到过事件') + ' · 最近通信 ' + time };
+}
+
 function inspectHookStatus(tool, { homeDir = os.homedir() } = {}) {
     const configPath = resolveToolConfigPath(tool, homeDir);
     const label = TOOL_LABELS[tool] || tool;
 
     try {
         const { exists, data } = readJsonObject(configPath);
-        return { tool, label, configPath, exists, installed: hasLanbaoHook(data), error: '' };
+        const installed = hasLanbaoHook(data);
+        const needsUpdate = installed && tool === 'codex' && ['Interrupt','PostToolUse'].some(
+            event => !Array.isArray(data.hooks[event]) || !data.hooks[event].some(isLanbaoHookGroup));
+        return { tool, label, configPath, exists, installed, needsUpdate, problem: hookProblem(data, tool), error: '' };
     } catch (error) {
         return { tool, label, configPath, exists: true, installed: false, error: error.message };
     }
@@ -136,7 +168,7 @@ function installHook(tool, { homeDir = os.homedir(), hookPath = '' } = {}) {
     const alreadyInstalled = hasLanbaoHook(data);
     if (exists && raw.trim() && !alreadyInstalled) {
         backupPath = `${configPath}.lanbao.bak`;
-        fs.writeFileSync(backupPath, raw, 'utf8');
+        writeFileAtomic(backupPath, raw, 'utf8');
     }
 
     const { hooks: cleanedHooks } = stripLanbaoHooks(data.hooks);
@@ -148,8 +180,8 @@ function installHook(tool, { homeDir = os.homedir(), hookPath = '' } = {}) {
     }
 
     const nextData = { ...data, hooks: mergedHooks };
-    fs.mkdirSync(path.dirname(configPath), { recursive: true });
-    fs.writeFileSync(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
+    // 原子写：这是工具自己的配置文件，写到一半失败不能把它弄坏
+    writeFileAtomic(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
 
     return { ok: true, tool, label, configPath, backupPath };
 }
@@ -176,11 +208,12 @@ function uninstallHook(tool, { homeDir = os.homedir() } = {}) {
         delete nextData.hooks;
     }
 
-    fs.writeFileSync(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
+    writeFileAtomic(configPath, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
     return { ok: true, removed: true, tool, label, configPath };
 }
 
 module.exports = {
+    hookHealth,
     HOOK_SCRIPT_MARKER,
     HOOK_TOOLS,
     inspectAllHookStatuses,

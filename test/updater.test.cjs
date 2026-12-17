@@ -77,3 +77,20 @@ test('检查失败只记日志，不影响桌宠', () => {
         assert.ok(logs.join('').includes('网络不通'));
     });
 });
+
+test('本地签名和便携版提示手动下载，点击后才打开页面', async () => {
+    const autoUpdater = fakeUpdater();
+    let clicks = 0, notice;
+    const checker = createUpdateChecker({
+        app:{isPackaged:true}, autoUpdater, t:zh.t,
+        notify:(title,body,options) => { notice = {title,body,options}; },
+        openDownloads:() => clicks++
+    });
+    checker.checkNow();
+    assert.equal(autoUpdater.autoDownload,false);
+    autoUpdater.emit('update-available',{version:'3.0.0'});
+    assert.match(notice.body,/3\.0\.0/);
+    assert.equal(clicks,0);
+    notice.options.onClick();
+    assert.equal(clicks,1);
+});

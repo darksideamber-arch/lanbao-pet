@@ -38,6 +38,9 @@ body {
     user-select: none;
 }
 
+/* 等待读取上次的步骤，避免恢复向导时闪过起名页。 */
+html:not([data-step]) .card { visibility: hidden; }
+
 .card {
     width: 100%;
     max-width: 460px;
