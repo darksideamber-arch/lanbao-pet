@@ -20,8 +20,8 @@ svg{width:1em;height:1em;flex:none;vertical-align:middle}
 .bar,nav,.brand,nav a,.platforms,.platform summary,.meta,.get,.picker,footer{display:flex;align-items:center}
 header{position:sticky;top:0;z-index:9;background:#ffffffdf;backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:0 1px 0 #152f4d0a}
 .bar,footer{width:min(var(--max),90%);margin:auto;height:var(--nav);justify-content:space-between}
-.brand{font-size:21px;font-weight:650;letter-spacing:-.045em;gap:5px}
-.brand img{margin-left:-5px;transform:scale(1.27)}
+.brand{font-size:21px;font-weight:650;letter-spacing:-.045em;gap:9px}
+.brand img{border-radius:24%;box-shadow:0 0 0 1px #4d30100d,0 1px 3px #462d0e12}
 nav{gap:32px;font-size:14px}
 nav a{min-height:40px;gap:3px}
 nav a:hover,footer a:hover,.meta a:hover{color:var(--blue)}
@@ -137,8 +137,8 @@ footer span{margin-right:auto}
 @media(max-width:620px){
   :root{--nav:55px}
   nav{gap:16px;font-size:13px}
-  .brand{font-size:17px;gap:3px}
-  .brand img{width:31px;height:31px}
+  .brand{font-size:17px;gap:7px}
+  .brand img{width:28px;height:28px}
   .bar{width:92%}
   .github,.history{font-size:12px}
   nav .history{display:none}

@@ -1,4 +1,4 @@
-# Blumi · 蓝宝桌宠
+# <img src="assets/icon/lanbao-256.png" alt="" width="42" align="absmiddle"> Blumi · 蓝宝桌宠
 
 Blumi 是一款开源桌面宠物助手。它的中文名叫蓝宝，支持 Mac 和 Windows。
 
@@ -467,7 +467,7 @@ npm run dist:linux
 
 说明：
 
-- 已提供 `npm run icons`，默认会用 `assets/source/pet_idle.png`（蓝宝本体）生成打包图标资源
+- 已提供 `npm run icons`，默认用 `assets/icon/lanbao-1024.png` 生成 Blumi 的 macOS、Windows 和 Linux 图标。Mac 通过 InfoPlist.strings 显示 Blumi，保留安装路径和应用标识以兼容已有设置与工具接入。
 - 当前 mac 打包是本地 ad-hoc 签名，未接入 notarization
 - `config.local.json` 不会被带进打包产物
 - `assets/source/` 也不会被打进安装包，只有 `assets/sprites/`、`assets/tray/` 和 `assets/agents/` 会
