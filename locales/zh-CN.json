@@ -1,6 +1,6 @@
 {
   "app": {
-    "trayTooltip": "蓝宝桌宠"
+    "trayTooltip": "Blumi"
   },
   "notify": {
     "workWaiting": "{source} 在等你确认",

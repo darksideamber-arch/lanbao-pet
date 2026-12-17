@@ -446,7 +446,7 @@ function openSettingsWindow() {
     settingsWin = new BrowserWindow({
         width: 540,
         height: 800,
-        title: '蓝宝设置',
+        title: 'Blumi 设置',
         resizable: true,
         minimizable: false,
         webPreferences: {

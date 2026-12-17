@@ -21,8 +21,8 @@ test('中英文案都能取到，并且支持占位符', () => {
 
     assert.equal(zh.t('notify.workWaiting', { source: 'Codex' }), 'Codex 在等你确认');
     assert.equal(en.t('notify.workWaiting', { source: 'Codex' }), 'Codex is waiting for your approval');
-    assert.equal(zh.t('app.trayTooltip'), '蓝宝桌宠');
-    assert.equal(en.t('app.trayTooltip'), 'Lanbao Pet');
+    assert.equal(zh.t('app.trayTooltip'), 'Blumi');
+    assert.equal(en.t('app.trayTooltip'), 'Blumi');
 });
 
 test('缺 key 时回退到中文，再缺就原样返回 key', () => {

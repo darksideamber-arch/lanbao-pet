@@ -37,12 +37,12 @@ function loadTrayFace() {
 function createTray({ settings, visible, dnd = false, standby = false, onAction }) {
     const faceIcon = loadTrayFace();
     const tray = new Tray(faceIcon);
-    tray.setToolTip('蓝宝桌宠');
+    tray.setToolTip('Blumi');
 
     // 图标一直是蓝宝的脸；勿扰时只改 tooltip，不换成月亮
     const applyDndLook = () => {
         tray.setImage(faceIcon);
-        tray.setToolTip(dnd ? '蓝宝桌宠 · 勿扰中' : '蓝宝桌宠');
+        tray.setToolTip(dnd ? 'Blumi · 勿扰中' : 'Blumi');
     };
 
     const rebuild = (nextSettings, nextOptions = {}) => {

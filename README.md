@@ -1,6 +1,10 @@
-# 蓝宝桌宠
+# Blumi · 蓝宝桌宠
 
-一个基于 Electron 的开源桌面宠物助手，支持：
+Blumi 是一款开源桌面宠物助手。它的中文名叫蓝宝，支持 Mac 和 Windows。
+
+[下载 Blumi](https://darksideamber-arch.github.io/lanbao-pet/) · [使用指南](docs/GUIDE.md)
+
+## 主要功能
 
 - **AI 对话**：支持直连 DeepSeek / OpenAI 兼容 API，或接入 OpenClaw 网关（流式回复、逐字上屏、快捷复制与新对话）
 - **AI 干活状态联动**：监控 DeepSeek Harness / Codex / Claude Code / WorkBuddy 及任意终端长命令，头顶挂实时耗时工作牌、多任务悬停清单、点击直达窗口、等待/出错时发系统通知

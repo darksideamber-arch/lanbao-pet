@@ -101,6 +101,9 @@
       "identity": "-",
       "category": "public.app-category.entertainment",
       "icon": "build/icon.icns",
+      "extraResources": [
+        { "from": "assets/icon/mac", "to": ".", "filter": ["**/InfoPlist.strings"] }
+      ],
       "target": [
         "dmg",
         "zip"
@@ -123,6 +126,7 @@
       "artifactName": "lanbao-pet-${version}-${arch}.${ext}"
     },
     "nsis": {
+      "shortcutName": "Blumi",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

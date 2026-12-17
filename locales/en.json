@@ -1,6 +1,6 @@
 {
   "app": {
-    "trayTooltip": "Lanbao Pet"
+    "trayTooltip": "Blumi"
   },
   "notify": {
     "workWaiting": "{source} is waiting for your approval",
