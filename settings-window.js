@@ -18,6 +18,7 @@ const els = {
     talkFrequency: document.getElementById('sel-talkFrequency'),
     idleSleep: document.getElementById('sel-idleSleep'),
     workStatus: document.getElementById('chk-workStatus'),
+    codexLocalActivity: document.getElementById('chk-codexLocalActivity'),
     workNotify: document.getElementById('chk-workNotify'),
     demoButton: document.getElementById('btn-demo'),
     directModel: document.getElementById('sel-directModel'),
@@ -138,6 +139,8 @@ function render(state) {
     els.talkFrequency.value = settings.talkFrequency;
     els.idleSleep.value = String(settings.idleSleepMinutes);
     els.workStatus.checked = settings.workStatus === true;
+    els.codexLocalActivity.checked = settings.codexLocalActivity === true;
+    els.codexLocalActivity.disabled = !settings.workStatus;
     els.workNotify.checked = settings.workNotify !== false;
 
     els.reminderEnabled.checked = settings.reminderEnabled !== false;
@@ -447,6 +450,7 @@ function bind() {
         document.getElementById('demo-result').hidden = true;
         patch({ workStatus: els.workStatus.checked });
     });
+    els.codexLocalActivity.addEventListener('change', () => patch({ codexLocalActivity: els.codexLocalActivity.checked }));
     els.workNotify.addEventListener('change', () => patch({ workNotify: els.workNotify.checked }));
 
     els.reminderEnabled.addEventListener('change', () => {

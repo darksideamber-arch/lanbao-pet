@@ -84,10 +84,10 @@ test('the work badge stays hidden until a job is running or has just finished', 
     assert.equal(workBadgeModel(snapshotWith(job({ state: 'error', finishedAt: T0 })), T0).detail, '改登录页', '没有出错原因时说任务名');
 });
 
-test('a finished job stays on the badge for a few minutes and then the badge goes away', async () => {
+test('a finished job stays on the badge for one minute and then the badge goes away', async () => {
     const { WORK_RESULT_SHOW_MS, workBadgeModel, workBadgeTtl } = await workLines;
 
-    assert.ok(WORK_RESULT_SHOW_MS >= 2 * MINUTE && WORK_RESULT_SHOW_MS <= 10 * MINUTE, '结果展示时长要在 2~10 分钟之间');
+    assert.equal(WORK_RESULT_SHOW_MS, MINUTE);
     const finishedAt = T0 + MINUTE;
     const snapshot = snapshotWith(job({ state: 'done', finishedAt }));
 
@@ -510,16 +510,43 @@ test('暂时收起：原来那批活不再冒头，出现新任务才重新显�
     assert.equal(shouldShowSnoozedBadge(snoozed, finishedAll), false, '原来那批活干完了也不弹');
 });
 
-test('等人确认的行标成可点击，等超过 30 秒才算“该催了”', async () => {
+test('临时收起后，同一任务的新确认重新显示，重复快照不打扰', async () => {
+    const { shouldShowSnoozedBadge, isCurrentWait } = await workLines;
+    const waiting = job({ state: 'waiting', waitId: 'approval-A' });
+    const snoozed = new Set([waiting.key]);
+    const first = snapshotWith(waiting);
+    const repeat = snapshotWith({ ...waiting, updatedAt: T0 + 1000 });
+    const next = snapshotWith({ ...waiting, waitId: 'approval-B' });
+    const other = job({ state: 'waiting', key: 'other', waitId: waiting.waitId });
+
+    assert.equal(shouldShowSnoozedBadge(snoozed, first, snapshotWith(job())), true);
+    assert.equal(shouldShowSnoozedBadge(snoozed, repeat, first), false);
+    assert.equal(shouldShowSnoozedBadge(snoozed, next, repeat), true);
+    assert.equal(isCurrentWait(snapshotWith(waiting, other), waiting), true);
+    assert.equal(isCurrentWait(snapshotWith(job(), other), waiting), false);
+    assert.equal(isCurrentWait(next, waiting), false);
+});
+
+test('确认音按会话和请求分别防抖，没有请求编号时仍按会话区分', async () => {
+    const { waitingSoundScope } = await workLines;
+    const waiting = job({ state: 'waiting' });
+    const first = waitingSoundScope({ job: waiting, waitId: 'approval-A' });
+    assert.equal(first, waitingSoundScope({ job: { ...waiting, waitId: 'approval-A' } }));
+    assert.notEqual(first, waitingSoundScope({ job: waiting, waitId: 'approval-B' }));
+    assert.notEqual(first, waitingSoundScope({ job: { ...waiting, key: 'other' }, waitId: 'approval-A' }));
+    assert.equal(waitingSoundScope({ job: waiting }), waiting.key);
+});
+
+test('等待确认超过 30 秒后标为紧急', async () => {
     const { workBadgeJobList } = await workLines;
 
     const waiting = job({ key: 'codex\u0000s1', source: 'Codex', id: 's1', state: 'waiting', detail: '要批准', updatedAt: T0 });
     const working = job({ key: 'deepseek-harness\u0000s2', source: 'DeepSeek Harness', id: 's2', updatedAt: T0 });
 
     const early = workBadgeJobList(snapshotWith(waiting, working), T0 + 10 * 1000);
-    assert.equal(early[0].waiting, true, '等待行要可点');
+    assert.equal(early[0].waiting, true, '识别等待确认的行');
     assert.equal(early[0].urgent, false, '刚等 10 秒还不催');
-    assert.equal(early[1].waiting, false, '干活的行不需要点');
+    assert.equal(early[1].waiting, false, '工作中的任务不标为等待');
 
     const late = workBadgeJobList(snapshotWith(waiting, working), T0 + 31 * 1000);
     assert.equal(late[0].urgent, true, '超过 30 秒要提醒');
@@ -545,4 +572,160 @@ test('不工作的 AI agent 不上顶部、不占分栏', async () => {
     const rows = workBadgeJobList(staleEntry, T0 + 1000);
     assert.deepEqual(rows.map((row) => row.source).sort(), ['Codex', 'DeepSeek Harness'], '出错的平台不进分栏');
     assert.ok(!rows.some((row) => row.source === 'WorkBuddy'), 'WorkBuddy 已出错，不该有栏');
+});
+
+test('一个 Codex 任务完成时短暂显示进度，保留另一任务和待确认状态', async () => {
+    const { workBadgeModel, workBadgeJobList, partialDoneTtl, isCurrentCompletion, nextWorkAnnouncement } = await workLines;
+    const done = job({ state: 'done', partialDone: true, finishedAt: T0, updatedAt: T0 });
+    const running = job({ key: 'codex-b', task: '整理文档' });
+    const snapshot = snapshotWith(done, running);
+    const now = T0 + 3000;
+    const ttl = partialDoneTtl(snapshot, now);
+    assert.ok(ttl > 0 && ttl < 10000);
+    assert.equal(isCurrentCompletion(snapshot, done), true);
+    assert.equal(workBadgeModel(snapshot, now).state, 'working');
+    assert.equal(workBadgeModel(snapshot, now).detail, '1 个任务完成 · 整理文档');
+    assert.equal(workBadgeModel(snapshot, now + ttl).detail, '整理文档');
+    assert.equal(nextWorkAnnouncement(['done'], snapshot, { completion: done }), null);
+    assert.equal(nextWorkAnnouncement(['done'], snapshot, { returned: true }), null);
+
+    const waiting = { ...running, state: 'waiting', detail: '批准测试' };
+    assert.equal(workBadgeModel(snapshotWith(waiting, done), now).status, '等你确认');
+    const other = job({ key: 'buddy', source: 'WorkBuddy', task: '写提纲' });
+    const mixed = snapshotWith(done, other, waiting);
+    const [first, second] = workBadgeJobList(mixed, now);
+    assert.equal(first.waiting, true);
+    assert.equal(first.summary, '1 个任务完成 · 批准测试');
+    assert.equal(second.summary, '写提纲');
+    assert.equal(workBadgeJobList(mixed, now + ttl)[0].summary, '批准测试');
+    assert.equal(nextWorkAnnouncement(['done', 'waiting'], mixed, { completion: done }).kind, 'waiting');
+});
+
+test('部分完成不能在余下任务中断或重启后变成全局完成', async () => {
+    const { latestWorkResult, workBadgeModel, workBadgeTtl, isCurrentCompletion, nextWorkAnnouncement } = await workLines;
+    const done = job({ state: 'done', partialDone: true, finishedAt: T0 });
+    const alone = snapshotWith(done);
+    assert.equal(isCurrentCompletion(alone, done), false);
+    assert.equal(latestWorkResult(alone), null);
+    assert.equal(workBadgeTtl(alone, T0 + 1), null);
+    assert.equal(workBadgeModel(alone, T0 + 1), null);
+    assert.equal(nextWorkAnnouncement(['done'], alone), null);
+    assert.equal(isCurrentCompletion(snapshotWith(job()), done), false);
+    const other = job({ key: 'other', source: 'WorkBuddy' });
+    assert.equal(isCurrentCompletion(snapshotWith(done, other), done), false);
+    assert.equal(workBadgeModel(snapshotWith(done, other), T0 + 1).detail, other.task);
+});
+
+test('另一平台先完成也不吞掉 Codex 延迟确认的完成播报，音效按任务和完成时刻区分', async () => {
+    const { isCurrentCompletion, completionSoundScope, nextWorkAnnouncement } = await workLines;
+    const codex = job({ state: 'done', finishedAt: T0 });
+    const other = job({ key: 'other', source: 'WorkBuddy', state: 'done', finishedAt: T0 + 1000 });
+    const mixed = snapshotWith(codex, other);
+    assert.equal(isCurrentCompletion(mixed, codex), true);
+    assert.equal(isCurrentCompletion(mixed, other), true);
+    assert.equal(nextWorkAnnouncement(['done'], mixed, { completion: codex }).kind, 'done');
+    assert.notEqual(completionSoundScope(codex), completionSoundScope({ ...other, finishedAt: T0 }));
+    assert.notEqual(completionSoundScope(codex), completionSoundScope({ ...codex, finishedAt: T0 + 500 }));
+    assert.equal(completionSoundScope(codex), completionSoundScope({ ...codex }));
+    assert.equal(isCurrentCompletion(snapshotWith(other, job()), codex), false);
+    assert.equal(nextWorkAnnouncement(['done'], snapshotWith(other, job()), { completion: codex }), null);
+});
+
+test('Codex 独立任务按开始顺序固定排列，标题、等待与完成各自保留', async () => {
+    const { workBadgeJobList } = await workLines;
+    const entries = [
+        job({key:'c',startedAt:T0+4000,task:'设计蓝宝的圣诞节皮肤和图标'}),
+        job({key:'a',startedAt:T0,badgeTitle:'修复官网的下载按钮',state:'waiting',detail:'批准工具调用'}),
+        job({key:'b',startedAt:T0+2000,task:'整理本周的项目周报',state:'done',partialDone:true,finishedAt:T0+3000})
+    ];
+    const rows = workBadgeJobList(snapshotWith(...entries),T0+MINUTE)[0].tasks;
+    assert.deepEqual(rows.map(r=>[r.name,r.status]),[
+        ['修复官网的下载按钮','确认中'],['整理本周的项目周报','干完了'],['设计蓝宝的圣诞节皮肤','正在干']
+    ]);
+    const allDone = entries.map((j,i)=>({...j, state:'done', finishedAt:T0+MINUTE, partialDone:i!==0}));
+    const last = workBadgeJobList(snapshotWith(...allDone),T0+2*MINUTE-1)[0].tasks;
+    assert.deepEqual(last.map(r=>r.name),rows.map(r=>r.name));
+    assert.ok(last.every(r=>r.status==='干完了'));
+    assert.deepEqual(workBadgeJobList(snapshotWith(...allDone),T0+2*MINUTE),[]);
+});
+
+test('Codex 重名、无名和表情任务不会混在一起或露出工具参数',async()=>{
+    const { workBadgeJobList } = await workLines;
+    const tasks = ['为蓝宝生成一张圣诞节图标','为蓝宝生成一张圣诞节海报','','整理🧑‍💻任务'].map((task,i)=>
+        job({key:'c'+i,startedAt:T0+i,task,detail:'private tool details'}));
+    const rows=workBadgeJobList(snapshotWith(...tasks),T0+MINUTE)[0].tasks;
+    assert.equal(rows[0].name,rows[1].name);
+    assert.notEqual(rows[0].number,rows[1].number);
+    assert.equal(rows[2].name,'任务 3');
+    assert.equal(rows[3].name,'整理🧑‍💻任务');
+    assert.doesNotMatch(JSON.stringify(rows),/private tool/);
+});
+
+test('真实工作牌快照按平台展开 3 个 Codex、2 个 WorkBuddy 和 1 个其他任务',async()=>{
+    const { createWorkTracker, hookToStatusEvent, CODEX_STOP_GRACE_MS } = require('../work-status');
+    const { workBadgeJobList, workBadgeModel } = await workLines;
+    let now=T0;
+    const tracker=createWorkTracker({now:()=>now});
+    const send=(source,id,name,details={})=>{
+        now+=100;
+        tracker.apply(hookToStatusEvent(source,{session_id:id,hook_event_name:name,...details}));
+    };
+    const snapshot=()=>tracker.snapshot({forBadge:true});
+    const rows=()=>workBadgeJobList(snapshot(),now);
+    const list=()=>rows().map(group=>[group.source,group.tasks.map(task=>[task.name,task.status])]);
+    for(const [source,id,prompt] of [
+        ['codex','a','修复下载按钮'], ['workbuddy','a','生成周报'], ['codex','b','调试工作牌'],
+        ['claude-code','a','校对使用说明'], ['workbuddy','b','整理会议'], ['codex','c','核对发布版本']
+    ]) send(source,id,'UserPromptSubmit',{prompt});
+    send('codex','a','PermissionRequest',{tool_name:'Read'});
+    send('codex','b','Stop');
+    send('workbuddy','a','Stop');
+    send('workbuddy','b','PreToolUse',{tool_name:'AskUserQuestion'});
+    now+=CODEX_STOP_GRACE_MS;
+    tracker.flushStops();
+    assert.deepEqual(list(),[
+        ['Codex',[['修复下载按钮','确认中'],['调试工作牌','干完了'],['核对发布版本','正在干']]],
+        ['WorkBuddy',[['生成周报','干完了'],['整理会议','确认中']]],
+        ['Claude Code',[['校对使用说明','正在干']]]
+    ]);
+    assert.equal(new Set(rows().flatMap(g=>g.tasks.map(task=>task.key))).size,6);
+    send('workbuddy','b','UserPromptSubmit',{prompt:'选第二个'});
+    send('workbuddy','b','Stop');
+    send('workbuddy','b','SessionEnd');
+    assert.equal(workBadgeModel(snapshot(),now).state,'waiting');
+    assert.deepEqual(list()[1],['WorkBuddy',[['生成周报','干完了'],['整理会议','干完了']]]);
+    send('codex','a','PostToolUse',{tool_name:'Read'});
+    send('codex','c','Stop');
+    send('codex','a','Stop');
+    send('claude-code','a','Stop');
+    now+=CODEX_STOP_GRACE_MS;
+    tracker.flushStops();
+    assert.equal(workBadgeModel(snapshot(),now).state,'done');
+    assert.deepEqual(rows().map(g=>g.tasks.length),[3,2,1]);
+    assert.ok(rows().every(g=>g.tasks.every(task=>task.status==='干完了')));
+    send('workbuddy','a','UserPromptSubmit',{prompt:'新任务'});
+    assert.deepEqual(rows(),[]);
+    assert.equal(workBadgeModel(snapshot(),now).detail,'新任务');
+});
+
+test('每条完成项独立保留 60 秒，其他平台心跳和确认都不会续期或被隐藏', async () => {
+    const { nextBadgeRefresh, workBadgeJobList, workBadgeModel } = await workLines;
+    const a=job({key:'old',state:'done',badgeResult:true,finishedAt:T0,updatedAt:T0+59999});
+    const b=job({key:'new',state:'done',badgeResult:true,finishedAt:T0+15000,source:'WorkBuddy'});
+    const c=job({key:'other',state:'waiting',updatedAt:T0+MINUTE});
+    const list=snapshotWith(a,b,c);
+    const keys=t=>workBadgeJobList(list,T0+t).flatMap(g=>g.tasks.map(r=>r.key)).sort();
+    assert.deepEqual(keys(59999),['new','old','other']);
+    assert.equal(nextBadgeRefresh(list,T0+59999),1);
+    assert.deepEqual(keys(60000),['new','other']);
+    assert.equal(nextBadgeRefresh(list,T0+60000),15000);
+    assert.equal(nextBadgeRefresh(list,T0+75000),null);
+    assert.equal(workBadgeModel(list,T0+75000).state,'waiting');
+    assert.deepEqual(keys(75000),[]); // 剩余单任务切回原有的紧凑工作牌
+    const finished = snapshotWith(a,b);
+    assert.equal(nextBadgeRefresh(finished,T0+50000),10000);
+    assert.equal(workBadgeModel(finished,T0+60000).title,'WorkBuddy');
+    assert.equal(workBadgeModel(finished,T0+75000),null);
+    assert.equal(workBadgeModel(snapshotWith({...a,state:'error'}),T0+MINUTE).state,'error');
+    assert.equal(workBadgeModel(snapshotWith({...a,state:'working',finishedAt:null}),T0+MINUTE).state,'working');
 });

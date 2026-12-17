@@ -265,3 +265,76 @@ async function freePort() {
     await new Promise((resolve) => probe.close(resolve));
     return port;
 }
+
+test('本地检测按来源核对临时任务，同样以 This is an 开头的正常聊天能显示、等待和完成', async t => {
+    const {service,dataDir,announcements,updates}=createHarness(t);
+    const oldHome=process.env.CODEX_HOME;
+    process.env.CODEX_HOME=dataDir;
+    t.after(()=>{ if (oldHome==null) delete process.env.CODEX_HOME; else process.env.CODEX_HOME=oldHome; });
+    const d=new Date();
+    const dir=path.join(dataDir,'sessions',String(d.getFullYear()),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0'));
+    fs.mkdirSync(dir,{recursive:true});
+    const {port}=await service.start({port:0,codexLocalActivity:true});
+    const primary='01234567-abcd-1234-5678-000000000001';
+    const internal='01234567-abcd-1234-5678-000000000002';
+    const ephemeral='01234567-abcd-1234-5678-000000000003';
+    const send=(session_id,hook_event_name,extra={})=>post(port,'/hook',{
+        hook_event_name,session_id,turn_id:session_id, ...extra
+    },{'X-Lanbao-Tool':'codex'});
+    for (const id of [internal,ephemeral,primary]) {
+        await send(id,'UserPromptSubmit',{prompt:'This is an example of a task',
+            transcript_path:id===internal ? path.join(dir,'rollout-2026-12-17T13-20-01-'+id+'.jsonl') : '/dev/null'});
+    }
+    await send(ephemeral,'PreToolUse',{tool_name:'Read'});
+    await send(ephemeral,'Stop');
+    assert.equal(service.snapshot().jobs.length,0);
+    assert.equal(announcements.length,0);
+    const write=(id,source)=>{
+        const row=(type,payload)=>JSON.stringify({timestamp:new Date().toISOString(),type,payload})+'\n';
+        const file=path.join(dir,'rollout-2026-12-17T13-20-01-'+id+'.jsonl');
+        fs.writeFileSync(file,row('session_meta',{source:'vscode',thread_source:source})+row('event_msg',{type:'task_started',turn_id:id})+row('event_msg',{type:'user_message',message:'This is an example of a task'}));
+    };
+    for(let i=0;i<18;i++) await send(primary,'PreToolUse',{tool_name:'Read',tool_use_id:'tool'+i});
+    await send(primary,'PermissionRequest',{tool_name:'Read',tool_use_id:'approve'});
+    await send(primary,'Stop',{turn_id:'previous-turn'});
+    write(internal,'internal');
+    write(primary,'user');
+    for (let i=0;i<50 && !service.snapshot().activeCount;i++) await new Promise(r=>setTimeout(r,100));
+    const view=service.snapshot({forBadge:true});
+    assert.deepEqual(view.jobs.map(j=>[j.id,j.state,j.badgeTitle||j.task]),[[primary,'waiting','This is an']]);
+    await send(internal,'PostToolUse',{tool_name:'Write'});
+    await send(primary,'PostToolUse',{tool_name:'Read',tool_use_id:'approve'});
+    assert.deepEqual(service.snapshot().jobs.map(j=>[j.id,j.state]),[[primary,'working']]);
+    assert.ok(updates.every(s=>s.jobs.every(j=>j.id===primary)));
+    await send(primary,'Stop');
+    fs.appendFileSync(path.join(dir,'rollout-2026-12-17T13-20-01-'+primary+'.jsonl'),
+        JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'task_complete',turn_id:primary}})+'\n');
+    for (let i=0;i<45 && service.snapshot().activeCount;i++) await new Promise(r=>setTimeout(r,100));
+    assert.equal(service.snapshot().state,'done');
+    assert.equal(announcements.filter(a=>a.kind==='done').length,1);
+    const legacy='01234567-abcd-1234-5678-000000000004';
+    await send(legacy,'UserPromptSubmit',{session_source:'user'});
+    await send(legacy,'PermissionRequest',{tool_name:'Read'});
+    assert.equal(service.snapshot().state,'waiting','后续 Hook 不再带来源也能处理');
+    await send(legacy,'Interrupt');
+    assert.equal(service.snapshot().activeCount,0);
+    service.setCodexLocalActivity(false);
+    await send(ephemeral,'UserPromptSubmit',{prompt:'This is an ordinary user task'});
+    assert.equal(service.snapshot().activeCount,1,'关闭备用检测后仅靠 Hook 也正常');
+    await service.stop();
+});
+
+test('Codex 明确标注的子代理与后台 Hook 不显示，其他工具与普通英文标题保持正常', async t=>{
+    const {service,announcements}=createHarness(t);
+    const {port}=await service.start({port:0});
+    const send=(fields,tool='codex')=>post(port,'/hook',{
+        hook_event_name:'UserPromptSubmit',session_id:'s1',prompt:'This is an example',...fields
+    },{'X-Lanbao-Tool':tool});
+    for(const fields of [{thread_source:'user',source:'internal'},{thread_source:'subagent'},{source:{subagent:{review:{}}}},{ephemeral:true},{is_subagent:true},{thread_source:'internal'}]) {
+        assert.equal((await send(fields)).body.applied,false);
+    }
+    assert.equal(announcements.length,0);
+    assert.equal((await send({thread_source:'user'})).body.applied,true);
+    assert.equal((await send({ephemeral:true},'workbuddy')).body.applied,true);
+    assert.equal(service.snapshot().activeCount,2);
+});

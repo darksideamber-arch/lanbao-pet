@@ -63,7 +63,7 @@ test('busy 分支只提示不清空输入框：接线处真的调用了守卫，
     assert.ok(busyIndex > -1 && clearIndex > busyIndex, '输入框只能在 busy 分支之后清空');
 });
 
-test('工作牌必须可点击：.work-badge 打开了 pointer-events，点击/悬停清单才有命中机会', () => {
+test('工作牌可接收指针事件，支持滚动和收起，避免穿透', () => {
     const html = readProjectFile('index.html');
     const mainBlock = html.match(/\.work-badge\s*\{[\s\S]*?\}/);
     assert.ok(mainBlock, '找不到 .work-badge 规则');
@@ -118,7 +118,7 @@ test('平台图标用的是各应用的真实 logo 文件，而不是 emoji', ()
     assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*width:\s*22px/, '顶部图标尺寸 22px');
     assert.match(readProjectFile('index.html'), /\.work-badge-agent-logo\s*\{[^}]*height:\s*22px/, '顶部图标高度 22px');
     assert.ok(source.includes('work-badge-agent-logo'), '渲染时要画 <img> 图标');
-    assert.ok(source.includes('item.platformLogo'), '分栏行也要用 logo');
+    assert.ok(source.includes('appendSourceMark(heading, group.platformLogo, group.platformIcon)'), '分组标题显示工具图标');
 });
 
 test('逐字上屏时只有"纯追加"才走增量渲染，其余一律整体重画', async () => {
@@ -251,16 +251,29 @@ test('顶部平台芯片：3 个 + N 折叠，折叠芯片带胶囊底', () => {
     assert.ok(src.includes('item.stale'), '耗时支持卡住警告');
 });
 
-test('工作牌分栏行不再重复状态词：身份 + 任务摘要 + 耗时', () => {
+test('工作牌以平台分组，任务名使用常规字重并给耗时和状态留出空间', () => {
     const html = readProjectFile('index.html');
     const source = readProjectFile('renderer/work-status.mjs');
+    assert.ok(source.includes('for (const item of group.tasks)'));
+    for (const field of ['name', 'time', 'state']) assert.ok(source.includes("'agent-task-" + field + "'"));
+    assert.match(html, /\.agent-task-heading\s*\{[^}]*position:\s*sticky/);
+    assert.match(html, /\.agent-task-name\s*\{[^}]*text-overflow:\s*ellipsis[^}]*font-weight:\s*400/);
+    assert.match(html, /\.agent-task\s*\{[^}]*grid-template-columns:[^}]*minmax\(0, 1fr\)/);
+});
 
-    // 行内只写平台名，不再拼 "平台 · 状态"
-    assert.ok(!source.includes('${item.source} · ${item.status}'), '行内不该再重复状态词');
-    assert.ok(source.includes('item.summary'), '行内要渲染任务摘要');
-    assert.match(html, /\.work-badge-list-summary\s*\{/, '摘要要有独立样式');
-    assert.match(html, /\.work-badge-list-row\s*\{[^}]*flex-wrap:\s*wrap/, '行要能折成两行');
-    assert.match(html, /\.work-badge-list-summary\s*\{[^}]*flex-basis:\s*100%/, '摘要要独占第二行');
+test('工作牌长列表可上下拖动，刷新保留滚动位置，拖动结束不触发切换应用', () => {
+    const html = readProjectFile('index.html');
+    const source = readProjectFile('renderer/work-status.mjs');
+    assert.match(html, /\.work-badge\.is-multi \.work-badge-list\s*\{[^}]*overflow-y:\s*auto/);
+    assert.ok(source.includes('list.setPointerCapture(press.id)'));
+    assert.ok(source.includes('Math.abs(dy) < 5'));
+    assert.ok(source.includes('list.scrollTop = press.top - dy'));
+    assert.ok(source.includes('press.dragging = true'));
+    assert.ok(!source.includes('ignoreClick'));
+    assert.ok(source.includes('workBadgeList.scrollTop = scroll'));
+    for (const end of ['pointerup', 'pointercancel', 'blur', 'lostpointercapture']) {
+        assert.ok(source.includes("addEventListener('" + end + "', finish"));
+    }
 });
 
 test('心跳动画是工作牌底部的横线，沿横向推进一次', () => {
@@ -303,17 +316,41 @@ test('秒数只在任务开始 5 分钟内显示，长任务改按分钟刷新',
     assert.match(source, /5 \* 60 \* 1000/, '5 分钟是分界');
 });
 
-test('等待行可点击：点了发 focus-work-tool 切到对应工具，并支持键盘', () => {
+test('工作牌和任务行只显示进度，保留收起和侧栏播报', () => {
     const source = readProjectFile('renderer/work-status.mjs');
+    const shell = readProjectFile('renderer/ui-shell-events.mjs');
     const html = readProjectFile('index.html');
+    const row = source.slice(source.indexOf('for (const item of group.tasks)'), source.indexOf('section.appendChild(row)'));
+    assert.ok(row.includes("document.createElement('div')"));
+    assert.ok(row.includes("row.setAttribute('aria-label'"));
+    assert.doesNotMatch(row, /addEventListener|tabIndex|role.*button/);
+    assert.doesNotMatch(html, /\.agent-task-state::after|\.work-badge\.has-list:hover/);
+    assert.match(html, /is-urgent[^}]*animation/);
+    assert.doesNotMatch(shell, /workBadge\.addEventListener|onWorkBadgeClick/);
+    assert.ok(shell.includes("workBadgeClose.addEventListener('click'"));
+    assert.ok(shell.includes('handlers.onWorkButtonClick()'));
+    for (const file of ['main.js', 'preload.js', 'renderer/work-status.mjs', 'renderer/events.mjs']) {
+        assert.doesNotMatch(readProjectFile(file), /focus-work-tool|focusWorkTool|handleWorkBadgeClick/, file);
+    }
+});
 
-    assert.ok(source.includes('is-actionable'), '等待行要标成可操作');
-    assert.ok(source.includes('work-badge-list-hint'), '要有「去确认 ›」提示');
-    assert.ok(source.includes("send('focus-work-tool'"), '点击要发跳转 IPC');
-    assert.ok(source.includes("role', 'button'"), '要有按钮语义');
-    assert.ok(source.includes("event.key !== 'Enter'"), '要支持键盘回车');
-    assert.match(html, /\.work-badge-list-row\.is-actionable\s*\{[^}]*cursor:\s*pointer/, '可点行要有手型');
-    assert.match(html, /is-urgent[^}]*animation/, '等太久要有脉动');
+test('右键工作牌不会打开菜单，右键蓝宝仍可打开', () => {
+    const source = readProjectFile('renderer/events.mjs');
+    const globalEvents = source.slice(source.indexOf('function bindGlobalEvents()'), source.indexOf('function bindElementEvents()'));
+    const body = new EventTarget();
+    const calls = [];
+    require('node:vm').runInNewContext(globalEvents + '\nbindGlobalEvents();', {
+        document: { body, getElementById: () => new EventTarget() },
+        window: new EventTarget(), dismissBubble() {}, retryChat() {},
+        ipcRenderer: { send: name => calls.push(name) }
+    });
+    for (const badge of [true, false]) {
+        body.closest = selector => badge && selector === '#work-badge';
+        const event = new Event('contextmenu', { cancelable:true });
+        body.dispatchEvent(event);
+        assert.equal(event.defaultPrevented, true);
+        assert.deepEqual(calls, badge ? [] : ['open-context-menu']);
+    }
 });
 
 test('去掉投影后，各卡片都补上 1px 描边，气泡不再带尾巴', () => {

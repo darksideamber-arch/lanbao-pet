@@ -48,6 +48,7 @@ export const state = {
     isHovered: false,
     leaveTimer: null,
     currentState: 'idle',
+    lastPetPose: null,
     actionTimeout: null,
     bubbleTimeout: null,
     sleepRecoveryTimer: null,

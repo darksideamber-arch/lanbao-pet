@@ -4,8 +4,7 @@ import { speech } from './speech.mjs';
 import { state, getActiveForm } from './state.mjs';
 import { isFormId } from './forms.mjs';
 
-// 「性格」只在页面加载后的第一次设置里定初始形态。之后任何设置变化（音量、勿扰…）
-// 都不能把已经变过身的当前形态悄悄拨回 petForm。
+// 首次加载时初始化性格，后续由设置变更事件处理。
 let initialFormSeeded = false;
 
 // 主进程传来的东西不一定是可信形状，逐项收进来

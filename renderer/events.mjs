@@ -21,7 +21,7 @@ import {
     startSpiritLoop
 } from './pet-actions.mjs';
 import { applyPresence } from './presence.mjs';
-import { refreshAppearance, adoptFormSetting, cycleForm, startFormSwitcher } from './form-switcher.mjs';
+import { refreshAppearance, adoptFormSetting, startFormSwitcher } from './form-switcher.mjs';
 import { startIdleMotion } from './motion.mjs';
 import { applySettings } from './settings.mjs';
 import { getActiveForm, personalize, state } from './state.mjs';
@@ -31,7 +31,6 @@ import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
 import {
     applyWorkAnnouncement,
     applyWorkStatus,
-    handleWorkBadgeClick,
     handleWorkButtonClick,
     hideWorkDisplay,
     initWorkDisplayButton,
@@ -40,7 +39,6 @@ import {
 } from './work-status.mjs';
 
 // 右键菜单里的操作（菜单本身由主进程画，见 menus.js）
-const CONTEXT_ACTION_CYCLE_FORM = 'cycle-form';
 const CONTEXT_ACTION_CLEAR_CHAT = 'clear-chat';
 
 function bindGlobalEvents() {
@@ -62,6 +60,7 @@ function bindGlobalEvents() {
     retryButton.addEventListener('click', retryChat);
     document.body.addEventListener('contextmenu', (event) => {
         event.preventDefault();
+        if (event.target.closest('#work-badge')) return;
         ipcRenderer.send('open-context-menu');
     });
     document.body.addEventListener('dragstart', (event) => event.preventDefault());
@@ -76,11 +75,9 @@ function bindElementEvents() {
         onPetMouseLeave: handlePetMouseLeave,
         onManualSleep: handleManualSleep,
         onEatAction: eatAction,
-        onCycleForm: cycleForm,
         onWorkButtonClick: handleWorkButtonClick,
         onToggleWorkDisplay: toggleWorkDisplay,
         onHideWorkDisplay: hideWorkDisplay,
-        onWorkBadgeClick: handleWorkBadgeClick,
         onCopyReply: copyLastReply,
         onClearChat: clearChatHistory,
         onBubblePress: skipTypewriter
@@ -143,6 +140,9 @@ function bindIpcEvents() {
     ipcRenderer.on('work-status', applyWorkStatus);
     ipcRenderer.on('pet-reminder', (payload) => handlePetReminder(payload?.kind));
     ipcRenderer.on('standby-changed', (on) => {
+        clearTimeout(state.leaveTimer);
+        state.leaveTimer = null;
+        state.isHovered = false;
         state.standby = Boolean(on);
         document.body.classList.toggle('standby', Boolean(on));
         if (!on) syncWindowHeight();
@@ -164,8 +164,7 @@ function bindIpcEvents() {
     });
     ipcRenderer.on('work-announcement', applyWorkAnnouncement);
     ipcRenderer.on('context-action', ({ action } = {}) => {
-        if (action === CONTEXT_ACTION_CYCLE_FORM) cycleForm();
-        else if (action === CONTEXT_ACTION_CLEAR_CHAT) clearChatHistory();
+        if (action === CONTEXT_ACTION_CLEAR_CHAT) clearChatHistory();
     });
 }
 

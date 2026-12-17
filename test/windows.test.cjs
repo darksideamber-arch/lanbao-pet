@@ -169,7 +169,7 @@ test('设置窗口能换「性格」：和形态绑定，换完形态也换', ()
     assert.ok(read('renderer/events.mjs').includes('adoptFormSetting(state.settings.petForm)'), '设置变化时 adopt');
 });
 
-test('形态不自动切换：只有手动「变身」才换', () => {
+test('只从设置更改性格和外观', () => {
     const switcher = read('renderer/form-switcher.mjs');
     const formSource = read('renderer/forms.mjs');
     const stateSource = read('renderer/state.mjs');
@@ -179,8 +179,9 @@ test('形态不自动切换：只有手动「变身」才换', () => {
     assert.ok(!formSource.includes('AUTO_FORM_SWITCH'), '自动切换的节奏配置也清掉');
     assert.ok(!stateSource.includes('formPinned'), '手动固定的状态不再需要');
 
-    assert.ok(switcher.includes('export function cycleForm()'), '手动变身按钮还在');
-    assert.ok(switcher.includes('switchForm(nextFormId('), 'cycleForm 走手动轮换');
+    assert.doesNotMatch(switcher, /cycleForm|formButton/);
+    assert.doesNotMatch(read('index.html'), /form-btn|🎭/);
+    assert.doesNotMatch(read('renderer/ui-shell-events.mjs'), /onCycleForm|formButton/);
     assert.ok(switcher.includes('export function adoptFormSetting'), '设置里改性格还是能换形态');
 });
 
@@ -236,4 +237,12 @@ test('追鼠标/趴窗口：光标驱动脸朝向，贴边有靠边反馈', () =
     assert.ok(events.includes("ipcRenderer.on('mouse-cursor'"), '渲染层要处理光标事件');
     assert.ok(drag.includes('edge-lean-left') && drag.includes('edge-lean-right'), '贴边要向左/右靠');
     assert.ok(html.includes('edge-lean-right'), '要有靠边动画');
+});
+
+test('待命头像主动取消鼠标穿透，过期的离开请求不再穿透头像', () => {
+    const main = read('main.js');
+    const mode = main.slice(main.indexOf('function setStandbyMode'),main.indexOf('function showSystemNotification'));
+    assert.match(mode, /target\.setIgnoreMouseEvents\(false\)[\s\S]*standby-changed/);
+    assert.match(main, /ipcMain\.on\("set-ignore-mouse-events"[^}]+\}[\s\S]{0,130}if \(standbyMode\) return;/);
+    assert.match(read('renderer/events.mjs'), /'standby-changed'[\s\S]{0,80}clearTimeout\(state.leaveTimer\)/);
 });

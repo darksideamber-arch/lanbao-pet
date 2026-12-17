@@ -3,7 +3,6 @@ import {
     bubbleClearButton,
     bubbleCopyButton,
     eatButton,
-    formButton,
     heartIcon,
     input,
     inputWrap,
@@ -11,7 +10,6 @@ import {
     petFace,
     sidePanel,
     sleepButton,
-    workBadge,
     workBadgeClose,
     workButton
 } from './dom.mjs';
@@ -121,7 +119,6 @@ export function bindUiShellEvents(handlers) {
 
     sleepButton.addEventListener('click', handlers.onManualSleep);
     eatButton.addEventListener('click', handlers.onEatAction);
-    formButton.addEventListener('click', handlers.onCycleForm);
     workButton.addEventListener('click', () => handlers.onWorkButtonClick());
     workButton.addEventListener('contextmenu', (event) => {
         event.preventDefault();
@@ -132,12 +129,6 @@ export function bindUiShellEvents(handlers) {
         workBadgeClose.addEventListener('click', (event) => {
             event.stopPropagation();
             handlers.onHideWorkDisplay();
-        });
-    }
-    if (workBadge) {
-        workBadge.addEventListener('click', (event) => {
-            if (event.target.closest('#work-badge-close')) return;
-            handlers.onWorkBadgeClick?.();
         });
     }
 }

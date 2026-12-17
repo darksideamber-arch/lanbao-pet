@@ -70,12 +70,12 @@ test('开机自启搬到了设置窗口里（托盘里不再有）', () => {
     assert.equal(byLabel(buildTrayTemplate(DEFAULT_SETTINGS))['开机自启'], undefined);
 });
 
-test('右键菜单也瘦身了：变身、模式单选、设置、退出', () => {
+test('右键菜单也瘦身了：模式单选、设置、退出', () => {
     const template = buildContextMenuTemplate(DEFAULT_SETTINGS);
     const items = byLabel(template);
 
-    assert.equal(template[0].label, '变身一次');
-    assert.equal(items['变身一次'].action, ACTIONS.cycleForm);
+    assert.equal(template[0].label, '正常模式');
+    assert.equal(items['变身一次'], undefined);
     assert.equal(items['正常模式'].type, 'radio');
     assert.equal(items['正常模式'].checked, true);
     assert.equal(items['设置…'].action, ACTIONS.openSettings);

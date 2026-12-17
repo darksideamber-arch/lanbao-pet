@@ -1,15 +1,23 @@
-## [下载蓝宝桌宠 2.6.5](https://darksideamber-arch.github.io/lanbao-pet/)
+## [下载 Blumi 蓝宝桌宠 2.6.6](https://darksideamber-arch.github.io/lanbao-pet/)
 
 | 电脑 | 推荐下载 | 其他选择 |
 | --- | --- | --- |
-| Mac · Apple 芯片（M 系列） | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.dmg) | |
-| Mac · Intel | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.dmg) | |
-| Windows · Intel / AMD | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-x64.exe) |
-| Windows · ARM | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.5/lanbao-pet-2.6.5-arm64.exe) |
+| Mac · Apple 芯片（M 系列） | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64.dmg) | |
+| Mac · Intel | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64.dmg) | |
+| Windows · Intel / AMD | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64.exe) |
+| Windows · ARM | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64.exe) |
 
-打开 DMG 并将蓝宝拖入「应用程序」，或在 Windows 上运行安装程序。首次使用将进入桌宠向导，API 和 AI 工具可稍后配置。升级前建议在「设置 → 工具」中备份，退出旧版后再安装。
+在 Mac 上打开 DMG，将 Blumi 拖入「应用程序」。如果看到「蓝宝桌宠」，也是同一个应用。在 Windows 上请运行安装程序。首次使用将进入桌宠向导，API 和 AI 工具可稍后配置。升级前建议在「设置 → 工具」中备份，退出旧版后再安装。
 
 Mac 版仅本地签名，未经 Apple 公证。Windows 版未签名。系统可能提示无法验证开发者，请核对来源和 SHA256SUMS。自动更新使用的 ZIP、YML 和 blockmap 文件不需要手动下载。
+
+## v2.6.6 更新内容
+
+- 工作牌按 AI 工具分组。每项任务分别显示名称、用时和状态，长列表可以滚动或上下拖动。点击任务不再打开编辑器，完成的任务会在 1 分钟后自动收起。
+- 修复 Codex 并行任务的确认和完成提醒。一个任务结束时，其他任务继续显示各自的进度。
+- 新增可选的「Codex 本地状态检测」。开启后可在重启时恢复旧对话里仍在运行的任务，并过滤后台和子代理事件。任务短标题最多 10 个字，仅在本机内存中使用。此功能默认关闭。
+- 支持咖啡动作的皮肤会在互动时交替展示原有动作和喝咖啡的动作。皮肤和性格可以分别在设置中选择，侧边栏移除了「变身」按钮。
+- 更新 Blumi 名称和圣诞图标，沿用原来的设置和皮肤目录。
 
 ## v2.6.5 更新内容
 

@@ -66,7 +66,8 @@ function hasLanbaoHook(data) {
 
 function hookProblem(data, tool) {
     if (!hasLanbaoHook(data)) return '';
-    for (const event of ['UserPromptSubmit', 'PreToolUse', 'Stop']) {
+    const required = tool === 'codex' ? HOOK_RECIPES.codex.events : ['UserPromptSubmit', 'PreToolUse', 'Stop'];
+    for (const event of required) {
         const groups = data.hooks[event];
         if (!Array.isArray(groups) || !groups.some(isLanbaoHookGroup)) return '接入配置不完整，请重新接入';
         const valid = groups.filter(isLanbaoHookGroup).some(group => group.hooks.some(entry => {
@@ -103,7 +104,7 @@ function inspectHookStatus(tool, { homeDir = os.homedir() } = {}) {
     try {
         const { exists, data } = readJsonObject(configPath);
         const installed = hasLanbaoHook(data);
-        const needsUpdate = installed && tool === 'codex' && ['Interrupt','PostToolUse'].some(
+        const needsUpdate = installed && tool === 'codex' && HOOK_RECIPES.codex.events.some(
             event => !Array.isArray(data.hooks[event]) || !data.hooks[event].some(isLanbaoHookGroup));
         return { tool, label, configPath, exists, installed, needsUpdate, problem: hookProblem(data, tool), error: '' };
     } catch (error) {

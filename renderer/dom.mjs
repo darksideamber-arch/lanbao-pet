@@ -32,7 +32,6 @@ export const bubbleCopyButton = document.getElementById('bubble-copy-btn');
 export const bubbleClearButton = document.getElementById('bubble-clear-btn');
 export const sleepButton = document.getElementById('sleep-btn');
 export const eatButton = document.getElementById('eat-btn');
-export const formButton = document.getElementById('form-btn');
 export const workButton = document.getElementById('work-btn');
 export const layers = {
     idle: document.getElementById('img-idle'),

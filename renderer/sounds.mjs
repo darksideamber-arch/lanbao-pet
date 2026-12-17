@@ -4,6 +4,8 @@ import { state } from './state.mjs';
 
 export const SOUND_DEBOUNCE_MS = 800;
 
+// 每次确认可能有独立编号，只保留最近的防抖记录。
+const MAX_SOUND_SCOPES = 128;
 const lastPlayedAt = new Map();
 
 // 正在播放的 Audio 必须有人继续引用着：Chromium 的 GC 会在播放途中把它回收，
@@ -58,9 +60,11 @@ export function playSound(kind, now = Date.now(), scope = '') {
     if (!file) return false;
 
     const key = scope ? `${kind}:${scope}` : kind;
-    const previous = lastPlayedAt.get(key) || 0;
-    if (now - previous < SOUND_DEBOUNCE_MS) return false;
+    const previous = lastPlayedAt.get(key);
+    if (previous !== undefined && now - previous < SOUND_DEBOUNCE_MS) return false;
+    lastPlayedAt.delete(key);
     lastPlayedAt.set(key, now);
+    if (lastPlayedAt.size > MAX_SOUND_SCOPES) lastPlayedAt.delete(lastPlayedAt.keys().next().value);
 
     try {
         // 最多同时留 6 个；再多就把最老的停掉，免得一直攒

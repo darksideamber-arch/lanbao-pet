@@ -103,7 +103,7 @@ test('使用指南覆盖了新手最容易卡住的三件事', () => {
 
 test('向导里带上了使用方法和说明', () => {
     const html = read('setup.html');
-    for (const keyword of ['蓝宝怎么玩', '点一下它', '输入框', '按住拖', '右键', '工作牌', '去确认', '记住：', '忘记：']) {
+    for (const keyword of ['蓝宝怎么玩', '点一下它', '输入框', '按住拖', '右键', '工作牌', '确认中', '对应的 AI 工具', '记住：', '忘记：']) {
         assert.ok(html.includes(keyword), `向导里应出现「${keyword}」`);
     }
 });
@@ -132,10 +132,11 @@ test('「蓝宝怎么玩」是向导里独立的一页，并配了右侧工作�
 
     assert.ok(html.includes('id="step-play"'), '要有独立的一页');
     assert.ok(html.includes('蓝宝怎么玩'), '标题要有');
-    for (const keyword of ['小憩', '干饭', '变身', 'AI 干活状态', '精力']) {
+    for (const keyword of ['小憩', '干饭', 'AI 干活状态', '精力']) {
         assert.ok(html.includes(keyword), `应说明右侧按钮「${keyword}」`);
     }
-    for (const emoji of ['💤', '🍱', '🎭', '📋', '❤️']) {
+    assert.doesNotMatch(html, /🎭|变身/);
+    for (const emoji of ['💤', '🍱', '📋', '❤️']) {
         assert.ok(html.includes(emoji), `要配上按钮图标 ${emoji}`);
     }
     assert.ok(js.includes("document.getElementById('step-play')"), 'show() 要能切到这一页');
@@ -272,7 +273,7 @@ test('向导必须逐页前进，只有本窗口的最后一步能启动桌宠�
         starts: 0
     };
     const src = read('main.js');
-    const register = src.slice(src.indexOf('function registerSetupIpc()'), src.indexOf('function focusWorkTool('));
+    const register = src.slice(src.indexOf('function registerSetupIpc()'), src.indexOf('function notifySettingsChanged()'));
     require('node:vm').runInNewContext(register + '\nregisterSetupIpc();', state);
     const event = { sender: state.setupWin.webContents };
     const step = handlers.get('setup-step');

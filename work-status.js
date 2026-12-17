@@ -56,7 +56,7 @@ const STALE_AFTER_MS = 30 * 60 * 1000;
 const RESULT_TTL_MS = 10 * 60 * 1000;
 // 同一件活反复“等确认”时，多久内不重复提醒
 const WAITING_REMIND_INTERVAL_MS = 30 * 1000;
-// 几秒就干完的短活不值得庆祝：只有开了头、并且干了这么久以上的活才播报“干完了”
+// 普通上报和旧 Hook 不为短活播报。能确认独立聊天已结束时，不受此限制。
 const QUICK_JOB_MS = 15 * 1000;
 // Stop 之后其他 hook 仍可能要求 Codex 继续。短暂保留工作牌，期间有新活动就撤销完成。
 const CODEX_STOP_GRACE_MS = 3000;
@@ -89,6 +89,24 @@ function cleanText(value, maxLength) {
     return truncate(String(value ?? '').replace(/\s+/g, ' ').trim(), maxLength);
 }
 
+const titleCharacters = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+
+// 只取本轮真实请求的开头。附件路径、自动插入的上下文和提问答复都不是任务名。
+function codexTaskTitle(rawText) {
+    if (typeof rawText !== 'string') return '';
+    const input = rawText.slice(0, 4096).trim();
+    const request = input.match(/(?:^|\n)## My request(?: for Codex)?:\s*([\s\S]*)/i);
+    const text = (request ? request[1] : input).replace(/\s+/g, ' ').trim();
+    if (!text || /^(?:<|# (?:Files mentioned|AGENTS\.md)|\[?https?:\/\/|\/(?:Users|home|var)\/|[A-Z]:[\\/]|\x60{3}|data:|sk-|gh[pousr]_|github_pat_|(?:api[_ -]?key|token|password|bearer|密码|密钥)\s*[:=： ]|[{\[]["{])/i.test(text)) return '';
+    let title = '';
+    let length = 0;
+    for (const {segment} of titleCharacters.segment(text)) {
+        if (++length > 10 || title.length + segment.length > 80) break;
+        title += segment;
+    }
+    return title.trim();
+}
+
 function isPlainObject(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -116,6 +134,28 @@ function createEvent({ state, source, id, task = '', detail = '' }) {
     return { state, key: jobKey(source, id), source, id, task, detail };
 }
 
+function firstIdentifier(...values) {
+    for (const value of values) {
+        if (typeof value !== 'string' && !Number.isSafeInteger(value)) continue;
+        const id = cleanText(value, MAX_ID_LENGTH);
+        if (id) return id;
+    }
+    return '';
+}
+
+// /status 的显式 id 优先。Hook 中的 id 可能只属于一次工具调用，不能作为会话编号。
+function taskIdentifier(payload, explicitId) {
+    return firstIdentifier(explicitId, payload.session_id, payload.thread_id, payload['thread-id'], payload.conversationId,
+        payload.sessionId, payload.threadId, payload.conversation_id, payload['session-id'], payload['conversation-id'],
+        payload.task_id, payload.taskId, payload['task-id']) || 'default';
+}
+
+function taskName(payload, allowTitle = false) {
+    const names = [payload.task, payload.taskName, payload.task_name, payload.taskTitle, payload.task_title];
+    if (allowTitle) names.push(payload.title);
+    return cleanText(names.find(value => typeof value === 'string' && value.trim()), MAX_TASK_LENGTH);
+}
+
 // 直接报状态的请求：POST /status 的请求体
 //   state   必填：working / waiting / done / error / clear
 //   source  来源，可选（也可以用 X-Lanbao-Tool 请求头传）
@@ -129,17 +169,23 @@ function normalizeStatusEvent(rawPayload, { tool = '' } = {}) {
     if (state !== CLEAR_STATE && !isWorkState(state)) return null;
 
     const source = normalizeSource(rawPayload.source || tool);
-    const id = cleanText(rawPayload.id, MAX_ID_LENGTH) || 'default';
+    const id = taskIdentifier(rawPayload, rawPayload.id);
     const isActive = isActiveState(state);
     const detail = cleanText(rawPayload.detail, MAX_DETAIL_LENGTH);
 
-    return createEvent({
+    const event = createEvent({
         state,
         source,
         id,
-        task: isActive ? cleanText(rawPayload.task, MAX_TASK_LENGTH) : '',
+        task: isActive ? taskName(rawPayload, true) : '',
         detail: state === CLEAR_STATE ? '' : detail
     });
+    const turnId = firstIdentifier(rawPayload.turn_id, rawPayload['turn-id'], rawPayload.turnId);
+    if (turnId) {
+        event.turnId = turnId;
+        if (state === 'working') event.questionResolved = true;
+    }
+    return event;
 }
 
 function firstText(...values) {
@@ -191,23 +237,50 @@ function describeToolUse(toolName, toolInput) {
 // 其余事件（会话启动、压缩、空闲提醒等）和蓝宝没关系，返回 null 表示忽略。
 // Codex 旧版的 notify 是另一种格式：JSON 作为命令的最后一个参数传进来，靠 type 字段认出来。
 const WAITING_NOTIFICATION_TYPES = Object.freeze(['permission_prompt', 'agent_needs_input']);
+function questionReplyId(text) {
+    // Hook 和会话文件中同一编号的转义层数不同，只匹配提问标识里的调用编号。
+    const marker = text.slice(0, 768).replace(/\\/g, '');
+    return /"questionItemId"\s*:\s*"\["[\w.]*request_user_input(?:_async)?",\s*"([\w-]{1,128})"/.exec(marker)?.[1];
+}
+
+// 不根据任务正文猜测来源。只有明确的后台/子代理元数据才直接排除。
+function isInternalCodexSession(payload) {
+    const sources = [payload.thread_source, payload.threadSource, payload.session_source, payload.sessionSource, payload.source];
+    return payload.ephemeral === true || payload.is_ephemeral === true || payload.is_subagent === true
+        || sources.some(source => source?.subagent || ['subagent', 'internal', 'background', 'ephemeral'].includes(source));
+}
+
 function hookToStatusEvent(tool, rawPayload) {
     if (!isPlainObject(rawPayload)) return null;
 
     const source = normalizeSource(tool);
+    if (source.key === 'codex' && isInternalCodexSession(rawPayload)) return null;
     const event = parseHookEvent(source, rawPayload);
-    if (!event || source.key !== 'codex') return event;
+    if (!event) return null;
 
     // session_id 标识线程，turn_id 才标识这一轮。旧版 notify 使用带连字符的字段。
-    const turnId = cleanText(rawPayload.turn_id || rawPayload['turn-id'], MAX_ID_LENGTH);
+    const turnId = firstIdentifier(rawPayload.turn_id, rawPayload['turn-id'], rawPayload.turnId);
     if (turnId) event.turnId = turnId;
-    if (turnId && rawPayload.hook_event_name === 'PreToolUse') event.toolStarting = true;
+    if (!event.task && isActiveState(event.state) && !event.answerOnly) {
+        const title = taskName(rawPayload);
+        event.task = source.key === 'codex' ? codexTaskTitle(title) : title;
+    }
+    if (source.key !== 'codex') return event;
+    const name = rawPayload.hook_event_name || rawPayload.hookEventName;
+    if (turnId && name === 'PreToolUse') event.toolStarting = true;
+    if (name === 'PermissionRequest' || name === 'PostToolUse' || name === 'PreToolUse') {
+        event.toolId = cleanText(rawPayload.tool_use_id || rawPayload.call_id || rawPayload.toolCall?.id, MAX_ID_LENGTH);
+        event.toolName = cleanText(rawPayload.tool_name || rawPayload.toolCall?.name, 100);
+        if (name === 'PostToolUse') event.toolFinished = true;
+        if (name === 'PermissionRequest') event.approvalPending = true;
+        if (event.state === 'waiting') event.waitId = event.toolId;
+    }
     if (event.state === 'done') event.codexStop = true;
     return event;
 }
 
 function parseHookEvent(source, rawPayload) {
-    const id = cleanText(rawPayload.session_id || rawPayload.thread_id || rawPayload['thread-id'] || rawPayload.conversationId, MAX_ID_LENGTH) || 'default';
+    const id = taskIdentifier(rawPayload);
     const toolCall = isPlainObject(rawPayload.toolCall) ? rawPayload.toolCall : null;
     const input = isPlainObject(rawPayload.tool_input)
         ? rawPayload.tool_input
@@ -225,11 +298,16 @@ function parseHookEvent(source, rawPayload) {
             const prompt = firstText(rawPayload.prompt, rawPayload.lastUserInput);
             // Codex 提问渠道的回答会包成 <send_user_message_question_reply>… 再塞回成一条“用户消息”：
             // 这不是新任务，别把那串 JSON 当任务名（沿用上一轮的任务名）。
-            // 任何一条用户消息都说明用户开口了 → 挂着的提问可以结束了（questionResolved）。
+            // 提问答复只解除对应请求，普通新消息则表示下一轮开始。
             if (prompt.trimStart().startsWith('<send_user_message_question_reply>')) {
-                return { ...createEvent({ state: 'working', source, id }), questionResolved: true };
+                return { ...createEvent({ state: 'working', source, id }), questionResolved: true,
+                    answerOnly: true, toolId: questionReplyId(prompt) };
             }
-            return { ...createEvent({ state: 'working', source, id, task: prompt }), questionResolved: true };
+            const title = taskName(rawPayload, true);
+            const task = source.key === 'codex'
+                ? codexTaskTitle(title) || codexTaskTitle(rawPayload.prompt || rawPayload.lastUserInput)
+                : title || prompt;
+            return { ...createEvent({ state: 'working', source, id, task }), questionResolved: true };
         }
         case 'PreToolUse':
             // Codex 的 request_user_input_async / Claude Code 的 AskUserQuestion：它在等人回答，不是在干活
@@ -241,7 +319,10 @@ function parseHookEvent(source, rawPayload) {
             }
             return createEvent({ state: 'working', source, id, detail: describeToolUse(toolName, input) });
         case 'PostToolUse':
-            // 提问工具一返回就只是「已收到」——它在等用户回答，不是干完了，忽略
+            // 同步提问在工具返回时已获答复；异步工具的返回只表示问题已送达。
+            if (source.key === 'codex' && /(?:^|[._])request_user_input$/i.test(toolName)) {
+                return { ...createEvent({ state: 'working', source, id }), questionResolved: true, answerOnly: true };
+            }
             if (isWaitingToolName(toolName)) return null;
             return createEvent({ state: 'working', source, id, detail: describeToolUse(toolName, input) });
         case 'PermissionRequest':
@@ -268,8 +349,9 @@ function parseHookEvent(source, rawPayload) {
         case 'StopFailure':
             return createEvent({ state: 'error', source, id, detail: firstText(rawPayload.error?.message, rawPayload.message) });
         case 'Interrupt':
-        case 'SessionEnd':
             return createEvent({ state: CLEAR_STATE, source, id });
+        case 'SessionEnd':
+            return { ...createEvent({ state: CLEAR_STATE, source, id }), sessionEnd: true };
         default:
             return null;
     }
@@ -281,6 +363,8 @@ function toPublicJob(job, now = Date.now) {
         source: job.source.label,
         id: job.id,
         state: job.state,
+        ...(job.waitId ? { waitId: job.waitId } : {}),
+        ...(job.partialDone ? { partialDone: true } : {}),
         task: job.task,
         detail: job.detail,
         // 开始干活的时间。只收到“干完了”而没收到“开始”的活，不知道是什么时候开始的，记为 null
@@ -299,6 +383,49 @@ function toPublicJob(job, now = Date.now) {
  */
 function createWorkTracker({ now = Date.now } = {}) {
     const jobs = new Map();
+    let nextWaitId = 0;
+    // 同一个调用的 Hook 和会话标记可能晚到，已回答的请求不应再次弹出。
+    const resolved = new Set();
+    const requestKey = (key, id) => JSON.stringify([key, id]);
+    function rememberResolved(key, request) {
+        if (!request.id) return;
+        resolved.add(requestKey(key, request.id));
+        if (resolved.size > 128) resolved.delete(resolved.values().next().value);
+    }
+
+    // 提问可以和审批并行。只移除刚回答的那一项，其余请求仍在工作牌上等待。
+    function matchesResponse(request, event) {
+        if (request.question !== Boolean(event.answerOnly)) return false;
+        if (request.id && event.toolId) return request.id === event.toolId;
+        return request.question || !request.toolName || !event.toolName || request.toolName === event.toolName;
+    }
+
+    function pendingRequests(previous, event) {
+        const requests = previous?.requests?.slice() || [];
+        if (event.answerOnly || event.toolFinished) {
+            const index = requests.findIndex(request => matchesResponse(request, event));
+            if (index >= 0) rememberResolved(event.key, requests.splice(index, 1)[0]);
+        } else if (event.questionResolved || (!isActiveState(event.state) && !previous?.awaitingAnswer)) {
+            for (const request of requests) rememberResolved(event.key, request);
+            requests.length = 0;
+        }
+        if (event.questionPending || event.approvalPending) {
+            const question = Boolean(event.questionPending);
+            const same = requests.find(request => request.question === question && (
+                request.id && event.waitId ? request.id === event.waitId : question || request.detail === event.detail
+            ));
+            if (same) {
+                // 旧版 Hook 可能没有编号，用本地记录补齐，保留播报时使用的标识。
+                if (!same.id && event.waitId) same.id = event.waitId;
+            } else {
+                requests.push({ question, id:event.waitId, waitId:event.waitId || 'request-' + ++nextWaitId,
+                    toolName:event.toolName, detail:event.detail });
+                if (requests.length > 16) requests.shift();
+            }
+        }
+        return requests;
+    }
+
     // 留下少量已结束的轮次编号，防止中断后迟到的工具结果把任务重新点亮。
     const endedTurns = new Set();
     function rememberEnd(job) {
@@ -311,7 +438,10 @@ function createWorkTracker({ now = Date.now } = {}) {
     function prune(time) {
         let removed = false;
 
+        // 同批任务可能耗时不同。等最后一项结束后，再一起清理完成行。
+        const busy = [...jobs.values()].some(job => isActiveState(job.state) && time - job.updatedAt <= STALE_AFTER_MS);
         jobs.forEach((job, key) => {
+            if (busy && !isActiveState(job.state) && job.startedAt != null) return;
             const limit = isActiveState(job.state) ? STALE_AFTER_MS : RESULT_TTL_MS;
             if (time - job.updatedAt > limit) {
                 jobs.delete(key);
@@ -338,22 +468,49 @@ function createWorkTracker({ now = Date.now } = {}) {
 
         const time = now();
         const previous = jobs.get(event.key);
+        // 本地记录可以补上 Hook 漏掉的提问，但不能把旧问题的回答配到新问题上。
+        if (event.sessionEnd && previous && !isActiveState(previous.state)) return [];
+        if (event.titleOnly) {
+            // 本地标题仅补到同一轮的工作牌，不改变待确认、完成计时或已有标题。
+            if (previous && previous.turnId === event.turnId && isActiveState(previous.state)) {
+                previous.badgeTitle ||= event.badgeTitle;
+            }
+            return [];
+        }
+        if (event.waitId && resolved.has(requestKey(event.key, event.waitId))) return [];
+        if (event.answerOnly && !previous?.requests.some(request => matchesResponse(request, event))) return [];
         const turnKey = event.turnId && JSON.stringify([event.key, event.turnId]);
         if (turnKey && endedTurns.has(turnKey)) {
             // 同一轮确实开始下一次调用时允许继续。迟到的 PostToolUse 不能重新开工。
             if (!event.toolStarting || previous?.state !== 'done' || previous.turnId !== event.turnId) return [];
             endedTurns.delete(turnKey);
         }
+        if (event.localActivity) {
+            if (event.questionPending || event.answerOnly) {
+                if (previous && ((previous.turnId && previous.turnId !== event.turnId) || !isActiveState(previous.state))) return [];
+            } else if (event.state === 'working') {
+                if (previous && isActiveState(previous.state) && (!previous.turnId || previous.turnId === event.turnId)) {
+                    // Hook 可能先到且不含轮次编号。只补齐标记，保留审批、提问和原有计时。
+                    previous.turnId = event.turnId;
+                    if (event.independent) previous.independent = true;
+                    previous.badgeTitle ||= event.badgeTitle;
+                    if (Number.isFinite(event.startedAt)) previous.startedAt = Math.min(previous.startedAt, event.startedAt);
+                    return [];
+                }
+            } else if (!previous || previous.turnId !== event.turnId || !isActiveState(previous.state)) {
+                return [];
+            }
+        }
         const differentTurn = previous?.turnId && event.turnId && previous.turnId !== event.turnId;
         // 新一轮的用户输入可以接替旧轮次。旧工具回调、Stop 和 Interrupt 不能结束新一轮。
         if (differentTurn && isActiveState(previous.state) && !event.questionResolved) return [];
 
         if (differentTurn && event.questionResolved) rememberEnd(previous);
-        if (event.codexStop) {
-            // 没见过对应的活动、已结束或还在等用户回答时，孤立的 Stop 不表示工作完成。
-            if (!previous || !isActiveState(previous.state) || previous.awaitingAnswer) return [];
-            if (previous.turnId && !event.turnId) return [];
+        if (event.codexStop || (event.localActivity && event.state === 'done')) {
+            // 同轮结束标记可补上缺失的 Stop。两个来源共用一次宽限期，仍在等确认时不报完成。
+            if (previous?.state !== 'working' || (previous.turnId && !event.turnId)) return [];
             previous.pendingStop ??= { event, time };
+            if (event.localActivity) previous.pendingStop.event = event;
             return [];
         }
         return record(event, time);
@@ -369,26 +526,33 @@ function createWorkTracker({ now = Date.now } = {}) {
 
         const previous = jobs.get(event.key) || null;
         if (event.source.key === 'codex' && !isActiveState(event.state) && !previous?.awaitingAnswer) rememberEnd(previous || event);
-        if (event.source.key === 'codex' && isActiveState(event.state) && !isActiveState(previous?.state)) {
-            // 下次被中断或过期时，不能再把之前其他线程的完成结果翻出来。
-            for (const [key, job] of jobs) {
-                if (job.source.key === 'codex' && job.state === 'done') jobs.delete(key);
+        // 所有工具共用一批并行任务。只有上一批全部结束后，才清空上次的结果。
+        if (isActiveState(event.state) && !isActiveState(previous?.state)
+            && ![...jobs.values()].some(job => isActiveState(job.state))) {
+            jobs.clear();
+        }
+        let partialDone = false;
+        let mergeNotice = false;
+        if (event.state === 'done' && event.source.key === 'codex') {
+            const others = [...jobs.values()].filter(job =>
+                job.key !== event.key && job.source.key === 'codex' && isActiveState(job.state));
+            // 独立聊天完成时单独提示，不能把其他窗口也说成已结束。
+            partialDone = others.length > 0;
+            // 旧 Hook 或同时结束时只合并提示音，工作牌仍保留每一项。
+            mergeNotice = partialDone && (!(event.independent || previous?.independent) ||
+                others.some(j => j.pendingStop && j.pendingStop.time + CODEX_STOP_GRACE_MS <= now()));
+            if (mergeNotice) {
+                if (previous?.deferredDone || (previous && time - previous.startedAt >= QUICK_JOB_MS)) {
+                    for (const job of others) job.deferredDone = true;
+                }
             }
         }
-        // 同一来源的多个会话共用一句「Codex 干完了」。中间结果不参与之后的补报。
-        if (event.state === 'done' && event.source.key === 'codex' && [...jobs.values()].some(
-            job => job.key !== event.key && job.source.key === 'codex' && isActiveState(job.state)
-        )) {
-            jobs.delete(event.key);
-            return [];
-        }
-        // Codex 的 request_user_input_async 是“异步提问”：工具立刻返回，但它还挂着等你回答。
-        // 在用户回答（下一次 UserPromptSubmit）之前，这一轮一直算「等你确认」——
-        // 不能被后来那些 working / done 的事件盖回去，不然“等你确认”一晃就没了。
-        const awaitingAnswer = Boolean(previous?.awaitingAnswer) && event.questionResolved !== true;
-        const state = awaitingAnswer ? 'waiting' : event.state;
+        const requests = pendingRequests(previous, event);
+        const current = requests.at(-1);
+        const state = current ? 'waiting' : event.state;
+        const waitId = current?.waitId;
         // 上一条还处在“干活 / 等确认”，说明这次事件属于同一轮；否则（没有记录，或上一轮已经结束）是新的一轮
-        const newPrompt = event.questionResolved && event.task && event.turnId && previous?.turnId && previous.turnId !== event.turnId;
+        const newPrompt = event.questionResolved && !event.answerOnly && event.turnId && previous?.turnId && previous.turnId !== event.turnId;
         const sameTurn = Boolean(previous) && isActiveState(previous.state) && !newPrompt;
         const wasWaiting = previous?.state === 'waiting';
         const wasFinishedAs = previous && !isActiveState(previous.state) ? previous.state : null;
@@ -401,14 +565,23 @@ function createWorkTracker({ now = Date.now } = {}) {
             id: event.id,
             // 只保留当前轮次。新的活动替换整条记录，也会自动取消尚未确认的 Stop。
             turnId: event.turnId || (sameTurn ? previous.turnId : null),
+            localActivity: event.localActivity === true && (!sameTurn || previous.localActivity),
+            independent: event.independent === true || (sameTurn && previous.independent),
+            partialDone,
+            deferredDone: sameTurn && previous.deferredDone,
+            waitId,
+            requests,
             state,
-            // 还挂着一个等用户回答的提问吗（Codex 的 request_user_input_async 是异步的，工具早返回了）
-            awaitingAnswer: event.questionPending === true || awaitingAnswer,
+            awaitingAnswer: requests.some(request => request.question),
             // “还在干活”的事件不带任务名时，沿用这一轮开始时的任务名
-            task: event.task || (sameTurn ? previous.task : ''),
+            task: sameTurn && previous.awaitingAnswer && event.questionResolved && previous.task
+                ? previous.task : event.task || (sameTurn ? previous.task : ''),
+            badgeTitle: (sameTurn && previous.badgeTitle) || event.badgeTitle,
             // 结束后不再显示干活途中调用的工具；用户刚回了话（新 prompt / 回答了提问）也别留着上一条工具
-            detail: event.detail || (sameTurn && isActive && !event.questionResolved ? previous.detail : ''),
-            startedAt: sameTurn ? previous.startedAt : (isActive ? time : null),
+            detail: current ? current.detail :
+                event.detail || (sameTurn && isActive && !event.questionResolved ? previous.detail : ''),
+            startedAt: sameTurn ? previous.startedAt : (isActive ?
+                (event.localActivity && Number.isFinite(event.startedAt) ? Math.min(event.startedAt, time) : time) : null),
             finishedAt: isActive ? null : time,
             updatedAt: time,
             // 最近一次提醒“等确认”的时间；null 表示这一轮还没提醒过
@@ -422,22 +595,35 @@ function createWorkTracker({ now = Date.now } = {}) {
             announcements.push({ kind: 'start', job: toPublicJob(job, () => time), at: time });
         }
 
-        // 进入“等确认”时提醒；同一轮里反复等确认，隔一阵才再提醒一次
-        if (state === 'waiting' && !wasWaiting && (job.waitingAnnouncedAt === null || time - job.waitingAnnouncedAt >= WAITING_REMIND_INTERVAL_MS)) {
+        // 明确的不同请求各提醒一次。普通状态上报没有请求标识，保留原来的限频。
+        const shouldNotifyWait = waitId ? !previous?.requests.some(request => request.waitId === waitId) :
+            !wasWaiting && (job.waitingAnnouncedAt === null || time - job.waitingAnnouncedAt >= WAITING_REMIND_INTERVAL_MS);
+        if (state === 'waiting' && shouldNotifyWait) {
             job.waitingAnnouncedAt = time;
-            announcements.push({ kind: 'waiting', job: toPublicJob(job, () => time), at: time });
+            announcements.push({ kind: 'waiting', job: toPublicJob(job, () => time), at: time, ...(waitId ? { waitId } : {}) });
         }
 
-        // 干完 / 出错：只有状态真的变了才播报。几秒就结束的短活不庆祝，免得每问一句蓝宝都蹦一下
-        if (!isActive && wasFinishedAs !== state) {
+        // 只在状态真正改变时提醒。独立聊天的真实结束标记和较早合并的长任务均需播报。
+        if (!isActive && !mergeNotice && wasFinishedAs !== state) {
             const durationMs = job.startedAt === null ? null : time - job.startedAt;
-            if (state === 'error' || durationMs === null || durationMs >= QUICK_JOB_MS) {
+            if (state === 'error' || durationMs === null || durationMs >= QUICK_JOB_MS || job.deferredDone ||
+                (event.localActivity && job.independent)) {
                 announcements.push({ kind: state, job: toPublicJob(job, () => time), at: time });
             }
         }
 
         jobs.set(event.key, job);
-        trimActiveJobs(event.key);
+        if (isActive) {
+            trimActiveJobs(event.key);
+        } else {
+            const completed = [...jobs.values()].filter(entry => !isActiveState(entry.state));
+            if (completed.length === jobs.size) {
+                for (const entry of completed) entry.updatedAt = time;
+            }
+            if (completed.length > MAX_ACTIVE_JOBS) {
+                jobs.delete(completed.sort((a,b) => a.finishedAt - b.finishedAt)[0].key);
+            }
+        }
         return announcements;
     }
 
@@ -482,14 +668,20 @@ function createWorkTracker({ now = Date.now } = {}) {
         return announcements;
     }
 
-    function snapshot() {
+    function snapshot({ forBadge = false } = {}) {
         const time = now();
         prune(time);
 
-        const list = [...jobs.values()].map((job) => toPublicJob(job, () => time));
+        const list = [...jobs.values()].map(job => {
+            const item = toPublicJob(job, () => time);
+            // 本地会话短标题只交给桌宠窗口，不进入 HTTP、系统通知或聊天上下文。
+            if (forBadge && job.badgeTitle) item.badgeTitle = job.badgeTitle;
+            if (forBadge && !isActiveState(job.state) && job.startedAt != null) item.badgeResult = true;
+            return item;
+        });
         const active = list.filter((job) => isActiveState(job.state));
         const latestFinished = list
-            .filter((job) => !isActiveState(job.state))
+            .filter((job) => !isActiveState(job.state) && !job.partialDone)
             .sort((a, b) => b.finishedAt - a.finishedAt)[0];
 
         let state = IDLE_STATE;
@@ -500,7 +692,19 @@ function createWorkTracker({ now = Date.now } = {}) {
         return { state, activeCount: active.length, jobs: list, updatedAt: time };
     }
 
-    return { apply, checkLongRunning, snapshot, tick, nextStopDelay, flushStops };
+    function touchLocalActivity(id) {
+        const job = jobs.get(jobKey({key:'codex'},id));
+        if (job?.localActivity && job.state === 'working') job.updatedAt = now();
+    }
+
+    function clearLocalActivity() {
+        for (const [key, job] of jobs) {
+            if (job.localActivity) jobs.delete(key);
+            else delete job.badgeTitle;
+        }
+    }
+
+    return { apply, checkLongRunning, snapshot, tick, nextStopDelay, flushStops, clearLocalActivity, touchLocalActivity };
 }
 
 // 没有任何活时的状态。updatedAt 是这份状态的时间戳
@@ -686,6 +890,9 @@ module.exports = {
     describeWorkJob,
     describeWorkSnapshot,
     hookToStatusEvent,
+    codexTaskTitle,
+    isInternalCodexSession,
+    questionReplyId,
     idleWorkSnapshot,
     isActiveState,
     normalizeStatusEvent,

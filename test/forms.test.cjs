@@ -148,22 +148,6 @@ test('niuma keeps the original main-line lines verbatim', async () => {
     assert.equal(personas.getPersona('niuma').replies.networkDown, '网络炸了，打工人罢工...');
 });
 
-test('manual cycling visits every form once and returns to the start', async () => {
-    const { nextFormId, FORM_ORDER } = await forms;
-
-    let current = FORM_ORDER[0];
-    const visited = [];
-
-    for (let step = 0; step < FORM_ORDER.length; step += 1) {
-        current = nextFormId(current);
-        visited.push(current);
-    }
-
-    assert.deepEqual(visited, [...FORM_ORDER.slice(1), FORM_ORDER[0]]);
-    assert.equal(new Set(visited).size, FORM_ORDER.length);
-    assert.equal(nextFormId('not-a-form'), FORM_ORDER[1], '未知形态按默认形态处理');
-});
-
 test('system prompt is built from the active form persona and falls back to the default', () => {
     const niumaPrompt = personas.buildSystemPrompt(personas.getPersona('niuma'));
 
@@ -184,7 +168,7 @@ test('system prompt is built from the active form persona and falls back to the 
     assert.ok(personas.buildSystemPrompt(null).includes('蓝宝猫喵'), '没有人设时退回默认形态');
 });
 
-test('固定内置或上传的皮肤时，变身只改变性格，缺图不会污染其他性格', async () => {
+test('固定内置或上传的皮肤时，更改性格保留贴图，缺图不会污染其他性格', async () => {
     const { spritesFor, appearanceId, FORM_ORDER, getForm } = await forms;
     const custom = { skinId:'测试', skinStates:{ idle:'a.gif', eat:'b.png' } };
     for (const id of FORM_ORDER) {
@@ -197,4 +181,22 @@ test('固定内置或上传的皮肤时，变身只改变性格，缺图不会�
         assert.deepEqual(spritesFor(id,{ skinId:'missing' }), original);
         assert.deepEqual(spritesFor(id,{ skinId:'' }), original);
     }
+});
+
+test('点击互动按皮肤轮换，先普通互动，再喝咖啡，缺图不切回待机图', async () => {
+    const { spritesFor, nextPetPose, DEFAULT_FORM_ID } = await forms;
+    const states = { idle: 'idle.png', serve: 'serve.png', coffee: 'coffee.png' };
+    const custom = (skinStates) => spritesFor(DEFAULT_FORM_ID, {skinId: 'xmas', skinStates});
+    const cycle = (sprites) => {
+        const poses = [];
+        for (let i = 0; i < 4; i++) poses.push(nextPetPose(sprites, poses.at(-1)));
+        return poses;
+    };
+    const alternating = ['serve', 'coffee', 'serve', 'coffee'];
+    assert.deepEqual(cycle(custom(states)), alternating);
+    assert.deepEqual(cycle(spritesFor(DEFAULT_FORM_ID, {skinId:'builtin:niuma'})), alternating);
+    assert.deepEqual(cycle(custom({...states, coffee: undefined})), Array(4).fill('serve'));
+    assert.deepEqual(cycle(custom({...states, coffee: states.serve})), Array(4).fill('serve'));
+    assert.deepEqual(cycle(custom({...states, serve: undefined})), Array(4).fill('coffee'));
+    assert.deepEqual(cycle(custom({idle: states.idle})), Array(4).fill('serve'));
 });

@@ -17,6 +17,7 @@ const {
     normalizeStatusEvent
 } = require('./work-status');
 const { createStatusServer } = require('./status-server');
+const { watchCodexActivity } = require('./codex-activity');
 
 const STATUS_FILE = 'workStatus.json';
 // 状态文件里可能有访问令牌，只允许本机当前用户读取
@@ -46,6 +47,32 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
     function lastHookAt(tool) { return received.get(tool) ?? null; }
     function resetHook(tool) { received.delete(tool); }
     let server = null;
+    let stopActivity = null;
+    let localAt = null;
+    function setCodexLocalActivity(enabled) {
+        if (!enabled) {
+            if (!stopActivity) return;
+            stopActivity();
+            stopActivity = null;
+            localAt = null;
+            tracker?.clearLocalActivity();
+            if (tracker) onUpdate(tracker.snapshot({ forBadge:true }));
+        } else if (running && !stopActivity) {
+            stopActivity = watchCodexActivity({
+                log,
+                onActivity: id => tracker?.touchLocalActivity(id),
+                onVerifiedHook(event) {
+                    received.set('codex', Date.now());
+                    server?.receiveEvent(event);
+                },
+                onEvent(event) {
+                    if (!tracker) return;
+                    localAt = Date.now();
+                    server?.receiveEvent(event);
+                }
+            });
+        }
+    }
     // 运行中的实际参数：port 是真正监听的端口；fallback 为 true 表示配置的端口被占用、换了别的
     let running = null;
     // 每次启动 / 停止都会让它加一。启动要等端口连上才完成，期间如果又被停掉，旧的那次启动就作废
@@ -85,13 +112,16 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
      * 实际端口以返回值（和状态文件）为准。
      * 返回 null 表示这次启动还没完成就被一次更新的启动或停止取代了。
      */
-    async function start({ port, token = '' } = {}) {
+    async function start({ port, token = '', codexLocalActivity = false } = {}) {
         const ticket = ++session;
         await close();
         if (ticket !== session) return null;
 
         tracker = createWorkTracker();
         const created = createStatusServer({ tracker, port, token, onUpdate, onAnnouncement, log,
+            acceptHook(event,payload) {
+                return event.source.key !== 'codex' || !stopActivity || stopActivity.acceptHook(event,payload);
+            },
             onHook(tool) {
                 if (ticket === session && Object.hasOwn(TOOL_LABELS, tool)) received.set(tool, Date.now());
             }
@@ -118,6 +148,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         server = created;
         running = { port: boundPort, token, fallback };
         writeStatusFile();
+        setCodexLocalActivity(codexLocalActivity);
         return { port: boundPort, fallback };
     }
 
@@ -131,6 +162,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
 
     async function close() {
         clearDemoTimers();
+        setCodexLocalActivity(false);
         received.clear();
         const current = server;
         server = null;
@@ -144,8 +176,8 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         if (current) await current.stop();
     }
 
-    function snapshot() {
-        return tracker ? tracker.snapshot() : idleWorkSnapshot();
+    function snapshot(options) {
+        return tracker ? tracker.snapshot(options) : idleWorkSnapshot();
     }
 
     // 托盘菜单要用的信息。令牌本身不往外给，只说明有没有
@@ -177,7 +209,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
             const event = normalizeStatusEvent({ source: '演示', id: demoId, ...payload });
             if (!event) return;
             const announcements = tracker.apply(event);
-            onUpdate(tracker.snapshot());
+            onUpdate(tracker.snapshot({ forBadge:true }));
             announcements.forEach((announcement) => onAnnouncement(announcement));
         };
 
@@ -206,7 +238,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         return true;
     }
 
-    return { start, stop, snapshot, info, buildSetupText, runDemo, lastHookAt, resetHook };
+    return { start, stop, snapshot, info, buildSetupText, runDemo, lastHookAt, resetHook, setCodexLocalActivity, lastLocalActivity: () => localAt };
 }
 
 module.exports = { STATUS_FILE, createWorkStatusService, isPortUnavailableError, statusFilePath };

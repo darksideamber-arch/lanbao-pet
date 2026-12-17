@@ -106,6 +106,7 @@ function createStatusServer({
     token = '',
     host = '127.0.0.1',
     onHook = () => {},
+    acceptHook = () => true,
     onUpdate = () => {},
     onAnnouncement = () => {},
     setTimer = setInterval,
@@ -140,7 +141,7 @@ function createStatusServer({
     }
 
     function publish(announcements) {
-        const snapshot = tracker.snapshot();
+        const snapshot = tracker.snapshot({ forBadge:true });
         onUpdate(snapshot);
         announcements.forEach((announcement) => onAnnouncement(announcement));
         return snapshot;
@@ -159,10 +160,14 @@ function createStatusServer({
         stopTimer.unref?.();
     }
 
-    function applyEvent(event, res) {
+    function receiveEvent(event) {
         const snapshot = publish(tracker.apply(event));
-        if (event.codexStop) scheduleStops();
+        scheduleStops();
+        return snapshot;
+    }
 
+    function applyEvent(event, res) {
+        const snapshot = receiveEvent(event);
         sendJson(res, 200, { ok: true, applied: true, state: snapshot.state, activeCount: snapshot.activeCount });
     }
 
@@ -226,7 +231,7 @@ function createStatusServer({
             if (pathname === HOOK_PATH) {
                 const event = hookToStatusEvent(tool, payload);
                 // 认不出的 hook 事件（会话启动、压缩、空闲提醒等）不是错误：收下，但什么都不做
-                if (!event) {
+                if (!event || !acceptHook(event, payload)) {
                     sendJson(res, 200, { ok: true, applied: false });
                     return;
                 }
@@ -294,7 +299,7 @@ function createStatusServer({
 
                 const bound = server.address();
                 pruneTimer = setTimer(() => {
-                    if (tracker.tick()) onUpdate(tracker.snapshot());
+                    if (tracker.tick()) onUpdate(tracker.snapshot({ forBadge:true }));
                     if (typeof tracker.checkLongRunning === 'function') {
                         tracker.checkLongRunning().forEach((announcement) => onAnnouncement(announcement));
                     }
@@ -326,7 +331,7 @@ function createStatusServer({
         });
     }
 
-    return { start, stop };
+    return { start, stop, receiveEvent };
 }
 
 module.exports = { RequestError, createStatusServer, hostnameOf, isLoopbackHost, readBody, tokenMatches };

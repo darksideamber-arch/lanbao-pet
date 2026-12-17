@@ -42,9 +42,9 @@ export const WORK_BUBBLE_MS = Object.freeze({
 });
 
 // 干完 / 出错的结果在头顶的工作牌上留多久。比主进程保留结果的时间短：
-// 晚回来的人由“补报”负责告诉，工作牌只负责让人扫一眼就知道刚刚发生了什么
-// 活干完之后工作牌还留一会儿，让人别错过结果；原来是 2 分钟，常常一转头就没了
-export const WORK_RESULT_SHOW_MS = 5 * 60 * 1000;
+// 每项任务从各自完成的时间开始计时，其他任务的刷新不会延长展示。
+export const WORK_RESULT_SHOW_MS = 60 * 1000;
+const WORK_ERROR_SHOW_MS = 5 * 60 * 1000;
 
 // 顶部最多摆几个平台芯片，超出折算成 +N
 const MAX_BADGE_AGENTS = 3;
@@ -79,7 +79,7 @@ export function activeWorkJobs(snapshot) {
 
 // 已经结束的活（干完、出错）
 export function finishedWorkJobs(snapshot) {
-    return jobsOf(snapshot).filter((job) => job.state === 'done' || job.state === 'error');
+    return jobsOf(snapshot).filter((job) => (job.state === 'done' && !job.partialDone) || job.state === 'error');
 }
 
 // 最值得先说的那件活：有人等着确认就先说它，否则说最近有动静的那件
@@ -96,12 +96,28 @@ export function latestWorkResult(snapshot) {
     return latestBy(finishedWorkJobs(snapshot), 'finishedAt');
 }
 
-// 播报可能因输入、勿扰等原因晚到。只允许当时那条完成记录发声，不能借另一轮的结果补报。
+// 只核对本次完成，不让另一个工具较新的结果吞掉这次通知。
 export function isCurrentCompletion(snapshot, job) {
     if (job?.state !== 'done') return false;
-    const result = latestWorkResult(snapshot);
-    return result?.state === 'done' && result.key === job.key && result.finishedAt === job.finishedAt
-        && !(job.source === 'Codex' && activeWorkJobs(snapshot).some(active => active.source === job.source));
+    const current = jobsOf(snapshot).find(item => item.key === job.key);
+    if (current?.state !== 'done' || current.finishedAt !== job.finishedAt
+        || Boolean(current.partialDone) !== Boolean(job.partialDone)) return false;
+    if (job.source !== 'Codex') return true;
+    const running = activeWorkJobs(snapshot).some(item => item.source === job.source);
+    return job.partialDone ? running : !running;
+}
+
+export function completionSoundScope(job) {
+    return JSON.stringify([job.key, job.finishedAt]);
+}
+
+export function isCurrentWait(snapshot, job) {
+    return job?.state === 'waiting' && jobsOf(snapshot).some(current =>
+        current.state === 'waiting' && current.key === job.key && current.waitId === job.waitId);
+}
+
+export function waitingSoundScope({ job, waitId = job?.waitId }) {
+    return waitId ? JSON.stringify([job?.key, waitId]) : (job?.key || '');
 }
 
 // 某种播报说的是哪件活：干完 / 出错说最近结束的那件，其余说最要紧的正在进行的那件
@@ -146,16 +162,17 @@ export function describeWorkStatus(snapshot, now = Date.now()) {
 
 /**
  * 点过 ×「暂时收起」之后，还要不要显示工作牌：
- * 只有出现了一个当时不存在的新任务时才重新出现；原来那批活干完了也不弹。
+ * 新任务或新的待确认请求会重新显示。已收起的同一条请求不反复弹出。
  * snoozedKeys 为 null 表示没收起过。
  */
-export function shouldShowSnoozedBadge(snoozedKeys, snapshot) {
+export function shouldShowSnoozedBadge(snoozedKeys, snapshot, previous = snapshot) {
     if (!snoozedKeys || snoozedKeys.size === 0) return true;
 
     const active = activeWorkJobs(snapshot);
     if (active.length === 0) return false;
 
-    return active.some((job) => !snoozedKeys.has(job.key));
+    return active.some((job) => !snoozedKeys.has(job.key)
+        || (job.state === 'waiting' && !isCurrentWait(previous, job)));
 }
 
 // 工作牌还能显示多久（毫秒）。还有活在干时一直显示、不需要收起，返回 null；不该显示时也返回 null
@@ -164,7 +181,7 @@ export function workBadgeTtl(snapshot, now = Date.now()) {
 
     const result = latestWorkResult(snapshot);
     if (!result || !Number.isFinite(result.finishedAt)) return null;
-    return result.finishedAt + WORK_RESULT_SHOW_MS - now;
+    return result.finishedAt + (result.state === 'error' ? WORK_ERROR_SHOW_MS : WORK_RESULT_SHOW_MS) - now;
 }
 
 // 工作牌上的简短耗时标签：“<1m”“3m”“1h 5m”；已结束或未知开始时间返回空字符串
@@ -217,6 +234,33 @@ export function formatDoneDuration(job) {
 }
 
 // 工作牌上显示的内容；没有活（也没有刚结束的活）时返回 null
+// 完成时间按实际停止计。给 Hook 的结束确认留出余量，随后自动还原任务摘要。
+export function partialDoneTtl(snapshot, now = Date.now()) {
+    const job = latestBy(jobsOf(snapshot).filter(item => item.partialDone && item.state === 'done'), 'finishedAt');
+    if (!Number.isFinite(job?.finishedAt) || !isCurrentCompletion(snapshot, job)) return 0;
+    return Math.max(0, job.finishedAt + 9000 - now);
+}
+
+// 只安排最近一次可见变化。即使所有任务都结束，先完成的行也要准时消失。
+export function nextBadgeRefresh(snapshot, now = Date.now()) {
+    let next = workBadgeTtl(snapshot, now) ?? Infinity;
+    const partial = partialDoneTtl(snapshot, now);
+    if (partial > 0) next = Math.min(next, partial);
+    for (const job of jobsOf(snapshot)) {
+        if (job.state !== 'done' || !Number.isFinite(job.finishedAt)) continue;
+        const remaining = job.finishedAt + WORK_RESULT_SHOW_MS - now;
+        if (remaining > 0) next = Math.min(next, remaining);
+    }
+    return Number.isFinite(next) && next > 0 ? next : null;
+}
+
+function activeSummary(snapshot, job, now, limit) {
+    const name = job.badgeTitle || job.task;
+    const text = job.state === 'waiting' ? (job.detail || name) : (name || job.detail);
+    if (job.source !== 'Codex' || !partialDoneTtl(snapshot, now)) return truncate(text, limit);
+    return truncate(text ? '1 个任务完成 · ' + text : '1 个任务完成', limit);
+}
+
 export function workBadgeModel(snapshot, now = Date.now()) {
     const lead = leadWorkJob(snapshot);
     if (lead) {
@@ -227,7 +271,7 @@ export function workBadgeModel(snapshot, now = Date.now()) {
             status: BADGE_WORDS[lead.state].status,
             elapsed: formatShortElapsed(lead, now),
             // 正在干活时说它在做哪件事；等人确认时说它具体在等什么
-            detail: truncate(lead.state === 'waiting' ? (lead.detail || lead.task) : (lead.task || lead.detail), BADGE_TEXT_LIMIT)
+            detail: activeSummary(snapshot, lead, now, BADGE_TEXT_LIMIT)
         };
     }
 
@@ -242,7 +286,7 @@ export function workBadgeModel(snapshot, now = Date.now()) {
         status: BADGE_WORDS[result.state].status,
         elapsed: formatDoneDuration(result),
         // 干完了说它做的是哪件事；出错了说出的是什么错
-        detail: truncate(result.state === 'error' ? (result.detail || result.task) : (result.task || result.detail), BADGE_TEXT_LIMIT)
+        detail: truncate(result.state === 'error' ? (result.detail || result.task) : (result.badgeTitle || result.task || result.detail), BADGE_TEXT_LIMIT)
     };
 }
 
@@ -311,34 +355,71 @@ export function workBadgeAgents(snapshot, now = Date.now()) {
     return shown;
 }
 
-// 多任务分栏：同时有 2 个及以上活跃任务时，给每个平台一栏；单任务或无任务返回空数组
+const taskLabels = { working: '正在干', waiting: '确认中', done: '干完了', error: '出错了' };
+const characters = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+
+function shortTaskName(job) {
+    const text = (job.badgeTitle || job.task || '').replace(/\s+/g, ' ').trim();
+    let title = '';
+    let count = 0;
+    for (const {segment} of characters.segment(text)) {
+        if (++count > 10) break;
+        title += segment;
+    }
+    return title.trim();
+}
+
+// 同一批按开始顺序排列，正在调用的工具和审批详情都不改变行名。
+function taskRows(jobs, now) {
+    jobs.sort((a, b) => a.startedAt - b.startedAt || String(a.key).localeCompare(String(b.key)));
+    const names = jobs.map(shortTaskName);
+    return jobs.map((job, i) => {
+        const duplicate = names[i] && names.indexOf(names[i]) !== names.lastIndexOf(names[i]);
+        const duration = (job.finishedAt ?? now) - job.startedAt;
+        return {
+            key: job.key,
+            name: names[i] || '任务 ' + (i + 1),
+            number: duplicate ? i + 1 : 0,
+            state: job.state,
+            status: taskLabels[job.state],
+            elapsed: Number.isFinite(job.startedAt) && duration >= 0 ? formatDuration(duration / 1000) : '',
+            waiting: job.state === 'waiting',
+            urgent: job.state === 'waiting' && now - job.updatedAt >= 30000,
+            stale: job.state === 'working' && now - job.updatedAt >= QUIET_WARN_MS
+        };
+    });
+}
+
+// 按来源分组，任意一个工具都可以有多条并行任务。
 export function workBadgeJobList(snapshot, now = Date.now()) {
     const active = activeWorkJobs(snapshot);
-    if (active.length < 2) return [];
-
-    // 一个平台一栏：同一个平台的多个会话合并成一条，露最要紧的那条
-    const bySource = new Map();
-    active.forEach((job) => {
-        const source = truncate(job.source, 24) || 'AI';
-        const previous = bySource.get(source);
-        const weight = (item) => (item.state === 'waiting' ? 2 : 1);
-        if (!previous
-            || weight(job) > weight(previous)
-            || (weight(job) === weight(previous) && (job.updatedAt || 0) > (previous.updatedAt || 0))) {
-            bySource.set(source, job);
-        }
+    if (!active.length && !(workBadgeTtl(snapshot, now) > 0)) return [];
+    const groups = new Map();
+    const result = active.length ? null : latestWorkResult(snapshot);
+    const visible = jobsOf(snapshot).filter(job => {
+        if (isActive(job)) return true;
+        if (job.state === 'done' && (!Number.isFinite(job.finishedAt) || now >= job.finishedAt + WORK_RESULT_SHOW_MS)) return false;
+        return job.badgeResult || job.partialDone || job === result;
     });
+    if (visible.length < 2) return [];
+    for (const job of visible) {
+        const source = job.source || 'AI';
+        if (!groups.has(source)) groups.set(source, []);
+        groups.get(source).push(job);
+    }
 
-    // 等人确认的排最前面（最需要看一眼），其余按最近有动静排，列表顺序才不会来回跳
-    const ordered = [...bySource.values()].sort((left, right) => {
-        const leftWaiting = left.state === 'waiting' ? 0 : 1;
-        const rightWaiting = right.state === 'waiting' ? 0 : 1;
-        if (leftWaiting !== rightWaiting) return leftWaiting - rightWaiting;
-        return (right.updatedAt || 0) - (left.updatedAt || 0);
+    const grouped = visible.length > groups.size || visible.length !== active.length;
+    const ordered = [...groups.values()].map(jobs => {
+        const lead = leadWorkJob({jobs}) || latestBy(jobs,'finishedAt');
+        return {jobs, lead, first:Math.min(...jobs.map(j => j.startedAt ?? now))};
     });
+    // 多行分组的位置固定，滚动中不会因心跳刷新换位。
+    ordered.sort((a,b) => grouped
+        ? a.first - b.first || a.lead.source.localeCompare(b.lead.source)
+        : Number(b.lead.state === 'waiting') - Number(a.lead.state === 'waiting') || b.lead.updatedAt - a.lead.updatedAt);
 
-    // 双保险：只剩已结束的栏不该占位（active 已经筛过，这里防上报乱序）
-    return ordered.filter((job) => isActive(job)).map((job) => ({
+    return ordered.map(({jobs,lead:job}) => ({
+        tasks: taskRows(jobs, now),
         state: job.state,
         icon: BADGE_WORDS[job.state].icon,
         platformLogo: sourceLogo(job.source),
@@ -347,14 +428,13 @@ export function workBadgeJobList(snapshot, now = Date.now()) {
         status: BADGE_WORDS[job.state].status,
         elapsed: formatShortElapsed(job, now),
         // 行里主推「在做什么」：等人确认时说在等什么，干活时说任务名
-        summary: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 36),
-        // 等你确认的行可以点：一键切到对应工具窗口
+        summary: activeSummary(snapshot, job, now, 36),
         waiting: job.state === 'waiting',
         // 等超过 30 秒就轻微脉动，提醒别再拖了
         urgent: job.state === 'waiting' && (now - (job.updatedAt || now)) >= 30 * 1000,
         // 干活中但很久没上报，可能是卡死了
         stale: job.state === 'working' && (now - (job.updatedAt || now)) >= QUIET_WARN_MS,
-        detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.task || job.detail), 40)
+        detail: truncate(job.state === 'waiting' ? (job.detail || job.task) : (job.badgeTitle || job.task || job.detail), 40)
     }));
 }
 
@@ -386,7 +466,7 @@ export function canAnnounceWork(view) {
  * returned 为 true（你刚回到电脑前）时，先说一句“你不在的时候……”；这句话说的就是这次选中的那件活，
  * 所以它和这件活原本的播报都算说过。
  */
-export function nextWorkAnnouncement(pending, snapshot, { returned = false } = {}) {
+export function nextWorkAnnouncement(pending, snapshot, { returned = false, completion } = {}) {
     const kinds = pending instanceof Set ? [...pending] : (Array.isArray(pending) ? pending : []);
     const result = latestWorkResult(snapshot);
     const active = activeWorkJobs(snapshot);
@@ -394,7 +474,7 @@ export function nextWorkAnnouncement(pending, snapshot, { returned = false } = {
     let kind = null;
     if (kinds.includes('error') && result?.state === 'error') kind = 'error';
     else if (kinds.includes('waiting') && active.some((job) => job.state === 'waiting')) kind = 'waiting';
-    else if (kinds.includes('done') && isCurrentCompletion(snapshot, result)) kind = 'done';
+    else if (kinds.includes('done') && !completion?.partialDone && isCurrentCompletion(snapshot, completion || result)) kind = 'done';
     else if (kinds.includes('long') && active.some((job) => job.state === 'working')) kind = 'long';
     else if (kinds.includes('start') && active.some((job) => job.state === 'working')) kind = 'start';
     if (!kind) return null;

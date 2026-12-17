@@ -4,14 +4,11 @@
 
 export const DEFAULT_FORM_ID = 'lanbao';
 
-// 顺序即手动“变身”的轮换顺序
 export const FORM_ORDER = ['lanbao', 'caishen', 'niuma', 'zhenhuan'];
 
 // 每个形态都要给这六个状态各指定一张图；单图形态可以全部指向同一张
 export const SPRITE_STATES = ['idle', 'serve', 'coffee', 'eat', 'sleep'];
 
-// 变身动效前半段（缩小淡出）时长，结束后才真正换图
-export const FORM_TRANSFORM_OUT_MS = 220;
 
 // 运行时素材目录：原图在 assets/source，由 scripts/optimize-sprites.py 缩图转成 WebP 放到这里
 export const SPRITE_DIR = 'assets/sprites';
@@ -674,18 +671,19 @@ export function spritesFor(formId, settings = {}) {
     return Object.fromEntries(SPRITE_STATES.map(key => [key, skinStates[key] || skinStates.idle]));
 }
 
+// 缺图时皮肤会沿用待机图，不把它当作独立的咖啡互动。
+export function nextPetPose(sprites, previous) {
+    if (!sprites.coffee || sprites.coffee === sprites.idle || sprites.coffee === sprites.serve) return 'serve';
+    if (!sprites.serve || sprites.serve === sprites.idle) return 'coffee';
+    return previous === 'serve' ? 'coffee' : 'serve';
+}
+
 export function isFormId(value) {
     return typeof value === 'string' && Object.prototype.hasOwnProperty.call(FORMS, value);
 }
 
 export function getForm(formId) {
     return isFormId(formId) ? FORMS[formId] : FORMS[DEFAULT_FORM_ID];
-}
-
-// 手动“变身”：按 FORM_ORDER 轮换到下一个形态
-export function nextFormId(formId) {
-    const currentIndex = FORM_ORDER.indexOf(getForm(formId).id);
-    return FORM_ORDER[(currentIndex + 1) % FORM_ORDER.length];
 }
 
 // 所有形态用到的图片文件（去重），用于启动时预加载

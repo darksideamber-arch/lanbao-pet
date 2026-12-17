@@ -1,7 +1,6 @@
 const { validateDirect } = require('./setup-config');
 const { parseReminder } = require('./reminder-intent');
 const { app, dialog, BrowserWindow, Menu, Notification, clipboard, globalShortcut, ipcMain, powerMonitor, screen, shell } = require('electron');
-const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -210,6 +209,8 @@ function setStandbyMode(enabled) {
         return;
     }
 
+    // 小头像必须能接收点击；普通模式下刚好启用的穿透不能沿用。
+    target.setIgnoreMouseEvents(false);
     if (standbyMode) {
         hiddenByDnd = false;
         if (!standbyReturnBounds) standbyReturnBounds = target.getBounds();
@@ -231,9 +232,9 @@ function setStandbyMode(enabled) {
     refreshTray();
 }
 
-function showSystemNotification(title, body, { onClick } = {}) {
+function showSystemNotification(title, body, { onClick, silent = false } = {}) {
     if (!Notification.isSupported()) return;
-    const notice = new Notification({ title, body, silent: false });
+    const notice = new Notification({ title, body, silent });
     if (typeof onClick === 'function') notice.on('click', onClick);
     notice.show();
 }
@@ -252,7 +253,8 @@ function maybeNotifyWorkAnnouncement(announcement) {
     const body = job.detail || job.task || (announcement.kind === 'waiting'
         ? i18n.t('notify.workWaitingHint')
         : i18n.t('notify.workErrorHint'));
-    showSystemNotification(title, body, { onClick: () => showPet() });
+    // 等待确认时由工作牌播放用户选择的提示音，避免系统横幅再响一次。
+    showSystemNotification(title, body, { silent: announcement.kind === 'waiting', onClick: () => showPet() });
 }
 
 function fireReminder(kind) {
@@ -496,6 +498,11 @@ function toolConnections() {
         const health = hookHealth(status, {
             enabled: settings.workStatus, running, lastAt: workStatusService?.lastHookAt?.(tool)
         });
+        const localAt = tool === 'codex' && workStatusService?.lastLocalActivity();
+        if (localAt && localAt > (workStatusService.lastHookAt(tool) || 0)) {
+            health.level = Date.now() - localAt < 180000 ? 'ok' : 'idle';
+            health.text = '已收到本地任务标记 · ' + new Date(localAt).toLocaleTimeString();
+        }
         return { tool, label: status.label, installed: status.installed, health, unreadable: Boolean(status.error), needsUpdate: status.needsUpdate || Boolean(status.problem) };
     });
 }
@@ -563,6 +570,11 @@ function applySettingsPatch(patch) {
         syncWorkStatus().catch((error) => {
             console.error('AI 干活状态联动启动失败:', error);
         });
+    }
+    if ('codexLocalActivity' in patch) {
+        settings = saveSettings({ codexLocalActivity: patch.codexLocalActivity === true });
+        workStatusService?.setCodexLocalActivity(settings.codexLocalActivity);
+        notifySettingsChanged();
     }
     if ('workNotify' in patch) {
         settings = saveSettings({ workNotify: patch.workNotify === true });
@@ -873,29 +885,6 @@ function registerSetupIpc() {
     });
 }
 
-function focusWorkTool({ source = '' } = {}) {
-    if (process.platform !== 'darwin') return;
-
-    const normalized = String(source || '').toLowerCase();
-    const candidates = [];
-    if (normalized.includes('workbuddy')) candidates.push('WorkBuddy');
-    if (normalized.includes('deepseek') || normalized.includes('terminal')) candidates.push('iTerm', 'Warp', 'Terminal');
-    if (normalized.includes('codex') || normalized.includes('claude')) {
-        candidates.push('Cursor', 'Visual Studio Code', 'iTerm', 'Warp', 'Terminal');
-    } else {
-        candidates.push('Cursor', 'Visual Studio Code', 'Terminal');
-    }
-
-    const unique = [...new Set(candidates)];
-    const tryNext = (index) => {
-        if (index >= unique.length) return;
-        execFile('open', ['-a', unique[index]], (error) => {
-            if (error) tryNext(index + 1);
-        });
-    };
-    tryNext(0);
-}
-
 function notifySettingsChanged() {
     const payload = publicSettings(settings);
     sendToRenderer('settings-changed', { ...payload, skipCoffee:suppressCoffee() });
@@ -1064,9 +1053,6 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.toggleVisibility:
             togglePetVisibility();
-            break;
-        case ACTIONS.cycleForm:
-            sendToRenderer('context-action', { action });
             break;
         case ACTIONS.toggleHookInstall: {
             const hookPath = resolveHookScriptPath();
@@ -1472,6 +1458,7 @@ ipcMain.handle("get-response", async (event, userText, chatHistory, formId, requ
 ipcMain.on("set-ignore-mouse-events", (_event, ignore, options = {}) => {
     if (!win || win.isDestroyed()) return;
 
+    if (standbyMode) return;
     win.setIgnoreMouseEvents(Boolean(ignore), options);
 });
 
@@ -1510,10 +1497,6 @@ ipcMain.on('open-context-menu', () => {
 ipcMain.on('copy-text', (_event, text) => {
     if (typeof text !== 'string' || !text) return;
     clipboard.writeText(text);
-});
-
-ipcMain.on('focus-work-tool', (_event, payload) => {
-    focusWorkTool(payload || {});
 });
 
 function resetConversation() {
@@ -1643,7 +1626,7 @@ ipcMain.on('standby-restore', () => {
 ipcMain.handle('get-settings', () => ({ ...publicSettings(settings), skipCoffee:suppressCoffee(), contextVersion }));
 
 // 页面重新加载后向主进程要一次当前的干活状态，工作牌才能接着显示
-ipcMain.handle('get-work-status', () => workStatusService?.snapshot() ?? idleWorkSnapshot());
+ipcMain.handle('get-work-status', () => workStatusService?.snapshot({ forBadge:true }) ?? idleWorkSnapshot());
 
 function startMemoryCleanupWatcher() {
     cleanupMemory();
@@ -1846,6 +1829,7 @@ async function syncWorkStatus() {
     const localConfig = loadLocalConfig();
     if (settings.workStatus) {
         await workStatusService.start({
+            codexLocalActivity: settings.codexLocalActivity,
             port: normalizeStatusPort(getConfigValue('workStatusPort', 'LANBAO_STATUS_PORT', localConfig)),
             token: normalizeStatusToken(getConfigValue('workStatusToken', 'LANBAO_STATUS_TOKEN', localConfig))
         });

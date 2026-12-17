@@ -6,7 +6,6 @@ const ACTIONS = Object.freeze({
     modeStandby: 'mode-standby',
     modeDnd: 'mode-dnd',
     toggleVisibility: 'toggle-visibility',
-    cycleForm: 'cycle-form',
     toggleDoNotDisturb: 'toggle-do-not-disturb',
     toggleStandby: 'toggle-standby',
     toggleHookInstall: 'toggle-hook-install',
@@ -54,11 +53,9 @@ function buildTrayTemplate(settings, { standby = false } = {}) {
     ];
 }
 
-// 右键菜单：变身、模式单选、设置、退出
+// 右键菜单：模式单选、设置、退出
 function buildContextMenuTemplate(settings, { standby = false } = {}) {
     return [
-        { label: '变身一次', action: ACTIONS.cycleForm },
-        { type: 'separator' },
         ...modeItems(settings, { standby }),
         { type: 'separator' },
         { label: '设置…', action: ACTIONS.openSettings },

@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     standbyPosition: null,
     // AI 干活状态联动：在本机开一个只收状态的接口，别的 AI 工具把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝
     workStatus: true,
+    codexLocalActivity: false,
     // AI 等你确认或出错时发送系统通知（勿扰模式下自动静默）
     workNotify: true,
     // 提醒：喝水 / 久坐时蓝宝主动提醒（勿扰时不打扰）
@@ -146,6 +147,7 @@ function normalizeSettings(rawSettings) {
         windowPosition: normalizeWindowPosition(raw.windowPosition),
         standbyPosition: normalizeWindowPosition(raw.standbyPosition),
         workStatus: normalizeBoolean(raw.workStatus, DEFAULT_SETTINGS.workStatus),
+        codexLocalActivity: raw.codexLocalActivity === true,
         workNotify: normalizeBoolean(raw.workNotify, DEFAULT_SETTINGS.workNotify),
         reminderEnabled: normalizeBoolean(raw.reminderEnabled, DEFAULT_SETTINGS.reminderEnabled),
         waterIntervalMinutes: normalizeReminderInterval(raw.waterIntervalMinutes, DEFAULT_SETTINGS.waterIntervalMinutes),

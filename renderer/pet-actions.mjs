@@ -1,5 +1,6 @@
 import { speech } from './speech.mjs';
 import { input } from './dom.mjs';
+import { nextPetPose, spritesFor } from './forms.mjs';
 import {
     isCoffeeTimeWindow,
     state,
@@ -135,12 +136,10 @@ export function checkOfficeTime() {
     const reminderKey = `${todayKey} ${timeStr}`;
     const { lines } = getActiveForm();
 
-    if (isCoffeeTimeWindow(now)) {
-        if (!state.isSleeping && !state.isEating && !state.isThinking && !state.isHovered) {
-            switchImg('coffee');
-        }
-    } else if (state.currentState === 'coffee' && !state.isSleeping && !state.isEating && !state.isThinking) {
-        returnToIdle();
+    // 定时检查不能打断手动互动，气泡结束时 returnToIdle 会恢复时段对应的图。
+    if (!state.isSleeping && !state.isEating && !state.isThinking && !state.isHovered && !state.bubbleTimeout) {
+        if (isCoffeeTimeWindow(now)) switchImg('coffee');
+        else if (state.currentState === 'coffee') returnToIdle();
     }
 
     // 人不在电脑前或开了勿扰：只换图，不弹提醒（回到工位时还在咖啡时段的话，提醒会补上）
@@ -182,7 +181,7 @@ function isPointerOnChatUi(event) {
     if (typeof document.elementFromPoint !== 'function') return false;
 
     const hit = document.elementFromPoint(x, y);
-    return Boolean(hit && typeof hit.closest === 'function' && hit.closest('#chat-bubble-container, .input-box-wrap'));
+    return Boolean(hit && typeof hit.closest === 'function' && hit.closest('#chat-bubble-container, .input-box-wrap, #work-badge'));
 }
 
 const greetedForms = new Set();
@@ -218,6 +217,7 @@ export function handlePetMouseLeave() {
         clearTimeout(state.leaveTimer);
     }
 
+    if (state.standby) return;
     state.leaveTimer = setTimeout(() => {
         if (!state.isHovered && !state.isSleeping && !state.isEating && !state.isThinking) {
             setMouseInteractivity(true, { forward: true });
@@ -232,7 +232,10 @@ function petOnce(line) {
     updateLove(1);
     if (line) showBubble(line, 5000, { source: 'work' });
     else showBubble(pickRandom(getActiveForm().lines.quotes.pet));
-    switchImg('serve');
+    if (!state.isEating && !state.isThinking) {
+        state.lastPetPose = nextPetPose(spritesFor(state.currentForm, state.settings), state.lastPetPose);
+        switchImg(state.lastPetPose);
+    }
 }
 
 export function handleHeartClick() {

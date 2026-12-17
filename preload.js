@@ -11,7 +11,6 @@ const sendChannels = new Set([
     'blur-input',
     'open-context-menu',
     'copy-text',
-    'focus-work-tool',
     'standby-restore'
 ]);
 // 渲染层 → 主进程（等结果）

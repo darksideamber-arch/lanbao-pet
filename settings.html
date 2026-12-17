@@ -19,7 +19,7 @@
             <div class="row">
                 <span class="row-text">
                     <span class="label">性格</span>
-                    <span class="desc">决定说话风格和互动。点 🎭 可以临时换性格。</span>
+                    <span class="desc">决定说话风格和互动。选定的独立皮肤会保持不变。</span>
                 </span>
                 <select id="sel-petForm" aria-label="性格"></select>
             </div>
@@ -147,6 +147,13 @@
             </label>
             <p class="note">勿扰时通知静音；「发送测试状态」例外：会临时把它叫出来演示，结束再藏回去。</p>
 
+            <label class="row">
+                <span class="row-text">
+                    <span class="label">Codex 本地状态检测</span>
+                    <span class="desc">Hooks 没有响应时，蓝宝会在本机识别任务开始、提问、答复、完成和中断。工作牌会显示每个任务开头的 10 个字。短标题只在本机内存中使用，不写入文件或上传。</span>
+                </span>
+                <input type="checkbox" id="chk-codexLocalActivity">
+            </label>
             <div class="row"><span class="label">一键接入工具</span><button class="btn" type="button" id="check-tools">重新检测</button></div>
             <p class="note">配置后请在对应工具中执行一次任务。这里仅记录本次启动后收到的实际事件，演示不计入连接状态。</p>
             <ul id="hook-list" class="hook-list"></ul>
