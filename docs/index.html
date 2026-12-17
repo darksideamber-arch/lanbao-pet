@@ -8,9 +8,9 @@
 <meta name="description" content="让 Blumi 住进你的桌面，陪你聊天，记住重要日子，帮你留意 AI 任务进度。">
 <link rel="icon" type="image/png" sizes="64x64" href="blumi-64.png">
 <link rel="apple-touch-icon" href="blumi-christmas.png">
-<link rel="stylesheet" href="download.css?v=8">
-<script src="download.js?v=5" defer></script>
-<link rel="preload" href="meadow.jpg" as="image">
+<link rel="stylesheet" href="download.css?v=12">
+<script src="download.js?v=6" defer></script>
+<link rel="preload" href="scrapbook.png" as="image">
 <meta property="og:title" content="Blumi 桌宠">
 <meta property="og:description" content="陪你聊天、记事，也帮你留意 AI 的工作进度。支持 Mac 和 Windows。">
 <meta property="og:image" content="https://darksideamber-arch.github.io/lanbao-pet/blumi-christmas.png">
@@ -28,7 +28,7 @@
 </defs></svg>
 
 <header><div class="bar">
-<a class="brand" href="#home"><img src="blumi-64.png" width="32" height="32" alt=""><img class="wordmark" src="blumi-wordmark.png" alt="Blumi"></a>
+<a class="brand" href="#home"><img class="wordmark" src="blumi-wordmark.png" alt="Blumi"></a>
 <nav aria-label="主导航">
 <a href="#christmas">圣诞皮肤</a>
 <a href="#help">安装指南</a>
@@ -37,10 +37,7 @@
 </nav></div></header>
 <main>
 <section class="hero" id="home" aria-labelledby="hero-title">
-<div class="scenery" aria-hidden="true"><div class="center"></div></div>
-<div class="intro">
-<h1 id="hero-title"><img class="wordmark" src="blumi-wordmark.png" alt="Blumi"></h1>
-<p>陪你聊天，帮你记事，<span>也替你盯着 AI 的工作进度。</span></p>
+<h1 id="hero-title"><img src="scrapbook.png" alt="Blumi" fetchpriority="high"></h1>
 <div class="platforms">
 <details name="os" class="platform" data-os="mac">
 <summary><svg><use href="#apple"/></svg>下载 Mac 版<svg class="down"><use href="#down"/></svg></summary>
@@ -61,15 +58,44 @@
 <a class="which" href="#win-security">Windows 阻止运行，怎么办？</a>
 </div></details>
 </div>
-<div class="meta"><a href="https://github.com/darksideamber-arch/lanbao-pet/releases/tag/v2.6.6">版本 2.6.6</a><span>·</span><a href="#christmas">给 Blumi 换上圣诞装 <span aria-hidden="true">›</span></a></div>
-</div>
-<button id="pet" aria-label="摸摸 Blumi，看看它说什么" title="摸摸 Blumi"><span class="bubble" role="status">嗨，我是 Blumi！</span></button>
+<button id="pet" aria-label="摸摸 Blumi，看看它说什么" title="摸摸 Blumi"><span class="bubble" role="status"></span></button>
+</section>
+<section class="about" aria-labelledby="about-title">
+<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M6 54 Q81 26 65 8 Q55 0 40 21 C21 -5 10 20 30 35 S66 40 94 31" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+<h2 id="about-title">陪你聊天、<span>记事</span>，也帮你留意 AI 的工作进度。</h2>
+<p lang="en">Blumi chats with you, takes notes, and keeps an eye on your AI tasks.</p>
 </section>
 <section id="christmas" aria-labelledby="skin-title">
 <div class="feature">
+<svg class="sticker-art" aria-hidden="true" viewBox="0 0 300 120">
+<defs><filter id="gold-wordmark" color-interpolation-filters="sRGB"><feFlood flood-color="#ffda82"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="sticker" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="7" result="edge"/>
+<feFlood flood-color="white"/><feComposite in2="edge" operator="in"/>
+<feDropShadow dx="1" dy="4" stdDeviation="1" flood-color="#243563" flood-opacity=".38"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<defs>
+  <linearGradient id="brass"><stop stop-color="#e59620"/><stop offset=".4" stop-color="#ffe988"/><stop offset="1" stop-color="#f6b63b"/></linearGradient>
+  <g id="bell" stroke="#844215" stroke-width="3" stroke-linejoin="round">
+    <circle cy="57" r="9" fill="#ed9d26"/>
+    <path d="M-29 53Q-20 45-20 25C-20-5 20-5 20 25Q20 45 29 53Z" fill="url(#brass)"/>
+    <rect x="-31" y="48" width="62" height="9" rx="4" fill="#ffda63"/>
+    <path d="M-11 30Q-11 19-6 16" fill="none" stroke="#fff6ca" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</defs>
+<g filter="url(#sticker)" transform="translate(93 33) rotate(-10)">
+  <use href="#bell" transform="translate(-9 0) rotate(26)"/>
+  <use href="#bell" transform="translate(9 0) rotate(-26)"/>
+  <path d="M0 0C-51-48-54 29 0 7C54 29 51-48 0 0Z" fill="#cf2439" stroke="#861628" stroke-width="3"/>
+  <rect x="-10" y="-10" width="20" height="23" rx="7" fill="#ef4242" stroke="#861628" stroke-width="3"/>
+</g>
+<g filter="url(#sticker)" transform="translate(233 78) rotate(18)" stroke-width="3" stroke-linejoin="round">
+  <path d="M0 0Q-24-13-42 0Q-39-19-57-32Q-31-28-27-44Q-25-25-8-29ZM1 0Q5-27-6-37Q14-36 15-59Q27-38 45-44Q31-24 43-15Q18-18 1 0Z" fill="#3b9654" stroke="#125432"/>
+  <path d="M-36-23L0 0 22-37" stroke="#9aca68" fill="none"/>
+  <g fill="#df3040" stroke="#861628"><circle cx="-13" r="11"/><circle cx="7" cy="-8" r="11"/><circle cx="6" cy="11" r="11"/></g>
+</g></svg>
 <div class="gift">
-<p class="eyebrow">节日皮肤</p>
-<h2 id="skin-title">Blumi 的圣诞装</h2>
+<p class="eyebrow">圣诞限定皮肤</p>
+<h2 id="skin-title"><img src="blumi-wordmark.png" alt="Blumi"> 的圣诞装</h2>
 <p class="line">戴好小红帽，捧着热咖啡，等你一起过圣诞。</p>
 <a class="get" href="christmas/lanbao-christmas.zip" download="Blumi-Christmas.zip"><svg><use href="#arrow"/></svg>下载圣诞皮肤</a>
 <p class="note">ZIP 格式 · 约 7 MB · 含 5 种状态</p>
@@ -124,5 +150,5 @@
 <details><summary>第一次使用需要 API Key 吗？</summary><p>首次打开会进入桌宠向导。可以先取名、选性格，了解 AI 对话和工具联动。没有 API Key 也能用基础桌宠功能。在向导里留空接口信息，完成向导后就能看到 Blumi。配置自己的模型服务后才能使用 AI 对话。</p></details>
 <details><summary>升级时如何保留记忆和皮肤？</summary><p>建议先在「设置 → 工具」创建加密备份并记好密码。完全退出旧版再安装新版。升级时保留原有用户数据目录。不要把自己的备份、密钥或聊天记录分享给其他人。</p></details>
 </section></main>
-<footer><span>Blumi</span><a href="#home">返回顶部 ↑</a><a href="https://github.com/darksideamber-arch/lanbao-pet/issues">反馈问题 <svg><use href="#out"/></svg></a></footer>
+<footer><span><a href="https://github.com/darksideamber-arch/lanbao-pet/releases/tag/v2.6.6">Blumi 2.6.6</a></span><a href="#home">返回顶部 ↑</a><a href="https://github.com/darksideamber-arch/lanbao-pet/issues">反馈问题 <svg><use href="#out"/></svg></a></footer>
 </body></html>
