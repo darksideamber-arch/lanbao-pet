@@ -7,7 +7,7 @@
 <title>蓝宝桌宠 · 下载 Mac 和 Windows 版</title>
 <meta name="description" content="让蓝宝住进你的桌面，陪你聊天，记住重要日子，帮你留意 AI 任务进度。">
 <link rel="icon" href="lanbao.webp">
-<link rel="stylesheet" href="download.css?v=4">
+<link rel="stylesheet" href="download.css?v=5">
 <script src="download.js?v=4" defer></script>
 <link rel="preload" href="meadow.jpg" as="image">
 <meta property="og:title" content="蓝宝桌宠">
@@ -110,7 +110,8 @@
 <p>重装或移动蓝宝后，连接脚本的位置可能会变。即使蓝宝显示「已配置」，Codex 也会暂停执行尚未重新审核的脚本。</p>
 <ol>
 <li>右键点蓝宝，进入<strong>「设置」→「AI 干活状态」</strong>，确认已开启联动并接入 Codex。如有「更新接入」，先点它。</li>
-<li>在「终端」输入 <code>codex</code> 启动 Codex 命令行，再输入 <code>/hooks</code> 并回车。逐项核对待审核或已变更的命令，只信任你认可、指向蓝宝安装位置且以 <code>lanbao-hook.sh' codex</code> 结尾的命令。</li>
+<li>在「终端」输入 <code>codex</code> 启动 Codex 命令行，再输入 <code>/hooks</code> 并回车。在事件列表用 ↑ ↓ 选择一行，按回车查看命令。不要在总表按 <code>t</code>，那会信任所有待审核的命令。</li>
+<li>在详情页用 ↑ ↓ 切换命令，查看 <strong>Command</strong> 一栏。只在确认命令指向你信任的蓝宝安装目录、以 <code>lanbao-hook.sh' codex</code> 结尾，且底部显示 <strong>t trust</strong> 时按 <code>t</code>。按 Esc 返回，逐项检查其他待审核的事件。</li>
 <li>在 Codex 新会话里发起一次任务，再回到蓝宝点<strong>「重新检测」</strong>。收到真实事件后，蓝宝会显示「连接正常」。</li>
 </ol>
 <p>「发送测试状态」只演示工作牌，不能验证连接。<a href="https://developers.openai.com/codex/hooks/">查看 Codex 官方说明</a></p>
