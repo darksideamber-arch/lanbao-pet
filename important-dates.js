@@ -40,7 +40,9 @@ function careOccurrence(item, now = new Date()) {
     const earliest = new Date(now);
     earliest.setDate(now.getDate() - 7);
     if (item.lastShown === day) {
-        if (!item.snoozeUntil || item.snoozeUntil > now.getTime()) return null;
+        if (item.retryAt) return item.retryAt <= now.getTime() ? day : null;
+        if (!item.snoozeUntil) return day >= localDay(earliest) ? day : null;
+        if (item.snoozeUntil > now.getTime()) return null;
         // 第七天临近午夜点了稍后，仍应兑现这次明确安排的提醒。
         if (now.getTime() - item.snoozeUntil <= 86400000) return day;
     }

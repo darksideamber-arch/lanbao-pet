@@ -40,6 +40,14 @@ test('重要日期按本地时间触发，等实际显示再去重，跨重启�
     assert.ok(m.markCareShown(pending, now));
     m.disposeMemoryForTests();
     assert.equal(m.pendingCare(now), null);
+    assert.equal(m.pendingCare(new Date(+now + 899999)), null);
+    const later = new Date(+now + 900000);
+    const retry = m.pendingCare(later);
+    assert.ok(m.markCareShown(retry, later));
+    assert.equal(m.pendingCare(later), null);
+    assert.ok(m.pendingCare(new Date(+later + 900000)));
+    assert.ok(m.actOnCare(retry, 'complete', later));
+    assert.equal(m.pendingCare(new Date(+later + 900000)), null);
     assert.ok(m.pendingCare(new Date(2028,0,12,15)));
     assert.match(m.searchMemory('项目答辩'), /14:30/);
 });

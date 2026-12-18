@@ -152,6 +152,7 @@ function normalizeMemoryEntry(entry, index, now = new Date()) {
         origin: entry.origin || '早期记忆',
         lastShown: entry.lastShown || '',
         completedOn: entry.completedOn || '',
+        retryAt: Number.isFinite(entry.retryAt) ? entry.retryAt : 0,
         snoozeUntil: Number.isFinite(entry.snoozeUntil) ? entry.snoozeUntil : 0,
         allowCare: entry.allowCare === true,
         lastFollowUp: typeof entry.lastFollowUp === 'string' ? entry.lastFollowUp : '',
@@ -553,6 +554,7 @@ function editMemory(input, origin = '手动添加') {
         isPinned: Boolean(schedule.date || input.pinned),
         lastShown: unchanged ? old.lastShown : '',
         completedOn: unchanged ? old.completedOn : '',
+        retryAt: unchanged ? old.retryAt : 0,
         snoozeUntil: unchanged ? old.snoozeUntil : 0,
         allowCare: input.allowCare === true,
         lastFollowUp: old?.lastFollowUp || '',
@@ -599,7 +601,7 @@ function markCareShown(ref, now = new Date()) {
     const memory = getMemoryEntries();
     const item = memory.find(m => m.id === ref.id && m.updatedAt === ref.updatedAt);
     if (!item || ref.revision !== (item.careRevision || 0) || !ref.day || ref.day !== careOccurrence(item, now)) return false;
-    persistMemoryEntries(memory.map(m => m === item ? { ...m, lastShown: ref.day, snoozeUntil: 0 } : m));
+    persistMemoryEntries(memory.map(m => m === item ? { ...m, lastShown: ref.day, retryAt: now.getTime() + 15 * 60000, snoozeUntil: 0 } : m));
     return true;
 }
 
@@ -611,7 +613,7 @@ function actOnCare(ref, action, now = new Date(), fromPanel = false) {
         (item.careRevision || 0) !== ref.revision) return false;
     const patch = action === 'snooze' ? { snoozeUntil: now.getTime() + 600000 }
         : { completedOn: ref.day, snoozeUntil: 0 };
-    persistMemoryEntries(memory.map(m => m === item ? { ...m, ...patch, lastShown: ref.day, careRevision: ref.revision + 1 } : m));
+    persistMemoryEntries(memory.map(m => m === item ? { ...m, ...patch, retryAt: 0, lastShown: ref.day, careRevision: ref.revision + 1 } : m));
     return true;
 }
 
