@@ -1,0 +1,57 @@
+name: Publish download site
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/pages.yml']
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Mirror verified Windows installers for the version shown on the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess
+          page = pathlib.Path('docs/index.html')
+          html = page.read_text()
+          repo = os.environ['GITHUB_REPOSITORY']
+          links = []
+          for arch in ('x64', 'arm64'):
+              pattern = rf'/releases/download/v([0-9.]+)/(lanbao-pet-\1-{arch}-setup\.exe)"'
+              version, name = re.search(pattern, html).groups()
+              tag = 'v' + version
+              release = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/releases/tags/{tag}']))
+              asset = next(a for a in release['assets'] if a['name'] == name)
+              dest = page.parent / 'downloads' / name
+              dest.parent.mkdir(exist_ok=True)
+              subprocess.run(['gh', 'release', 'download', tag, '-p', name, '-O', dest], check=True)
+              if 'sha256:' + hashlib.sha256(dest.read_bytes()).hexdigest() != asset['digest']:
+                  raise ValueError(name)
+              links.append(f'<a class="which" download href="downloads/{name}">备用下载 · {arch.upper()} 安装版</a>')
+          marker = '<a class="which" href="#help">如何查看处理器？</a>'
+          pos = html.index(marker, html.index('data-os="win"'))
+          page.write_text(html[:pos] + '\n'.join(links) + '\n' + html[pos:])
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
