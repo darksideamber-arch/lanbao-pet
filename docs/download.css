@@ -190,5 +190,3 @@ nav{font-size:clamp(14px,1.32vw,22px)}
 #aimir .picker button[aria-pressed=true]{background:#945023}
 @media(max-width:810px){.aimir-files{justify-content:center}#aimir .get{padding:0 10px;font-size:15px}#aimir .picker button{font-size:13px;padding-inline:5px}}
 #aimir .line{line-height:1.65}
-@media(max-width:480px){.bar .github{display:none}.bar nav{gap:10px}}
-@media(max-width:365px){.bar nav{font-size:12px}.brand .wordmark{height:20px}#aimir-title{font-size:30px}}
