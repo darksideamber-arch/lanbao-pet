@@ -8,8 +8,8 @@
 <meta name="description" content="让 Blumi 住进你的桌面，陪你聊天，记住重要日子，帮你留意 AI 任务进度。">
 <link rel="icon" type="image/png" sizes="64x64" href="blumi-64.png">
 <link rel="apple-touch-icon" href="blumi-christmas.png">
-<link rel="stylesheet" href="download.css?v=13">
-<script src="download.js?v=7" defer></script>
+<link rel="stylesheet" href="download.css?v=14">
+<script src="download.js?v=8" defer></script>
 <link rel="preload" href="scrapbook.webp" as="image">
 <meta property="og:title" content="Blumi 桌宠">
 <meta property="og:description" content="陪你聊天、记事，也帮你留意 AI 的工作进度。支持 Mac 和 Windows。">
@@ -113,9 +113,36 @@
 <button data-pose="sleep" aria-pressed="false">睡觉</button>
 </div></div></div>
 </section>
+<section id="aimir" aria-labelledby="aimir-title">
+<div class="feature">
+<svg class="sticker-art" aria-hidden="true" viewBox="0 0 300 120">
+<g filter="url(#sticker)" stroke="#663721" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(94 47) rotate(-26)"><path fill="#91b758" d="M0 4Q-51-9-30-25Q-20-30-9-15Q-16-43 0-42Q15-41 9-14Q34-40 37-20Q41-5 0 4Z"/><path fill="#ff9442" d="M-26 12C-31-9 28-13 26 11Q12 71 0 71Q-11 71-26 12Z"/><path d="M-24 17h16M19 32H6M-10 50h9"/></g>
+<g transform="translate(200 57) rotate(14)"><path fill="#ffe7ac" d="M-13 0Q-14 22-23 39Q-21 57 19 48Q26 43 12 0Z"/><path fill="#df5440" d="M-46 4C-46-19-19-48 0-48S47-19 46 4Q44 16 0 12Q-44 16-46 4Z"/><g fill="#fff2cf" stroke="none"><circle cy="-31" r="9"/><circle cx="-25" cy="-7" r="8"/><circle cx="24" cy="-9" r="10"/></g></g></g></svg>
+<div class="gift">
+<p class="eyebrow">山野行厨 · 皮肤与性格</p>
+<h2 id="aimir-title">厨子小猫<span>艾米尔</span></h2>
+<p class="line">勇者，今天有河鱼。靠火的位置给你留着。</p>
+<div class="aimir-files"><a class="get" href="aimir/aimir.zip" download="艾米尔-厨子小猫.zip"><svg><use href="#arrow"/></svg>下载皮肤</a>
+<a class="get" href="aimir/persona.txt" download="艾米尔-山野行厨.txt"><svg><use href="#arrow"/></svg>下载性格</a></div>
+<p class="note">皮肤 ZIP · 约 9 MB · 5 种状态<br>性格 TXT · 2.6.6 暂不支持导入性格</p>
+<a href="#aimir-help" class="instructions">如何添加皮肤和性格？</a>
+</div>
+<div class="showcase">
+<div class="preview" aria-live="polite">
+<img id="aimir-skin" width="600" height="600" loading="lazy" src="aimir/coffee.webp" alt="艾米尔坐在木码头上钓鱼">
+</div>
+<div class="picker" role="group" aria-label="切换艾米尔预览">
+<button data-pose="idle" aria-pressed="false">探路</button>
+<button data-pose="serve" aria-pressed="false">拔萝卜</button>
+<button data-pose="coffee" aria-pressed="true">钓鱼</button>
+<button data-pose="eat" aria-pressed="false">烤面包</button>
+<button data-pose="sleep" aria-pressed="false">睡觉</button>
+</div></div></div>
+</section>
 <section id="help" aria-labelledby="faq-title"><h2 id="faq-title">安装指南</h2>
 <details id="system-help"><summary>我的电脑适合哪个版本？</summary><p>安装 2.6.6 后，Mac 访达和 Windows 快捷方式会显示「Blumi」。安装文件或系统提示中仍可能出现「蓝宝桌宠」，两者是同一款应用。</p><p>Mac 点左上角苹果菜单，选择「关于本机」。如果显示 Apple M 系列，下载 Apple 芯片版。如果显示 Intel，下载 Intel 版。打开 DMG，把 Blumi 拖进「应用程序」。</p><p>Windows 打开「设置 → 系统 → 系统信息」，查看「系统类型」。基于 x64 的处理器选 x64，基于 ARM 的处理器选 ARM64。安装版支持自动更新，便携版可直接运行。</p></details>
-<details id="aimir"><summary>厨子小猫艾米尔 · 下载皮肤和性格</summary>
+<details id="aimir-help"><summary>厨子小猫艾米尔 · 下载皮肤和性格</summary>
 <p><a href="aimir/aimir.zip" download="艾米尔-厨子小猫.zip">下载五状态皮肤</a>。在「设置 → 外观 → 添加皮肤」中选择 ZIP，点「保存并使用」。2.6.6 可以使用这套皮肤。</p>
 <p><a href="aimir/persona.txt" download="艾米尔-山野行厨.txt">下载《艾米尔 · 山野行厨》性格文件</a>。人格导入功能已加入源码，2.6.6 暂不支持。使用支持该功能的版本，在设置中展开「AI 聊天人格」，点「导入人格」，选择 TXT 后保存并启用。切换人格会重置当前对话上下文。</p></details>
 <details id="skin-help"><summary>怎么给 Blumi 换上圣诞皮肤？</summary><p>先安装 Blumi 并完成首次向导。<a href="christmas/lanbao-christmas.zip" download="Blumi-Christmas.zip">下载皮肤包</a>后保留 ZIP 文件，无需解压。右键点击 Blumi，在「设置 → 外观 → 添加皮肤」中选择或拖入 ZIP，点「保存并使用」。如果浏览器已自动解压，一次选中里面的 5 张 PNG 图片也可以。换装不会改变 Blumi 的性格。</p></details>

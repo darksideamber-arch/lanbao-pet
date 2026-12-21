@@ -52,17 +52,22 @@ document.getElementById('pet').onclick = () => {
     timer = setTimeout(() => { bubble.textContent = ''; }, 2800);
 };
 
-const skin = document.getElementById('skin');
+
 const captions = {
     idle:'Blumi 穿着圣诞装，举着金色星星', serve:'圣诞装的 Blumi 眨眼招手，抱着绿色礼物',
     coffee:'圣诞装的 Blumi 双手捧着桌上的咖啡杯', eat:'圣诞装的 Blumi 吃着姜饼人', sleep:'圣诞装的 Blumi 抱着星星睡着了'
 };
-const buttons = [...document.querySelectorAll('[data-pose]')];
-for (const button of buttons) {
-    button.onclick = () => {
-        const pose = button.dataset.pose;
-        skin.alt = captions[pose];
-        skin.src = 'christmas/' + pose + (pose === 'coffee' ? '.webp' : '.png');
-        for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-    };
+const aimirCaptions = {idle:'提灯探路', serve:'拔萝卜', coffee:'坐在木码头上钓鱼', eat:'端着刚烤好的面包', sleep:'蜷在星星披肩里睡觉'};
+for (const card of document.querySelectorAll('.showcase')) {
+    const skin = card.querySelector('.preview img');
+    const aimir = skin.id === 'aimir-skin';
+    const buttons = card.querySelectorAll('[data-pose]');
+    for (const button of buttons) {
+        button.onclick = () => {
+            const pose = button.dataset.pose;
+            skin.alt = aimir ? '艾米尔' + aimirCaptions[pose] : captions[pose];
+            skin.src = aimir ? 'aimir/' + pose + '.webp' : 'christmas/' + pose + (pose === 'coffee' ? '.webp' : '.png');
+            for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+        };
+    }
 }

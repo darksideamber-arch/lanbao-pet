@@ -175,3 +175,17 @@ nav{font-size:clamp(14px,1.32vw,22px)}
   .hero{background:#ffe5e8}
   #pet{bottom:30%}
 }
+
+#aimir{padding:28px 5% 0}
+#aimir .feature{background-color:#733e29}
+#aimir .sticker-art{width:17%;left:31%;top:3%}
+#aimir-title{font-size:clamp(34px,4.1vw,62px);font-weight:800}
+#aimir-title span{color:#ffdb81;margin-left:.12em}
+.aimir-files{display:flex;flex-wrap:wrap;gap:14px}
+#aimir .get{background:#32583d;box-shadow:0 4px #173426;padding:0 17px}
+#aimir .get:last-child{background:#fff1ce;color:#68351b;box-shadow:0 4px #b47c42}
+#aimir .get:hover{filter:brightness(1.1)}
+#aimir .note{line-height:1.8}
+#aimir .picker button{padding-inline:clamp(6px,1vw,14px)}
+#aimir .picker button[aria-pressed=true]{background:#945023}
+@media(max-width:810px){.aimir-files{justify-content:center}#aimir .get{padding:0 10px;font-size:15px}#aimir .picker button{font-size:13px;padding-inline:5px}}
