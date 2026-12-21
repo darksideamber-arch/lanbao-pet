@@ -150,7 +150,8 @@ nav{font-size:clamp(14px,1.32vw,22px)}
 .about h2{font-size:clamp(24px,3.25vw,62px);line-height:1.5;letter-spacing:0;text-wrap:balance}
 .about span{background:linear-gradient(transparent 85%,#ffcf49 85% 98%,transparent)}
 .about p{margin-top:20px;color:#3463aa;font-size:clamp(17px,1.8vw,32px);text-wrap:balance}
-#christmas{padding:0 5% 4vw}
+#aimir,#christmas{padding:26px 5% 0}
+#christmas{margin-top:clamp(32px,4vw,64px)}
 .feature{position:relative;border:7px solid white;box-shadow:0 5px 0 #b49859,0 15px 22px #46202c12}
 .feature::before,.feature::after{content:"";position:absolute;top:-14px;width:108px;height:34px;background:repeating-linear-gradient(90deg,#ffffff66 0 9px,transparent 9px 18px),repeating-linear-gradient(#ffffff66 0 9px,#ed6464 9px 18px);transform:rotate(-12deg);left:5%}
 .feature::after{left:auto;right:5%;transform:rotate(12deg);filter:sepia(.65) saturate(1.65)}
@@ -176,7 +177,6 @@ nav{font-size:clamp(14px,1.32vw,22px)}
   #pet{bottom:30%}
 }
 
-#aimir{padding:28px 5% 0}
 #aimir .feature{background-color:#733e29}
 #aimir .sticker-art{width:17%;left:31%;top:3%}
 #aimir-title{font-size:clamp(34px,4.1vw,62px);font-weight:800}
@@ -189,3 +189,6 @@ nav{font-size:clamp(14px,1.32vw,22px)}
 #aimir .picker button{padding-inline:clamp(6px,1vw,14px)}
 #aimir .picker button[aria-pressed=true]{background:#945023}
 @media(max-width:810px){.aimir-files{justify-content:center}#aimir .get{padding:0 10px;font-size:15px}#aimir .picker button{font-size:13px;padding-inline:5px}}
+#aimir .line{line-height:1.65}
+@media(max-width:480px){.bar .github{display:none}.bar nav{gap:10px}}
+@media(max-width:365px){.bar nav{font-size:12px}.brand .wordmark{height:20px}#aimir-title{font-size:30px}}
