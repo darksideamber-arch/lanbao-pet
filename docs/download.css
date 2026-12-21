@@ -151,7 +151,7 @@ nav{font-size:clamp(14px,1.32vw,22px)}
 .about span{background:linear-gradient(transparent 85%,#ffcf49 85% 98%,transparent)}
 .about p{margin-top:20px;color:#3463aa;font-size:clamp(17px,1.8vw,32px);text-wrap:balance}
 #aimir,#christmas{padding:26px 5% 0}
-#christmas{margin-top:clamp(32px,4vw,64px)}
+#aimir{margin-top:clamp(32px,4vw,64px)}
 .feature{position:relative;border:7px solid white;box-shadow:0 5px 0 #b49859,0 15px 22px #46202c12}
 .feature::before,.feature::after{content:"";position:absolute;top:-14px;width:108px;height:34px;background:repeating-linear-gradient(90deg,#ffffff66 0 9px,transparent 9px 18px),repeating-linear-gradient(#ffffff66 0 9px,#ed6464 9px 18px);transform:rotate(-12deg);left:5%}
 .feature::after{left:auto;right:5%;transform:rotate(12deg);filter:sepia(.65) saturate(1.65)}
