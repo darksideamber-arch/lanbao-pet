@@ -129,7 +129,7 @@ header{position:absolute;top:0;width:100%;z-index:3;font-weight:650}
 .brand .wordmark{height:clamp(24px,2.7vw,44px)}
 nav{font-size:clamp(14px,1.32vw,22px)}
 .hero{position:relative}
-.hero h1 img{display:block;width:100%}
+.hero h1 img{display:block;width:100%;height:auto}
 .hero::after{
   content:"";position:absolute;inset:auto 0 -1px;height:15px;
   background:radial-gradient(ellipse 24px 10px at 50% 100%,#fff9ef 97%,transparent) 0 0/38px 100%;

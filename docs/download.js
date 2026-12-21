@@ -62,7 +62,7 @@ for (const button of buttons) {
     button.onclick = () => {
         const pose = button.dataset.pose;
         skin.alt = captions[pose];
-        skin.src = 'christmas/' + pose + '.png';
+        skin.src = 'christmas/' + pose + (pose === 'coffee' ? '.webp' : '.png');
         for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
     };
 }
