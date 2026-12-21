@@ -145,6 +145,7 @@ function publicSettings(nextSettings) {
     const { scale, doNotDisturb, petName, petForm, skinId, soundEnabled, soundVolume, soundPicks } = nextSettings;
     return {
         scale,
+        workPersona: /^(艾米尔|艾弥尔)(?:[\s·]|$)/u.test(nextSettings.chatPersona || '') ? 'aimir' : '',
         temporaryChat: nextSettings.temporaryChat,
         memoryCare: nextSettings.memoryCare,
         dateCare: nextSettings.dateCare,
@@ -540,6 +541,12 @@ function applySettingsPatch(patch) {
         notifySettingsChanged();
     }
     if ('skinId' in patch) applySkinChoice(patch.skinId);
+    if ('chatPersona' in patch) {
+        if (typeof patch.chatPersona !== 'string' || patch.chatPersona.length > 6000) throw Error('无效人格');
+        settings = saveSettings({ chatPersona: patch.chatPersona });
+        invalidateMemoryContext();
+        notifySettingsChanged();
+    }
     if ('petForm' in patch) {
         settings = saveSettings({ petForm: patch.petForm });
         notifySettingsChanged();
@@ -1390,7 +1397,7 @@ async function produceChatResponse(request, userText, chatHistory, formId) {
         memoryChanged();
     }
 
-    const persona = getPersona(formId || settings.petForm);
+    const persona = settings.chatPersona ? { prompt: settings.chatPersona } : getPersona(formId || settings.petForm);
     const personalize = (text) => String(text || '').replaceAll('蓝宝', settings.petName);
 
     try {

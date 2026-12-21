@@ -23,6 +23,17 @@
                 </span>
                 <select id="sel-petForm" aria-label="性格"></select>
             </div>
+            <details class="persona-box">
+                <summary id="persona-status">AI 聊天人格</summary>
+                <p class="desc">导入可信的 UTF-8 文本，或直接编辑。启用后优先于内置性格，用于 AI 对话；艾米尔另有专属的日常互动和工作播报。内容会随对话发给模型，请勿填写密钥。切换会重置当前对话上下文。</p>
+                <input id="persona-file" type="file" accept=".txt,.md" hidden>
+                <textarea id="persona-text" maxlength="6000" rows="7" aria-label="聊天人格预览" placeholder="第一行写角色名字，下方写性格和对话示例。最多 6000 字。"></textarea>
+                <div class="skin-buttons">
+                    <button class="btn" id="persona-load">导入人格</button>
+                    <button class="btn primary" id="persona-use">保存并启用</button>
+                    <button class="btn" id="persona-clear">清除并恢复内置</button>
+                </div>
+            </details>
             <div class="row">
                 <span class="row-text">
                     <span class="label">皮肤</span>

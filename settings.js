@@ -61,6 +61,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     // 桌宠向导里定的昵称与性格
     petName: '蓝宝',
     petForm: 'lanbao',
+    chatPersona: '',
     // 皮肤工坊：userData/skins/<名字>/ 里的自定义皮肤；'' = 默认皮肤
     skinId: '',
     // 只在首次向导中记录所在页。配置 API 或接入工具都不能替代最后的确认。
@@ -157,6 +158,8 @@ function normalizeSettings(rawSettings) {
         soundPicks: normalizeSoundPicks(raw.soundPicks),
         petName: normalizePetName(raw.petName),
         petForm: normalizePetForm(raw.petForm),
+        chatPersona: typeof raw.chatPersona === 'string' && raw.chatPersona.length <= 6000
+            ? raw.chatPersona.trim() : '',
         skinId: normalizeSkinId(raw.skinId),
         setupStep: raw.setupCompleted !== true && SETUP_STEPS.includes(raw.setupStep)
             ? raw.setupStep : DEFAULT_SETTINGS.setupStep,

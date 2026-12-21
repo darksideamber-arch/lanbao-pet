@@ -11,7 +11,7 @@ import {
     isFormId,
     listFormSpriteFiles,
 } from './forms.mjs';
-import { state } from './state.mjs';
+import { getActiveForm, state } from './state.mjs';
 const preloadedSprites = [];
 
 function setButtonLabel(button, label) {
@@ -71,7 +71,7 @@ function applyForm(formId) {
     refreshAppearance();
 
     heartIcon.textContent = form.heartIcon;
-    input.placeholder = state.settings.temporaryChat ? '不保存记录' : form.inputPlaceholder;
+    input.placeholder = state.settings.temporaryChat ? '不保存记录' : getActiveForm().inputPlaceholder;
     setButtonLabel(sleepButton, form.buttons.sleep);
     setButtonLabel(eatButton, form.buttons.eat);
 }

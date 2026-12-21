@@ -17,6 +17,7 @@ export function applySettings(nextSettings) {
     if (Number.isInteger(incoming.contextVersion)) state.contextVersion = incoming.contextVersion;
     state.settings.scale = Number(incoming.scale) || 1;
     state.settings.temporaryChat = incoming.temporaryChat === true;
+    if ('workPersona' in incoming) state.settings.workPersona = incoming.workPersona;
     state.settings.skipCoffee = incoming.skipCoffee === true;
     state.settings.talkFrequency = incoming.talkFrequency || 'normal';
     speech.configure(state.settings.talkFrequency);

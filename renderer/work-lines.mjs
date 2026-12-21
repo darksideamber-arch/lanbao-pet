@@ -511,8 +511,19 @@ function fillWorkTemplate(template, kind, snapshot, now) {
  *   {status} 那件活的状况和时长      {task}   任务名      {detail} 补充说明
  * kind 取 start / waiting / done / error / tap / back 之一。
  */
-export function buildWorkLine(form, kind, snapshot, { now = Date.now(), random = Math.random } = {}) {
-    const pool = form?.lines?.work?.[kind];
+const AIMIR_WORK_LINES = {
+    start: ['{tools} 出发了。我把锅架上。'],
+    waiting: ['勇者，{source} 在等你点头。锅我看着。'],
+    done: ['{source} 交活了。去看看？我给你留了块脆鱼皮。'],
+    error: ['{source} 报错了。这只魔物在哪儿露脸的？看看报错那一行。'],
+    long: ['{source}{status}。这么久，够我烤两盘面包了。'],
+    tap: ['{source}{status}。我守着火呢。', '{source}{status}。坐近点，锅边暖和。'],
+    back: ['回来啦。{source}{status}。给你留了鱼。'],
+    idle: ['工坊里暂时没动静。陪我去河边看看？']
+};
+
+export function buildWorkLine(form, kind, snapshot, { now = Date.now(), random = Math.random, workPersona } = {}) {
+    const pool = (workPersona === 'aimir' ? AIMIR_WORK_LINES : form?.lines?.work)?.[kind];
     if (!Array.isArray(pool) || pool.length === 0) return '';
 
     const template = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];

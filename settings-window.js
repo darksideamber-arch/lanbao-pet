@@ -115,6 +115,30 @@ function buildReminderOptions() {
 }
 
 let savedSettings;
+const personaText = document.getElementById('persona-text');
+const personaFile = document.getElementById('persona-file');
+document.getElementById('persona-load').onclick = () => personaFile.click();
+personaFile.onchange = async () => {
+    const file = personaFile.files[0];
+    personaFile.value = '';
+    if (!file) return;
+    try {
+        if (file.size > 24000 || !/\.(txt|md)$/i.test(file.name)) throw Error();
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()).trim();
+        if (!text || text.length > 6000 || text.includes('\0')) throw Error();
+        personaText.value = text;
+        personaText.focus();
+        notice('已载入预览，确认后点「保存并启用」');
+    } catch {
+        notice('请选择 1 至 6000 字的 UTF-8 TXT 或 Markdown 文件', { error: true });
+    }
+};
+document.getElementById('persona-use').onclick = () => {
+    if (!personaText.value.trim()) return notice('请先填写人格', { error: true });
+    patch({ chatPersona: personaText.value.trim() });
+};
+document.getElementById('persona-clear').onclick = () => patch({ chatPersona: '' });
+
 function render(state) {
     const settings = state?.settings || {};
     savedSettings = settings;
@@ -122,6 +146,13 @@ function render(state) {
     document.getElementById('version').textContent = state?.version ? `v${state.version}` : '';
 
     els.petForm.value = settings.petForm || 'lanbao';
+    const active = settings.chatPersona || '';
+    if (personaText.defaultValue !== active) {
+        personaText.defaultValue = active;
+        personaText.value = active;
+    }
+    document.getElementById('persona-status').textContent = active
+        ? 'AI 聊天人格 · ' + active.split('\n')[0].slice(0, 28) : 'AI 聊天人格 · 使用内置性格';
     buildSkinOptions(state?.skins || []);
     els.skin.value = settings.skinId || '';
     if (settings.skinId && els.skin.selectedIndex < 0) {

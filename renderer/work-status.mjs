@@ -219,7 +219,7 @@ function flushWorkAnnouncements(now = Date.now()) {
         if (pendingCompletions.size) pending.add('done');
     }
     const context = spokenCompletion ? { jobs: [spokenCompletion] } : latest;
-    const line = buildWorkLine(getActiveForm(), pick.kind, context, { now });
+    const line = buildWorkLine(getActiveForm(), pick.kind, context, { now, workPersona: state.settings.workPersona });
     if (line) {
         lastBubble = {
             at: now, kind: pick.kind,
@@ -546,7 +546,7 @@ export function workTapLine(now = Date.now()) {
         completion: completion?.state === 'done' ? completion : null,
         waiting: lead?.state === 'waiting' ? lead : null
     };
-    return buildWorkLine(getActiveForm(), 'tap', latest, { now });
+    return buildWorkLine(getActiveForm(), 'tap', latest, { now, workPersona: state.settings.workPersona });
 }
 
 function announceCurrentWork(now = Date.now()) {
@@ -555,7 +555,7 @@ function announceCurrentWork(now = Date.now()) {
 
     const hasVisibleWork = Boolean(latest && workBadgeModel(latest, now));
     const kind = hasVisibleWork ? 'tap' : 'idle';
-    const line = hasVisibleWork ? workTapLine(now) : buildWorkLine(getActiveForm(), kind, latest, { now });
+    const line = hasVisibleWork ? workTapLine(now) : buildWorkLine(getActiveForm(), kind, latest, { now, workPersona: state.settings.workPersona });
     if (line) {
         clearWorkQueue();
         justReturned = false;
@@ -609,7 +609,7 @@ export function hideWorkDisplay() {
     // 第一次收起时解释一句，免得以为被永久关掉了
     if (!snoozeHintShown && !isBubbleBusy(Date.now()) && !state.isThinking && !isTyping()) {
         snoozeHintShown = true;
-        showBubble('先收起来，有新任务再叫你喵。', 2600);
+        showBubble(state.settings.workPersona === 'aimir' ? '便条收好了。有新动静我叫你。' : '先收起来，有新任务再叫你喵。', 2600);
     }
 }
 

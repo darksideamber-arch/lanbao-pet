@@ -1,3 +1,4 @@
+import { aimirLines } from './aimir-lines.mjs';
 import { DEFAULT_FORM_ID, getForm } from './forms.mjs';
 
 function safeParseJSON(raw, fallback) {
@@ -102,7 +103,13 @@ export const state = {
 
 // 当前形态的数据：精灵图、台词、界面文案都在里面
 export function getActiveForm() {
-    return getForm(state.currentForm);
+    const form = getForm(state.currentForm);
+    if (state.settings.workPersona !== 'aimir') return form;
+    return {
+        ...form,
+        inputPlaceholder: '给艾米尔写张便条…',
+        lines: { ...form.lines, ...aimirLines }
+    };
 }
 
 // 把台词里的「蓝宝」换成朋友起的昵称（没有自定义时原样返回）
