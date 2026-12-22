@@ -512,14 +512,14 @@ function fillWorkTemplate(template, kind, snapshot, now) {
  * kind 取 start / waiting / done / error / tap / back 之一。
  */
 const AIMIR_WORK_LINES = {
-    start: ['{tools} 出发了。我把锅架上。'],
-    waiting: ['勇者，{source} 在等你点头。锅我看着。'],
-    done: ['{source} 交活了。去看看？我给你留了块脆鱼皮。'],
-    error: ['{source} 报错了。这只魔物在哪儿露脸的？看看报错那一行。'],
-    long: ['{source}{status}。这么久，够我烤两盘面包了。'],
-    tap: ['{source}{status}。我守着火呢。', '{source}{status}。坐近点，锅边暖和。'],
-    back: ['回来啦。{source}{status}。给你留了鱼。'],
-    idle: ['工坊里暂时没动静。陪我去河边看看？']
+    start: ['{tools} 开工啦。饼我看着 (•̀ω•́)و'],
+    waiting: ['{source} 等你点头。汤我看着 (・ω・)'],
+    done: ['{source} 收工啦。脆鱼皮归你 (´ω｀)'],
+    error: ['{source} 报错了。先搁下锅，看一眼？(・ω・)'],
+    long: ['{source}{status}。够烤两炉饼了 (⊙ω⊙)'],
+    tap: ['{source}{status}。鲑鱼给你留着呢 (´ω｀)', '{source}{status}。汤要添一碗吗？(｡•ω•｡)'],
+    back: ['{source}{status}。回来分烤鱼啦 (๑´ڡ｀๑)'],
+    idle: ['工坊静悄悄。去河边摸虾？(・ω・)']
 };
 
 export function buildWorkLine(form, kind, snapshot, { now = Date.now(), random = Math.random, workPersona } = {}) {
