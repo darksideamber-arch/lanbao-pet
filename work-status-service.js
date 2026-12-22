@@ -60,7 +60,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         } else if (running && !stopActivity) {
             stopActivity = watchCodexActivity({
                 log,
-                onActivity: id => tracker?.touchLocalActivity(id),
+                onActivity: (id, turnId) => tracker?.touchLocalActivity(id, turnId),
                 onVerifiedHook(event) {
                     received.set('codex', Date.now());
                     server?.receiveEvent(event);

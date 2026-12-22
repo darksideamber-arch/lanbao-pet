@@ -1,15 +1,21 @@
-## [下载 Blumi 蓝宝桌宠 2.6.6](https://darksideamber-arch.github.io/lanbao-pet/)
+## [下载 Blumi 蓝宝桌宠 2.6.7](https://darksideamber-arch.github.io/lanbao-pet/)
 
 | 电脑 | 推荐下载 | 其他选择 |
 | --- | --- | --- |
-| Mac · Apple 芯片（M 系列） | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64.dmg) | |
-| Mac · Intel | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64.dmg) | |
-| Windows · Intel / AMD | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-x64.exe) |
-| Windows · ARM | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.6/lanbao-pet-2.6.6-arm64.exe) |
+| Mac · Apple 芯片（M 系列） | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-arm64.dmg) | |
+| Mac · Intel | [下载 DMG](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-x64.dmg) | |
+| Windows · Intel / AMD | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-x64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-x64.exe) |
+| Windows · ARM | [下载安装版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-arm64-setup.exe) | [便携版](https://github.com/darksideamber-arch/lanbao-pet/releases/download/v2.6.7/lanbao-pet-2.6.7-arm64.exe) |
 
 在 Mac 上打开 DMG，将 Blumi 拖入「应用程序」。如果看到「蓝宝桌宠」，也是同一个应用。在 Windows 上请运行安装程序。首次使用将进入桌宠向导，API 和 AI 工具可稍后配置。升级前建议在「设置 → 工具」中备份，退出旧版后再安装。
 
 Mac 版仅本地签名，未经 Apple 公证。Windows 版未签名。系统可能提示无法验证开发者，请核对来源和 SHA256SUMS。自动更新使用的 ZIP、YML 和 blockmap 文件不需要手动下载。
+
+## v2.6.7 更新内容
+
+- 支持在「设置 → AI 聊天人格」导入角色文本，预览后点「保存并启用」。艾米尔的性格和五状态皮肤可在官网分别下载。
+- 艾米尔用简短的北境料理便条和颜文字陪伴勇者，吃饭、睡觉、闲聊和工作气泡都有专属台词。
+- 喝水与久坐提醒采用独立文字横幅，勿扰时暂停。改进多任务工作牌的完成提示与 Codex 活动判断。
 
 ## v2.6.6 更新内容
 

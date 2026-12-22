@@ -729,3 +729,38 @@ test('每条完成项独立保留 60 秒，其他平台心跳和确认都不会�
     assert.equal(workBadgeModel(snapshotWith({...a,state:'error'}),T0+MINUTE).state,'error');
     assert.equal(workBadgeModel(snapshotWith({...a,state:'working',finishedAt:null}),T0+MINUTE).state,'working');
 });
+
+test('任一工具完成时左侧短暂变蓝，工作与确认状态保持独立，心跳不延长提示', async () => {
+    const { completionStripTtl, workBadgeModel, nextBadgeRefresh, workBadgeJobList } = await workLines;
+    const done = job({key:'a', state:'done', badgeResult:true, finishedAt:T0, updatedAt:T0});
+    const running = job({key:'b', source:'WorkBuddy', startedAt:T0-8*MINUTE});
+    const waiting = job({key:'c', source:'Claude Code', state:'waiting', detail:'请确认'});
+    const mixed = snapshotWith(done, running, waiting);
+    assert.equal(completionStripTtl(mixed,T0),9000);
+    assert.equal(nextBadgeRefresh(mixed,T0+3500),5500);
+    assert.equal(workBadgeModel(mixed,T0+3500).state,'waiting');
+    assert.equal(workBadgeModel(mixed,T0+3500).detail,'请确认');
+    running.updatedAt=T0+8999;
+    assert.equal(completionStripTtl(mixed,T0+8999),1);
+    assert.equal(completionStripTtl(mixed,T0+9000),0);
+    assert.equal(nextBadgeRefresh(mixed,T0+9000),51000);
+    assert.equal(workBadgeJobList(mixed,T0+9000).length,3);
+    assert.equal(completionStripTtl(snapshotWith({...done,source:'WorkBuddy'},running),T0),9000);
+    assert.equal(completionStripTtl(snapshotWith({...done,badgeResult:false,partialDone:true},job({key:'z'})),T0),9000);
+    assert.equal(completionStripTtl(snapshotWith(done),T0),0);
+    assert.equal(workBadgeModel(snapshotWith(done),T0+10000).state,'done');
+});
+
+test('连续完成按最近一次重新计时，失败、中断、重新开工和无效时间不会冒出蓝条', async () => {
+    const { completionStripTtl, nextBadgeRefresh } = await workLines;
+    const a = job({key:'a',state:'done',finishedAt:T0,badgeResult:true});
+    const b = {...a,key:'b',source:'WorkBuddy',finishedAt:T0+7000};
+    const running = job({key:'c'});
+    const s=snapshotWith(b,running,a);
+    assert.equal(completionStripTtl(s,T0+9100),6900);
+    assert.equal(nextBadgeRefresh(s,T0+9100),6900);
+    assert.equal(completionStripTtl(s,T0+16000),0);
+    for (const patch of [{state:'error'},{state:'clear'},{state:'working'},{finishedAt:null},{finishedAt:T0+1},{badgeResult:false}]) {
+        assert.equal(completionStripTtl(snapshotWith({...a,...patch},running),T0),0);
+    }
+});

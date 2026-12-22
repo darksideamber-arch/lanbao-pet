@@ -342,7 +342,11 @@ function watchCodexActivity({ root = path.join(process.env.CODEX_HOME || path.jo
                     cursor.changedAt = Date.now();
                     if (!cursor.header) {
                         identify(id, 'main', cursor.turn);
-                        onActivity(id);
+                        if (onActivity(id, cursor.turn) === true && cursor.turn && !cursor.pending.length) {
+                            onEvent({ ...normalizeStatusEvent({source:'codex',id,state:'working'}),
+                                localActivity:true, independent:true, turnId:cursor.turn,
+                                startedAt:cursor.startedAt, badgeTitle:cursor.badgeTitle });
+                        }
                     } else if (cursor.header === 'subagent') identify(id, 'subagent');
                 }
                 cursors.delete(rel);

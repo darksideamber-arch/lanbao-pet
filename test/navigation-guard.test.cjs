@@ -140,7 +140,7 @@ test('localPagePath 只把 file:// 换成本地路径，别的都算不是自己
     }
 });
 
-test('main.js：六个窗口都经过 loadPage 加载，守卫挂在四个跳转入口上', () => {
+test('main.js：各窗口都经过 loadPage 加载，守卫挂在四个跳转入口上', () => {
     const main = read('main.js');
 
     assert.equal((main.match(/\.loadFile\(/g) || []).length, 1, '只剩 loadPage 里的那一次 loadFile');
@@ -158,5 +158,6 @@ test('main.js：六个窗口都经过 loadPage 加载，守卫挂在四个跳转
     for (const channel of ['will-navigate', 'will-frame-navigate', 'will-redirect']) {
         assert.ok(main.includes(`webContents.on('${channel}', guard.handle`), `守卫要挂在 ${channel} 上`);
     }
+    assert.ok(main.includes("loadPage(banner, 'renderer/reminder.html', { hash: kind })"));
     assert.ok(main.includes('setWindowOpenHandler(guard.handleWindowOpen)'), '要拒绝新开窗口');
 });

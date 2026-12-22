@@ -45,6 +45,7 @@ export const WORK_BUBBLE_MS = Object.freeze({
 // 每项任务从各自完成的时间开始计时，其他任务的刷新不会延长展示。
 export const WORK_RESULT_SHOW_MS = 60 * 1000;
 const WORK_ERROR_SHOW_MS = 5 * 60 * 1000;
+const COMPLETION_HINT_MS = 9000;
 
 // 顶部最多摆几个平台芯片，超出折算成 +N
 const MAX_BADGE_AGENTS = 3;
@@ -238,12 +239,23 @@ export function formatDoneDuration(job) {
 export function partialDoneTtl(snapshot, now = Date.now()) {
     const job = latestBy(jobsOf(snapshot).filter(item => item.partialDone && item.state === 'done'), 'finishedAt');
     if (!Number.isFinite(job?.finishedAt) || !isCurrentCompletion(snapshot, job)) return 0;
-    return Math.max(0, job.finishedAt + 9000 - now);
+    return Math.max(0, job.finishedAt + COMPLETION_HINT_MS - now);
+}
+
+// 单项完成时只短暂改变左侧色条。不改整牌状态，也不把其他工具的完成写进 Codex 摘要。
+export function completionStripTtl(snapshot, now = Date.now()) {
+    const jobs = jobsOf(snapshot);
+    if (!jobs.some(isActive)) return 0;
+    const last = latestBy(jobs.filter(job => job.state === 'done' && (job.badgeResult || job.partialDone)
+        && Number.isFinite(job.finishedAt) && job.finishedAt <= now), 'finishedAt');
+    return last ? Math.max(0, last.finishedAt + COMPLETION_HINT_MS - now) : 0;
 }
 
 // 只安排最近一次可见变化。即使所有任务都结束，先完成的行也要准时消失。
 export function nextBadgeRefresh(snapshot, now = Date.now()) {
     let next = workBadgeTtl(snapshot, now) ?? Infinity;
+    const strip = completionStripTtl(snapshot, now);
+    if (strip > 0) next = Math.min(next, strip);
     const partial = partialDoneTtl(snapshot, now);
     if (partial > 0) next = Math.min(next, partial);
     for (const job of jobsOf(snapshot)) {

@@ -616,3 +616,23 @@ test('异步提问：一旦弹出就一直是「等你确认」，直到用户�
     assert.equal(tracker.snapshot().state, 'working');
     assert.equal(tracker.snapshot().jobs[0].task, '做游戏');
 });
+
+test('Hook 接管后同轮本地进度续期，超时只允许原轮次恢复', () => {
+    let time = 1000;
+    const tracker = createWorkTracker({now: () => time});
+    const event = {...working({id:'long'}), turnId:'turn'};
+    tracker.apply({...event, localActivity:true});
+    tracker.apply(event);
+    time += STALE_AFTER_MS - 1;
+    tracker.touchLocalActivity('long','turn');
+    time += 2;
+    tracker.tick();
+    assert.equal(tracker.snapshot().activeCount,1);
+    time += STALE_AFTER_MS + 1;
+    tracker.tick();
+    assert.equal(tracker.snapshot().activeCount,0);
+    assert.equal(tracker.touchLocalActivity('long','other'),false);
+    assert.equal(tracker.touchLocalActivity('long','turn'),true);
+    tracker.apply({...event,localActivity:true,startedAt:1000});
+    assert.equal(tracker.snapshot().jobs[0].startedAt,1000);
+});

@@ -8,6 +8,47 @@ function read(rel) {
     return fs.readFileSync(path.join(ROOT, rel), 'utf8');
 }
 
+test('喝水和活动只显示 Blumi 文字横幅，气泡也没有旧名', async () => {
+    const html = read('renderer/reminder.html');
+    assert.match(html, /<strong>Blumi<\/strong>/);
+    assert.doesNotMatch(html, /蓝宝|<(?:img|svg|script)\b|url\(/i);
+    for (const kind of ['water', 'sit', 'both']) assert.ok(html.includes('id="' + kind + '"'));
+    const { FORM_ORDER, getForm } = await import('../renderer/forms.mjs');
+    for (const id of FORM_ORDER) {
+        const { remindWater, remindSit } = getForm(id).lines;
+        for (const line of [...(remindWater || []), ...(remindSit || [])]) assert.doesNotMatch(line, /蓝宝/);
+    }
+});
+
+test('喝水与久坐同时到点只弹一个横幅，保留两种气泡，勿扰或关闭时不弹', () => {
+    const main = read('main.js');
+    const watcher = main.slice(main.indexOf('function startReminderWatcher()'), main.indexOf('function currentDirectModel()'));
+    let tick, now = 0, quiet = false;
+    const banners = [], speech = [];
+    const settings = { reminderEnabled:true, waterIntervalMinutes:60, sitIntervalMinutes:45 };
+    require('node:vm').runInNewContext(watcher + '\nstartReminderWatcher();', {
+        settings, reminderLast: {}, Date: { now: () => now }, isDndActive: () => quiet,
+        setInterval: fn => { tick = fn; },
+        showReminderBanner: kind => banners.push(kind),
+        sendToRenderer: (channel, { kind }) => {
+            assert.equal(channel, 'pet-reminder');
+            speech.push(kind);
+        }
+    });
+    for (const minute of [45, 60, 90, 120, 135, 180]) {
+        now = minute * 60000;
+        tick();
+    }
+    quiet = true;
+    now += 60 * 60000;
+    tick();
+    quiet = false;
+    settings.reminderEnabled = false;
+    tick();
+    assert.deepEqual(banners, ['sit', 'water', 'sit', 'water', 'sit', 'both']);
+    assert.deepEqual(speech, ['sit', 'water', 'sit', 'water', 'sit', 'water', 'sit']);
+});
+
 test('设置窗口三件套存在，并打进包里', () => {
     for (const file of ['settings.html', 'settings.css', 'settings-window.js']) {
         assert.ok(fs.existsSync(path.join(ROOT, file)), `缺文件 ${file}`);

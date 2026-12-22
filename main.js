@@ -107,6 +107,7 @@ let workDemoRevealTimer = null;
 
 // 喝水 / 久坐提醒：记录上次触发时间，到点再叫
 const reminderLast = { waterAt: 0, sitAt: 0 };
+let reminderBanner = null;
 
 // ==========================
 // 窗口、设置与快捷操作的公共部分
@@ -164,6 +165,7 @@ function publicSettings(nextSettings) {
 
 // 勿扰 = 整个蓝宝隐藏：进入时藏起来，退出时把原来那只叫回来（用户自己手动隐藏过的不动）
 function syncDndVisibility() {
+    if (isDndActive()) reminderBanner?.destroy();
     const target = activeWindow();
     if (!target) return;
 
@@ -258,15 +260,36 @@ function maybeNotifyWorkAnnouncement(announcement) {
     showSystemNotification(title, body, { silent: announcement.kind === 'waiting', onClick: () => showPet() });
 }
 
-function fireReminder(kind) {
-    const water = kind === 'water';
-    const title = water ? '蓝宝提醒你喝水啦' : '起来动一动吧';
-    const body = water
-        ? '坐久了会累，去倒杯水休息一下喵～'
-        : '蓝宝陪你去活动活动，扭扭脖子伸伸懒腰喵～';
-
-    sendToRenderer('pet-reminder', { kind });
-    showSystemNotification(title, body, { onClick: () => showPet() });
+// 系统通知会附带应用图标。喝水和久坐用短时纯文字横幅，不抢走键盘焦点。
+function showReminderBanner(kind) {
+    reminderBanner?.destroy();
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const width = Math.min(344, area.width);
+    const banner = new BrowserWindow({
+        x: area.x + area.width - width, y: area.y, width, height: 100,
+        show: false, frame: false, transparent: true, hasShadow: false,
+        alwaysOnTop: true, focusable: false, resizable: false, skipTaskbar: true,
+        webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, partition: 'reminders' }
+    });
+    reminderBanner = banner;
+    const timer = setTimeout(() => banner.destroy(), 8000);
+    banner.once('closed', () => {
+        clearTimeout(timer);
+        if (reminderBanner === banner) reminderBanner = null;
+    });
+    banner.once('ready-to-show', () => {
+        if (banner.isDestroyed()) return;
+        if (!settings.reminderEnabled || isDndActive()) return banner.destroy();
+        banner.showInactive();
+    });
+    banner.webContents.on('did-navigate-in-page', (_event, url) => {
+        if (!url.endsWith('#show-pet')) return;
+        banner.destroy();
+        showPet();
+    });
+    loadPage(banner, 'renderer/reminder.html', { hash: kind }).catch(() => {
+        if (!banner.isDestroyed()) banner.destroy();
+    });
 }
 
 function startMouseTracking() {
@@ -301,14 +324,18 @@ function startReminderWatcher() {
         const waterMs = settings.waterIntervalMinutes * 60 * 1000;
         const sitMs = settings.sitIntervalMinutes * 60 * 1000;
 
-        if (settings.waterIntervalMinutes > 0 && now - reminderLast.waterAt >= waterMs) {
-            fireReminder('water');
+        const water = waterMs > 0 && now - reminderLast.waterAt >= waterMs;
+        const sit = sitMs > 0 && now - reminderLast.sitAt >= sitMs;
+        if (!water && !sit) return;
+        if (water) {
+            sendToRenderer('pet-reminder', { kind: 'water' });
             reminderLast.waterAt = now;
         }
-        if (settings.sitIntervalMinutes > 0 && now - reminderLast.sitAt >= sitMs) {
-            fireReminder('sit');
+        if (sit) {
+            sendToRenderer('pet-reminder', { kind: 'sit' });
             reminderLast.sitAt = now;
         }
+        showReminderBanner(water && sit ? 'both' : water ? 'water' : 'sit');
     }, 30 * 1000);
 }
 
@@ -589,6 +616,7 @@ function applySettingsPatch(patch) {
     }
     if ('reminderEnabled' in patch) {
         settings = saveSettings({ reminderEnabled: patch.reminderEnabled === true });
+        if (!settings.reminderEnabled) reminderBanner?.destroy();
         notifySettingsChanged();
     }
     if ('waterIntervalMinutes' in patch) {
@@ -1647,7 +1675,7 @@ function startMemoryCleanupWatcher() {
 // ==========================
 // 每个窗口只许显示自己的那一页：页面里的跳转、重定向、新开窗口一律拦下（见 navigation-guard.js）。
 // 以后要让聊天里的链接能点，得在守卫里显式放行，不能靠页面自己跳
-function loadPage(target, fileName) {
+function loadPage(target, fileName, options) {
     const guard = createNavigationGuard({
         entryPath: path.join(__dirname, fileName),
         onBlocked: ({ kind, url }) => console.error(`[navigation] 已拦截 ${kind}: ${url}`)
@@ -1656,7 +1684,7 @@ function loadPage(target, fileName) {
     target.webContents.on('will-frame-navigate', guard.handleWillFrameNavigate);
     target.webContents.on('will-redirect', guard.handleWillRedirect);
     target.webContents.setWindowOpenHandler(guard.handleWindowOpen);
-    target.loadFile(fileName);
+    return target.loadFile(fileName, options);
 }
 
 function createWindow() {

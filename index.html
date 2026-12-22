@@ -273,7 +273,7 @@ body {
 }
 
 /* ===== AI 干活状态联动：别的 AI 工具在干活时，蓝宝头顶挂一块工作牌 =====
-   放在气泡上面，不挡住蓝宝；左侧色条区分状态：干活中蓝、等你确认橙、干完了绿、出错了红 */
+   放在气泡上面，不挡住蓝宝；左侧色条区分状态：干活中绿、等你确认橙、干完了蓝、出错了红 */
 .work-badge {
     -webkit-backdrop-filter: var(--material-blur);
     backdrop-filter: var(--material-blur);
@@ -464,8 +464,7 @@ body {
 
 
 
-/* 左侧状态色条：满高直角矩形，由卡片 overflow:hidden 沿 14px 圆角裁剪，
-   卡片变高变宽时都严格贴合边缘（不靠 border / box-shadow 猜渲染） */
+/* 底部心跳线始终使用整张工作牌的当前状态色。 */
 
 .work-badge-pulse {
     position: absolute;
@@ -657,6 +656,12 @@ body {
 body[data-presence="active"] .work-badge[data-state="waiting"]::after {
     animation: work-badge-urge 1.8s ease-in-out infinite;
 }
+
+/* 完成提示只占左侧，待确认时其余三边仍为橙色。 */
+.work-badge.has-recent-completion {
+    box-shadow: inset var(--status-strip-width) 0 0 var(--apple-blue);
+}
+.work-badge.has-recent-completion[data-state="waiting"]::after { border-left-color: transparent; }
 
 @keyframes work-badge-in {
     from { opacity: 0; transform: translateY(4px) scale(0.92); }

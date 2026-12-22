@@ -37,6 +37,7 @@ import {
     leadWorkJob,
     isCurrentCompletion,
     completionSoundScope,
+    completionStripTtl,
     nextBadgeRefresh,
     isCurrentWait,
     waitingSoundScope,
@@ -371,12 +372,14 @@ function renderWorkBadge(now = Date.now()) {
     const agents = workBadgeAgents(latest, now);
     if (tasks && !agents.length) agents.push({ ...listItems[0], logo: listItems[0].platformLogo, lamp: 'off' });
     const agentSig = agents.map((agent) => `${agent.source}|${agent.logo || ''}|${agent.icon || ''}|${agent.lamp}|${agent.overflow || ''}`).join('\u0003');
-    const signature = [model.state, model.icon, model.title, model.status, model.elapsed, model.detail, isMulti, listSig, agentSig].join('\u0001');
+    const recentlyDone = completionStripTtl(latest, now) > 0;
+    const signature = [model.state, recentlyDone, model.icon, model.title, model.status, model.elapsed, model.detail, isMulti, listSig, agentSig].join('\u0001');
     if (signature === badgeSignature) return;
     badgeSignature = signature;
 
     // 上报上来的文字一律按原文显示，不当成 HTML 解析
     workBadge.dataset.state = model.state;
+    workBadge.classList.toggle('has-recent-completion', recentlyDone);
     workBadge.classList.toggle('has-agent-tasks', Boolean(tasks));
     workBadge.classList.toggle('has-task-groups', isMulti);
     workBadge.classList.toggle('is-multi', isMulti);

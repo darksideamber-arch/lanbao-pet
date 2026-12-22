@@ -427,6 +427,7 @@ function createWorkTracker({ now = Date.now } = {}) {
     }
 
     // 留下少量已结束的轮次编号，防止中断后迟到的工具结果把任务重新点亮。
+    const expiredCodex = new Map();
     const endedTurns = new Set();
     function rememberEnd(job) {
         if (!job?.turnId) return;
@@ -444,6 +445,10 @@ function createWorkTracker({ now = Date.now } = {}) {
             if (busy && !isActiveState(job.state) && job.startedAt != null) return;
             const limit = isActiveState(job.state) ? STALE_AFTER_MS : RESULT_TTL_MS;
             if (time - job.updatedAt > limit) {
+                if (job.source.key === 'codex' && job.state === 'working' && job.turnId) {
+                    expiredCodex.set(key, job.turnId);
+                    if (expiredCodex.size > 64) expiredCodex.delete(expiredCodex.keys().next().value);
+                }
                 jobs.delete(key);
                 removed = true;
             }
@@ -612,6 +617,7 @@ function createWorkTracker({ now = Date.now } = {}) {
             }
         }
 
+        expiredCodex.delete(event.key);
         jobs.set(event.key, job);
         if (isActive) {
             trimActiveJobs(event.key);
@@ -692,12 +698,16 @@ function createWorkTracker({ now = Date.now } = {}) {
         return { state, activeCount: active.length, jobs: list, updatedAt: time };
     }
 
-    function touchLocalActivity(id) {
+    function touchLocalActivity(id, turnId) {
         const job = jobs.get(jobKey({key:'codex'},id));
-        if (job?.localActivity && job.state === 'working') job.updatedAt = now();
+        if (!turnId) return false;
+        if (job?.state === 'working' && job.turnId === turnId) job.updatedAt = now();
+        const key = jobKey({key:'codex'},id);
+        return !job && expiredCodex.get(key) === turnId && !endedTurns.has(JSON.stringify([key, turnId]));
     }
 
     function clearLocalActivity() {
+        expiredCodex.clear();
         for (const [key, job] of jobs) {
             if (job.localActivity) jobs.delete(key);
             else delete job.badgeTitle;
