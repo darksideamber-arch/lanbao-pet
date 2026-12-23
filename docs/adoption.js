@@ -10,7 +10,7 @@
     const email = byId('support').href.slice('mailto:'.length);
     const version = document.querySelector('footer span a').textContent.trim();
     const pad = value => String(value).padStart(2, '0');
-    const ink = '#153565', blue = '#215fa9';
+    const ink = '#302e2b', brass = '#805e32', brand = '#008efa';
     const face = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
     let artwork, fileName;
 
@@ -76,20 +76,20 @@
     function cover() {
         ctx.clearRect(0,0,1080,1300);
         const edge = rounded(0,0,1080,1300,52);
-        ctx.fillStyle = gradient(0,0,810,1300,'#5184bd','#285990','#1d497e','#143867');
+        ctx.fillStyle = gradient(0,0,810,1300,'#b68960','#916040','#7d5036','#5e3928');
         ctx.fill(edge);
-        stroke(rounded(4,5,1072,1291,48),'#041d40a6',8);
-        stroke(rounded(8,9,1064,1282,44),'#b7d9f881',4);
-        stroke(rounded(48,49,984,1202,19),'#0e2b5992',5);
-        stroke(rounded(46,46,988,1208,21),'#b9e1ff49',3);
+        stroke(rounded(4,5,1072,1291,48),'#341a10a6',8);
+        stroke(rounded(8,9,1064,1282,44),'#ffe4b781',4);
+        stroke(rounded(48,49,984,1202,19),'#44220f92',5);
+        stroke(rounded(46,46,988,1208,21),'#ffdbab49',3);
         ctx.save();
         ctx.lineCap = 'round';
         ctx.setLineDash([13,10]);
         const seam = rounded(28,28,1024,1244,29);
         ctx.translate(0,2);
-        stroke(seam,'#071f46c7',6);
+        stroke(seam,'#3f2315c7',6);
         ctx.translate(0,-2);
-        stroke(seam,'#ccdef1',3.3);
+        stroke(seam,'#efd8b4',3.3);
         ctx.restore();
     }
     function paperStock() {
@@ -104,10 +104,10 @@
         sheet.lineTo(62,974);
         sheet.arc(62,954,20,Math.PI/2,-Math.PI/2,true);
         sheet.closePath();
-        raised(sheet,gradient(75,70,950,1238,'#fffef8','#f9f7ef','#fffdf7','#f5f1e7'),'#051833db',18,9);
+        raised(sheet,gradient(75,70,950,1238,'#fffef8','#f9f7ef','#fffdf7','#f5f1e7'),'#281506c9',18,9);
         ctx.save();
         ctx.clip(sheet);
-        ctx.fillStyle = gradient(0,954,0,1240,'#f1f5f8','#eaf1f8','#e3edf6');
+        ctx.fillStyle = gradient(0,954,0,1240,'#faf6eb','#f7f1e4','#f2ebdd');
         ctx.fillRect(62,954,956,286);
         // A shallow centre fold and individual fibres in the paper.
         ctx.fillStyle = gradient(488,0,601,0,'#a77f4800','#8e693609','#ffffff2e','#ffffff00');
@@ -118,7 +118,7 @@
             const x = Math.random()*1080, y = Math.random()*1300;
             line(x,y,x+Math.random()*9-2,y+Math.random()*8-6);
         }
-        ctx.strokeStyle = '#7d94af';
+        ctx.strokeStyle = '#a28b70';
         ctx.lineWidth = 2;
         ctx.setLineDash([12,11]);
         line(102,954,978,954);
@@ -137,7 +137,7 @@
         ctx.shadowColor = '#fff';
         ctx.shadowOffsetY = 3;
         text('蓝 宝 领 养 证',540,206,85,800);
-        text('A D O P T I O N    C E R T I F I C A T E',540,268,25,650,blue);
+        text('A D O P T I O N    C E R T I F I C A T E',540,268,25,650,brass);
         ctx.restore();
         ctx.strokeStyle = '#b09561';
         ctx.lineWidth = 2;
@@ -153,7 +153,7 @@
         const print = rounded(-207,-228,414,456,4);
         raised(print,'#fffefa','#41291350',23,14);
         raised(print,'#fffefa','#361b0e42',5,4);
-        ctx.fillStyle = gradient(0,-207,0,149,'#aad5f5','#dceffc','#e9f4fc');
+        ctx.fillStyle = gradient(0,-207,0,149,'#dbd4c7','#efe9dd','#f6f3ec');
         ctx.fillRect(-186,-207,372,355);
         ctx.save();
         ctx.beginPath();
@@ -166,9 +166,9 @@
             }
         }
         if (pet) ctx.drawImage(pet,-225,-174,450,300);
-        else text('Blumi',0,15,87,800,blue);
+        else text('Blumi',0,15,87,800,brand);
         ctx.restore();
-        stroke(rounded(-186,-207,372,355,1),'#3a627025',2);
+        stroke(rounded(-186,-207,372,355,1),'#73593f2a',2);
         text('B L U M I',-64,203,29,700,ink,'center','Menlo, Consolas, monospace');
         // Bent steel wire hooks over the top of the print.
         ctx.translate(-116,-216);
@@ -211,11 +211,11 @@
     }
     function records(logo,date,platform) {
         const field = (name,value,top) => {
-            text(name,612,top,30,550,'#537095','left');
+            text(name,612,top,30,550,'#6b6156','left');
             if (value) text(value,612,top+68,42,650,ink,'left',face,332);
             else if (logo) ctx.drawImage(logo,608,top+15,188,64);
-            else text('Blumi',612,top+68,55,800,blue,'left');
-            ctx.strokeStyle = '#94abc6';
+            else text('Blumi',612,top+68,55,800,brand,'left');
+            ctx.strokeStyle = '#bbad97';
             ctx.lineWidth = 2;
             line(612,top+91,948,top+91);
         };
@@ -226,12 +226,12 @@
     }
     function support() {
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#98aec7';
+        ctx.strokeStyle = '#b8a78c';
         line(144,1033,365,1033);
         line(715,1033,936,1033);
         text('售后保障服务',540,1047,42,700);
-        text(email,540,1131,51,650,blue);
-        text('安装或使用遇到问题，欢迎来信反馈。',540,1197,32,500,'#405878');
+        text(email,540,1131,51,650,ink);
+        text('安装或使用遇到问题，欢迎来信反馈。',540,1197,32,500,'#5b5248');
     }
     function draw([pet,logo], date, platform) {
         cover();

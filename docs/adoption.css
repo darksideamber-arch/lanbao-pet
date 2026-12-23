@@ -4,24 +4,24 @@ footer #get-card{font-weight:600;color:#155aab}
 #adoption{
   width:min(456px,94vw,calc((100dvh - 120px)*.831));min-width:min(346px,94vw);
   max-width:96vw;max-height:96dvh;padding:0;border:0;overflow:auto;
-  overscroll-behavior:contain;background:transparent;color:var(--ink);
+  overscroll-behavior:contain;background:transparent;color:#372f29;
   scrollbar-width:thin;
 }
-#adoption::backdrop{background:#1025479e;backdrop-filter:blur(6px)}
+#adoption::backdrop{background:#241e19a3;backdrop-filter:blur(6px)}
 body:has(#adoption[open]){overflow:hidden}
 .paper{position:relative}
 .paper canvas{display:block;width:100%;height:auto;border-radius:4.8% / 4%}
-.dismiss{position:absolute;right:7%;top:6%;display:grid;place-items:center;width:34px;height:34px;font-size:18px;border-radius:50%;color:#50617a;background:transparent}
+.dismiss{position:absolute;right:7%;top:6%;display:grid;place-items:center;width:34px;height:34px;font-size:18px;border-radius:50%;color:#675b51;background:transparent}
 .card-tools{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:12px;background:#fff;border-radius:18px;padding:6px;font-size:14px;font-weight:550}
 .card-tools>*{display:flex;align-items:center;justify-content:center;gap:.25em;flex:1;min-height:42px;border-radius:12px;white-space:nowrap}
-#save-card{background:#1364c3;color:#fff;flex:1.32;font-weight:650}
+#save-card{background:#68442e;color:#fff;flex:1.32;font-weight:650}
 #save-card:disabled{opacity:.55;cursor:wait}
 #card-message{color:#fff;text-align:center;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 #card-message:not(:empty){margin-top:8px}
-#adoption :focus-visible{outline:2px solid #144d9a;outline-offset:1px}
+#adoption :focus-visible{outline:2px solid #744b2e;outline-offset:1px}
 @media(hover:hover){
-  .dismiss:hover,.card-tools>*:hover{background:#eaf2ff;color:#155aab}
-  #save-card:enabled:hover{background:#064eaa;color:white}
+  .dismiss:hover,.card-tools>*:hover{background:#f3ebdf;color:#54341f}
+  #save-card:enabled:hover{background:#4c301e;color:white}
   #get-card:hover{text-decoration:underline}
 }
 @media(prefers-reduced-motion:no-preference){
