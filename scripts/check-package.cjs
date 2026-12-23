@@ -13,7 +13,8 @@ const pkg = JSON.parse(asar.extractFile(file,'package.json'));
 if (pkg.version !== version) throw Error('应用版本不匹配');
 for (const name of build.files) {
     if (name.includes('*') || name === 'package.json') continue;
-    if (!asar.extractFile(file,name).equals(fs.readFileSync(path.join(root,name)))) throw Error('打包版本与源码不一致 '+name);
+    // ASAR traverses nested directories using the native path separator.
+    if (!asar.extractFile(file,path.normalize(name)).equals(fs.readFileSync(path.join(root,name)))) throw Error('打包版本与源码不一致 '+name);
 }
 for (const name of fs.readdirSync(path.join(file,'..','hooks'))) {
     if (!['lanbao-hook.sh','lanbao-run.sh'].includes(name)) throw Error('额外的 hooks 文件 '+name);
