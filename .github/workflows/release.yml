@@ -183,4 +183,6 @@ jobs:
           draft: true
           fail_on_unmatched_files: true
           body_path: RELEASE_NOTES.md
-          files: release-files/*
+          files: |
+            release-files/*
+            docs/adoption/Blumi-adoption.txt

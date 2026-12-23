@@ -11,6 +11,16 @@ test('官网按正式版区分 Mac、Windows 安装版和便携版，不重复�
         asset('arm64.dmg.blockmap'),asset('x64.exe',40,'starter'),asset('unknown.exe')
     ]};
     assert.deepEqual(releaseCounts([{...release,draft:true},release,{...release,prerelease:true}]),
-        [{tag:'v2.7.0',mac:7,setup:10,portable:5,total:22}]);
+        [{tag:'v2.7.0',mac:7,setup:10,portable:5,total:22,adoptions:null}]);
     assert.deepEqual(releaseCounts([]),[]);
+});
+
+test('领养回执单独统计，区分零份、历史未启用和未上传成功', async () => {
+    const {releaseCounts} = await import('../docs/download-counts.mjs');
+    const release = (n, state='uploaded') => ({tag_name:'v2.7.0',assets:[
+        {name:'Blumi-adoption.txt',download_count:n,state},
+        {name:'lanbao-pet-2.7.0-x64-setup.exe',download_count:9,state:'uploaded'}
+    ]});
+    const rows = releaseCounts([release(3),release(0),release(4,'starter')]);
+    assert.deepEqual(rows.map(r=>[r.adoptions,r.total]),[[3,9],[0,9],[null,9]]);
 });

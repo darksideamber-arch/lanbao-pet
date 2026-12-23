@@ -4,28 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Blumi · 版本下载统计</title>
+<title>Blumi · 下载与领养统计</title>
 <link rel="icon" href="blumi-64.png">
-<link rel="stylesheet" href="downloads.css">
-<script type="module" src="downloads.mjs"></script>
+<link rel="stylesheet" href="downloads.css?v=2">
+<script type="module" src="downloads.mjs?v=2"></script>
 </head>
 <body>
 <header><a href="./" aria-label="返回蓝宝官网"><img src="blumi-wordmark.png" width="105" height="36" alt="Blumi"></a>
 <a href="https://github.com/darksideamber-arch/lanbao-pet/releases">GitHub Releases ↗</a></header>
 <main>
 <div class="intro">
-  <div><h1>各版本下载统计</h1>
-  <p id="total" hidden><strong></strong> 次下载</p></div>
+  <div><h1>下载与领养统计</h1>
+  <div class="totals">
+    <p id="adoptions" hidden><strong></strong> 份领养回执</p>
+    <p id="total" hidden><strong></strong> 次文件下载</p>
+  </div></div>
   <img src="adopt-blumi.webp" width="225" height="150" alt="">
 </div>
 <div class="tools"><p role="status" id="updated">正在读取 GitHub 发布记录…</p>
 <button type="button" id="refresh" disabled>刷新</button></div>
 <div class="table" role="region" aria-label="各版本下载次数" tabindex="0">
-<table><thead><tr><th scope="col">版本</th><th scope="col">Mac</th><th scope="col">Windows 安装版</th><th scope="col">Windows 便携版</th><th scope="col">合计</th></tr></thead><tbody></tbody></table>
+<table><thead><tr><th scope="col">版本</th><th scope="col">领养回执</th><th scope="col">Mac</th><th scope="col">Windows 安装版</th><th scope="col">Windows 便携版</th><th scope="col">文件合计</th></tr></thead><tbody></tbody></table>
 </div>
 <section>
 <h2>这些数字怎么算？</h2>
-<p>每行合计该正式版在 GitHub 上的 DMG 和 EXE 文件下载次数，包含两种芯片架构。ZIP、更新清单、校验文件和官网备用链接的访问不计入。</p>
+<p><b>领养回执</b>　用户在官网看到领养证并点「领养并下载」时，浏览器会请求一份通用回执。同一浏览器每个版本只记一次，预览、保存图片和再次下载不重复计数。横线表示该版本未启用统计。</p>
+<p>统计从 v2.7.0 启用回执时开始。换浏览器、清除本地数据、跨版本领养或直接请求回执可能重复计数，网络拦截可能漏计。回执数只能估算领养量，无法确认独立人数或下载是否完成。</p>
+<p><b>文件下载</b>　每行合计该正式版在 GitHub 上的 DMG 和 EXE 文件下载次数，包含两种芯片架构。ZIP、更新清单、校验文件和官网备用链接的访问不计入。</p>
 <p>重复下载、自动更新和构建校验都可能增加次数。这里无法判断有多少人完成了安装，也不会记录谁领了证。</p>
 </section>
 <noscript>请启用 JavaScript 读取公开统计。</noscript>

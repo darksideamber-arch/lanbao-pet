@@ -1,4 +1,4 @@
-import {releaseCounts} from './download-counts.mjs';
+import {releaseCounts} from './download-counts.mjs?v=2';
 const status = document.querySelector('#updated');
 const refresh = document.querySelector('#refresh');
 const total = document.querySelector('#total');
@@ -18,9 +18,9 @@ function show(rows) {
         link.textContent = row.tag;
         title.append(link);
         tr.append(title);
-        for (const key of ['mac','setup','portable','total']) {
+        for (const key of ['adoptions','mac','setup','portable','total']) {
             const cell = tr.insertCell();
-            cell.textContent = number(row[key]);
+            cell.textContent = row[key] === null ? '—' : number(row[key]);
             if (key === 'total') {
                 const bar = document.createElement('i');
                 bar.style.setProperty('--fill', (100*row.total/max) + '%');
@@ -28,6 +28,10 @@ function show(rows) {
             }
         }
     }
+    const adoptions = document.querySelector('#adoptions');
+    const counted = rows.filter(row => row.adoptions !== null);
+    adoptions.querySelector('strong').textContent = number(counted.reduce((sum,row)=>sum+row.adoptions,0));
+    adoptions.hidden = !counted.length;
     total.querySelector('strong').textContent = number(rows.reduce((sum,row)=>sum+row.total,0));
     total.hidden = false;
 }
