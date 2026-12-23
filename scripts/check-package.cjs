@@ -1,7 +1,7 @@
 const asar = require('@electron/asar');
 const fs = require('node:fs');
 const path = require('node:path');
-const { build, version } = require('../package.json');
+const { build, version, author } = require('../package.json');
 
 const file = process.argv[2];
 const entries = asar.listPackage(file).map(n=>n.replaceAll('\\','/').replace(/^\//,''));
@@ -11,6 +11,9 @@ if (privateFiles.length) throw Error('包含私有文件 '+privateFiles.join(', 
 const root = path.join(__dirname,'..');
 const pkg = JSON.parse(asar.extractFile(file,'package.json'));
 if (pkg.version !== version) throw Error('应用版本不匹配');
+for (const name of ['settings.html','guide.html']) {
+    if (!asar.extractFile(file,name).toString().includes(author)) throw Error('缺少作者署名 '+name);
+}
 for (const name of build.files) {
     if (name.includes('*') || name === 'package.json') continue;
     // ASAR traverses nested directories using the native path separator.

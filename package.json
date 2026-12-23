@@ -20,7 +20,7 @@
     "dev:restart": "sh scripts/dev-restart.sh",
     "install:mac": "sh scripts/install-mac.sh"
   },
-  "author": "amberliu",
+  "author": "DamerLiu_made",
   "license": "MIT",
   "build": {
     "appId": "com.amberliu.lanbao-pet",
