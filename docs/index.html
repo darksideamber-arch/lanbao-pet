@@ -10,6 +10,8 @@
 <link rel="apple-touch-icon" href="blumi-christmas.png">
 <link rel="stylesheet" href="download.css?v=16">
 <script src="download.js?v=8" defer></script>
+<link rel="stylesheet" href="adoption.css">
+<script src="adoption.js" defer></script>
 <link rel="preload" href="scrapbook.webp" as="image">
 <meta property="og:title" content="Blumi 桌宠">
 <meta property="og:description" content="陪你聊天、记事，也帮你留意 AI 的工作进度。支持 Mac 和 Windows。">
@@ -182,5 +184,19 @@
 <details><summary>第一次使用需要 API Key 吗？</summary><p>首次打开会进入桌宠向导。可以先取名、选性格，了解 AI 对话和工具联动。没有 API Key 也能用基础桌宠功能。在向导里留空接口信息，完成向导后就能看到 Blumi。配置自己的模型服务后才能使用 AI 对话。</p></details>
 <details><summary>升级时如何保留记忆和皮肤？</summary><p>建议先在「设置 → 工具」创建加密备份并记好密码。完全退出旧版再安装新版。升级时保留原有用户数据目录。不要把自己的备份、密钥或聊天记录分享给其他人。</p></details>
 </section></main>
-<footer><span><a href="https://github.com/darksideamber-arch/lanbao-pet/releases/tag/v2.7.0">Blumi 2.7.0</a></span><a href="#home">返回顶部 ↑</a><a href="https://github.com/darksideamber-arch/lanbao-pet/issues">反馈问题 <svg><use href="#out"/></svg></a></footer>
+<footer><span><a href="https://github.com/darksideamber-arch/lanbao-pet/releases/tag/v2.7.0">Blumi 2.7.0</a></span><button type="button" id="get-card" hidden>领取领养证</button><a id="support" href="mailto:darksideamber@gmail.com">反馈邮箱 · darksideamber@gmail.com</a><a href="#home">返回顶部 ↑</a><a href="https://github.com/darksideamber-arch/lanbao-pet/issues">GitHub Issues <svg><use href="#out"/></svg></a></footer>
+<dialog id="adoption" aria-label="蓝宝领养证">
+  <div class="paper">
+    <canvas width="1080" height="1300" role="img" aria-label="蓝宝领养证"></canvas>
+    <button class="dismiss" type="button" aria-label="关闭领养证" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>
+    </button>
+  </div>
+  <div class="card-tools">
+    <button type="button" id="save-card" disabled><svg aria-hidden="true"><use href="#arrow"/></svg>保存领养证</button>
+    <a id="card-feedback" href="mailto:darksideamber@gmail.com">反馈问题 <svg aria-hidden="true"><use href="#out"/></svg></a>
+    <button type="button" id="copy-address">复制邮箱</button>
+  </div>
+  <p id="card-message" role="status"></p>
+</dialog>
 </body></html>
