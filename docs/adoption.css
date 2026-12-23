@@ -10,8 +10,8 @@ footer #get-card{font-weight:600;color:#155aab}
 #adoption::backdrop{background:#1025479e;backdrop-filter:blur(6px)}
 body:has(#adoption[open]){overflow:hidden}
 .paper{position:relative}
-.paper canvas{display:block;width:100%;height:auto;background:#fcfcf8;border-radius:4% / 3.32%}
-.dismiss{position:absolute;right:4.6%;top:3.9%;display:grid;place-items:center;width:34px;height:34px;font-size:18px;border-radius:50%;color:#355278;background:#e4ecf7}
+.paper canvas{display:block;width:100%;height:auto;border-radius:4.8% / 4%}
+.dismiss{position:absolute;right:7%;top:6%;display:grid;place-items:center;width:34px;height:34px;font-size:18px;border-radius:50%;color:#50617a;background:transparent}
 .card-tools{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:12px;background:#fff;border-radius:18px;padding:6px;font-size:14px;font-weight:550}
 .card-tools>*{display:flex;align-items:center;justify-content:center;gap:.25em;flex:1;min-height:42px;border-radius:12px;white-space:nowrap}
 #save-card{background:#1364c3;color:#fff;flex:1.32;font-weight:650}

@@ -10,7 +10,7 @@
     const email = byId('support').href.slice('mailto:'.length);
     const version = document.querySelector('footer span a').textContent.trim();
     const pad = value => String(value).padStart(2, '0');
-    const ink = '#153565', blue = '#215fa9', rule = '#a6c0e3';
+    const ink = '#153565', blue = '#215fa9';
     const face = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
     let artwork, fileName;
 
@@ -19,11 +19,11 @@
         image.src = src;
         return image.decode().then(() => image).catch(() => null);
     }
-    function text(value, x, y, size, weight = 500, color = ink, align = 'center', family = face) {
+    function text(value, x, y, size, weight = 500, color = ink, align = 'center', family = face, maxWidth = 1080) {
         ctx.fillStyle = color;
         ctx.font = weight + ' ' + size + 'px ' + family;
         ctx.textAlign = align;
-        ctx.fillText(value, x, y);
+        ctx.fillText(value, x, y, maxWidth);
     }
     function line(x1,y1,x2,y2) {
         ctx.beginPath();
@@ -31,80 +31,220 @@
         ctx.lineTo(x2,y2);
         ctx.stroke();
     }
-    function sparkle(x,y,r) {
+    function rounded(x,y,w,h,r) {
+        const p = new Path2D();
+        p.roundRect(x,y,w,h,r);
+        return p;
+    }
+    function gradient(x1,y1,x2,y2,...colors) {
+        const fill = ctx.createLinearGradient(x1,y1,x2,y2);
+        colors.forEach((color,i) => fill.addColorStop(i/(colors.length-1),color));
+        return fill;
+    }
+    function stroke(path,color,width) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(path);
+    }
+    function raised(path,fill,color,blur,y) {
         ctx.save();
-        ctx.translate(x,y);
-        ctx.scale(r,r);
-        ctx.fillStyle = '#f6b935';
-        ctx.fill(new Path2D('M0 -1 Q.12 -.12 .79 0 Q.12 .12 0 1 Q-.12 .12 -.79 0 Q-.12 -.12 0 -1Z'));
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blur;
+        ctx.shadowOffsetY = y;
+        ctx.fillStyle = fill;
+        ctx.fill(path);
         ctx.restore();
     }
+    // Low relief on the leather, much finer fibres across the paper.
     function grain() {
-        const paper = ctx.getImageData(0,0,canvas.width,canvas.height);
-        const data = paper.data;
-        for (let i=0; i<data.length; i+=4) {
-            const d = 16 * (Math.random() + Math.random() - 1);
-            data[i] += d;
-            data[i+1] += d;
-            data[i+2] += d;
+        const {width:w,height:h} = canvas;
+        const paper = ctx.getImageData(0,0,w,h);
+        const pixels = paper.data;
+        const rough = new Float32Array(w*h);
+        for (let i=0;i<rough.length;i++) rough[i] = Math.random() - .5;
+        for (let i=0;i<rough.length;i++) {
+            const x=i%w, y=Math.floor(i/w);
+            const leather = x<62 || x>w-62 || y<62 || y>h-62;
+            const texture = rough[i] + .42*(rough[i-1]||0) + .44*(rough[i+w-1]||0);
+            const d = leather ? 37*texture : 19*texture;
+            pixels[4*i] += d;
+            pixels[4*i+1] += d;
+            pixels[4*i+2] += d;
         }
         ctx.putImageData(paper,0,0);
     }
-    function draw([pet,logo], date, platform) {
-        ctx.fillStyle = '#fdfdf9';
-        ctx.fillRect(0,0,1080,1300);
-        ctx.fillStyle = '#edf5ff';
-        ctx.fillRect(0,993,1080,307);
-        ctx.strokeStyle = blue;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.roundRect(28,28,1024,1244,28);
-        ctx.stroke();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = rule;
-        line(80,171,1000,171);
-        if (logo) ctx.drawImage(logo,80,77,190,65);
-        else text('Blumi',80,137,72,850,blue,'left');
-        text('DESKTOP  COMPANION',540,125,29,600,blue,'center','Menlo, Consolas, monospace');
-        text('蓝宝领养证',540,306,108,800);
-        text('A D O P T I O N    C E R T I F I C A T E',540,372,29,650,blue);
-        sparkle(183,265,44);
-        sparkle(897,265,44);
-        ctx.fillStyle = '#eaf2fb';
-        for (let y=428;y<782;y+=32) {
-            for (let x=92;x<995;x+=32) ctx.fillRect(x,y,5,5);
-        }
-        if (pet) ctx.drawImage(pet,98,353,768,512);
-        else text('Blumi',540,662,154,900,blue);
-        sparkle(206,542,28);
-        sparkle(242,500,14);
+    function cover() {
+        ctx.clearRect(0,0,1080,1300);
+        const edge = rounded(0,0,1080,1300,52);
+        ctx.fillStyle = gradient(0,0,810,1300,'#5184bd','#285990','#1d497e','#143867');
+        ctx.fill(edge);
+        stroke(rounded(4,5,1072,1291,48),'#041d40a6',8);
+        stroke(rounded(8,9,1064,1282,44),'#b7d9f881',4);
+        stroke(rounded(48,49,984,1202,19),'#0e2b5992',5);
+        stroke(rounded(46,46,988,1208,21),'#b9e1ff49',3);
         ctx.save();
-        ctx.translate(850,732);
-        ctx.rotate(-.21);
-        ctx.fillStyle = '#fdfdf9df';
-        ctx.fillRect(-155,-53,310,106);
-        ctx.globalAlpha = .91;
-        ctx.strokeStyle = blue;
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.roundRect(-153,-51,306,102,9);
-        ctx.stroke();
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-142,-40,284,80);
-        text('ADOPTED',0,20,56,800,blue,'center','Menlo, Consolas, monospace');
+        ctx.lineCap = 'round';
+        ctx.setLineDash([13,10]);
+        const seam = rounded(28,28,1024,1244,29);
+        ctx.translate(0,2);
+        stroke(seam,'#071f46c7',6);
+        ctx.translate(0,-2);
+        stroke(seam,'#ccdef1',3.3);
         ctx.restore();
-        text('从今天起，我就住在你的桌面啦！',540,875,46,650);
-        text(date,82,951,34,550,blue,'left','Menlo, Consolas, monospace');
-        text([version,platform].filter(Boolean).join('  ·  '),998,951,34,550,blue,'right');
-        ctx.setLineDash([14,12]);
-        ctx.lineWidth = 3;
-        line(30,993,1050,993);
+    }
+    function paperStock() {
+        const sheet = new Path2D();
+        sheet.moveTo(62,78);
+        sheet.arcTo(62,62,78,62,16);
+        sheet.arcTo(1018,62,1018,78,16);
+        sheet.lineTo(1018,934);
+        sheet.arc(1018,954,20,-Math.PI/2,Math.PI/2,true);
+        sheet.arcTo(1018,1238,1002,1238,16);
+        sheet.arcTo(62,1238,62,1222,16);
+        sheet.lineTo(62,974);
+        sheet.arc(62,954,20,Math.PI/2,-Math.PI/2,true);
+        sheet.closePath();
+        raised(sheet,gradient(75,70,950,1238,'#fffef8','#f9f7ef','#fffdf7','#f5f1e7'),'#051833db',18,9);
+        ctx.save();
+        ctx.clip(sheet);
+        ctx.fillStyle = gradient(0,954,0,1240,'#f1f5f8','#eaf1f8','#e3edf6');
+        ctx.fillRect(62,954,956,286);
+        // A shallow centre fold and individual fibres in the paper.
+        ctx.fillStyle = gradient(488,0,601,0,'#a77f4800','#8e693609','#ffffff2e','#ffffff00');
+        ctx.fillRect(488,62,113,1176);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#6258410e';
+        for (let i=0;i<14500;i++) {
+            const x = Math.random()*1080, y = Math.random()*1300;
+            line(x,y,x+Math.random()*9-2,y+Math.random()*8-6);
+        }
+        ctx.strokeStyle = '#7d94af';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12,11]);
+        line(102,954,978,954);
+        ctx.restore();
+        stroke(sheet,'#ffffffca',2);
+    }
+    function ornament(x,y) {
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.fillStyle = '#b08b4f';
+        ctx.fill(new Path2D('M0 -16 Q2 -3 13 0 Q2 3 0 16 Q-2 3 -13 0 Q-2 -3 0 -16Z'));
+        ctx.restore();
+    }
+    function heading() {
+        ctx.save();
+        ctx.shadowColor = '#fff';
+        ctx.shadowOffsetY = 3;
+        text('蓝 宝 领 养 证',540,206,85,800);
+        text('A D O P T I O N    C E R T I F I C A T E',540,268,25,650,blue);
+        ctx.restore();
+        ctx.strokeStyle = '#b09561';
+        ctx.lineWidth = 2;
+        line(135,259,225,259);
+        line(855,259,945,259);
+        ornament(245,259);
+        ornament(835,259);
+    }
+    function photo(pet) {
+        ctx.save();
+        ctx.translate(335,567);
+        ctx.rotate(-.08);
+        const print = rounded(-207,-228,414,456,4);
+        raised(print,'#fffefa','#41291350',23,14);
+        raised(print,'#fffefa','#361b0e42',5,4);
+        ctx.fillStyle = gradient(0,-207,0,149,'#aad5f5','#dceffc','#e9f4fc');
+        ctx.fillRect(-186,-207,372,355);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-186,-207,372,355);
+        ctx.clip();
+        ctx.fillStyle = '#ffffff80';
+        for (let y=-185;y<148;y+=30) {
+            for (let x=-164;x<184;x+=30) {
+                ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();
+            }
+        }
+        if (pet) ctx.drawImage(pet,-225,-174,450,300);
+        else text('Blumi',0,15,87,800,blue);
+        ctx.restore();
+        stroke(rounded(-186,-207,372,355,1),'#3a627025',2);
+        text('B L U M I',-64,203,29,700,ink,'center','Menlo, Consolas, monospace');
+        // Bent steel wire hooks over the top of the print.
+        ctx.translate(-116,-216);
+        ctx.rotate(.23);
+        const wire = new Path2D('M22 14 V-20 A22 22 0 0 0 -22 -20 V70 A16 16 0 0 0 10 70 V-4');
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#33230f66';
+        ctx.shadowOffsetY = 5;
+        ctx.shadowOffsetX = 3;
+        ctx.shadowBlur = 5;
+        stroke(wire,'#79562c',10);
+        ctx.shadowColor = 'transparent';
+        stroke(wire,gradient(-15,-35,14,66,'#fff1bd','#b7803c','#ffeca7','#c08e48','#ffe6a0'),7);
+        ctx.restore();
+    }
+    function seal() {
+        ctx.save();
+        ctx.translate(487,742);
+        ctx.rotate(-.24);
+        const dye = '#a93626';
+        ctx.globalAlpha = .84;
+        const circle = r => {
+            const p = new Path2D();
+            p.arc(0,0,r,0,Math.PI*2);
+            return p;
+        };
+        stroke(circle(100),dye,6);
+        stroke(circle(90),dye,2);
+        ctx.setLineDash([2,6]);
+        stroke(circle(81),dye,3);
         ctx.setLineDash([]);
-        text('售后保障服务',540,1072,41,700);
-        text(email,540,1154,55,650,blue);
-        text('安装遇到问题，或有新点子？欢迎来信。',540,1220,33,500,ink);
+        text('★',0,-32,33,700,dye);
+        text('ADOPTED',0,12,29,800,dye,'center','Georgia, serif',137);
+        ctx.strokeStyle = dye;
+        ctx.lineWidth = 2;
+        line(-65,-21,65,-21);
+        line(-65,24,65,24);
+        text('BLUMI',0,53,22,700,dye,'center','Georgia, serif');
+        ctx.restore();
+    }
+    function records(logo,date,platform) {
+        const field = (name,value,top) => {
+            text(name,612,top,30,550,'#537095','left');
+            if (value) text(value,612,top+68,42,650,ink,'left',face,332);
+            else if (logo) ctx.drawImage(logo,608,top+15,188,64);
+            else text('Blumi',612,top+68,55,800,blue,'left');
+            ctx.strokeStyle = '#94abc6';
+            ctx.lineWidth = 2;
+            line(612,top+91,948,top+91);
+        };
+        field('桌宠姓名','',368);
+        field('领养日期',date,527);
+        const os = platform.startsWith('Mac') ? 'Mac' : 'Windows';
+        field('桌宠版本',(platform ? os+'  ·  ' : '')+version.replace(/^Blumi /,'v'),686);
+    }
+    function support() {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#98aec7';
+        line(144,1033,365,1033);
+        line(715,1033,936,1033);
+        text('售后保障服务',540,1047,42,700);
+        text(email,540,1131,51,650,blue);
+        text('安装或使用遇到问题，欢迎来信反馈。',540,1197,32,500,'#405878');
+    }
+    function draw([pet,logo], date, platform) {
+        cover();
+        paperStock();
+        heading();
+        photo(pet);
+        records(logo,date,platform);
+        seal();
+        text('从今天起，我就住在你的桌面啦！',540,901,44,600);
+        support();
         grain();
     }
+
     async function receive(platform) {
         const now = new Date();
         const date = [now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('.');
