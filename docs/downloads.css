@@ -24,6 +24,7 @@ tbody tr{border-top:1px solid #e5ebf3}
 td:last-child{font-weight:680}
 td i{display:inline-block;min-width:55px;width:8vw;max-width:115px;margin-right:14px;height:8px;border-radius:4px;background:linear-gradient(to right,#4189dd var(--fill),#e6eef8 var(--fill));vertical-align:middle}
 section{margin:32px 0;max-width:51em}
+footer{margin-top:36px;padding-top:18px;border-top:1px solid #dbe4f1;font-size:13px;color:#48607c}
 h2{font-size:16px;color:#142f54}
 section p{margin-top:8px}
 @media(hover:hover){a:hover{text-decoration:underline}button:enabled:hover,tbody tr:hover{background:#f3f8fe}}

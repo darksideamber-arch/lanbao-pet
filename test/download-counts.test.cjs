@@ -24,3 +24,13 @@ test('领养回执单独统计，区分零份、历史未启用和未上传成�
     const rows = releaseCounts([release(3),release(0),release(4,'starter')]);
     assert.deepEqual(rows.map(r=>[r.adoptions,r.total]),[[3,9],[0,9],[null,9]]);
 });
+
+test('同一版本的官网署名包与原包合计，不混入校验文件和回执', async () => {
+    const {releaseCounts} = await import('../docs/download-counts.mjs');
+    const assets = ['arm64.dmg','DamerLiu_made-x64.dmg','DamerLiu_made-arm64-setup.exe',
+        'DamerLiu_made-x64.exe','DamerLiu_made-arm64-setup.exe.blockmap'].map(suffix => ({
+        name:'lanbao-pet-2.7.0-'+suffix, state:'uploaded', download_count:1
+    }));
+    assert.deepEqual(releaseCounts([{tag_name:'v2.7.0',assets}]),
+        [{tag:'v2.7.0',mac:2,setup:1,portable:1,total:4,adoptions:null}]);
+});

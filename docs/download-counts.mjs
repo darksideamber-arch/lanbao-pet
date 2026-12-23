@@ -9,7 +9,7 @@ export function releaseCounts(releases) {
                 row.adoptions = asset.download_count;
                 continue;
             }
-            const match = /^lanbao-pet-[\d.]+-(?:arm64|x64)(\.dmg|-setup\.exe|\.exe)$/.exec(asset.name);
+            const match = /^lanbao-pet-[\d.]+-(?:DamerLiu_made-)?(?:arm64|x64)(\.dmg|-setup\.exe|\.exe)$/.exec(asset.name);
             if (!match || asset.state !== 'uploaded') continue;
             const key = {'.dmg':'mac','-setup.exe':'setup','.exe':'portable'}[match[1]];
             row[key] += asset.download_count;

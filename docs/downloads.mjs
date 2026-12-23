@@ -1,4 +1,4 @@
-import {releaseCounts} from './download-counts.mjs?v=2';
+import {releaseCounts} from './download-counts.mjs?v=3';
 const status = document.querySelector('#updated');
 const refresh = document.querySelector('#refresh');
 const total = document.querySelector('#total');

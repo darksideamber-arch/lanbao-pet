@@ -35,7 +35,7 @@ jobs:
           repo = os.environ['GITHUB_REPOSITORY']
           links = []
           for arch in ('x64', 'arm64'):
-              pattern = rf'/releases/download/v([0-9.]+)/(lanbao-pet-\1-{arch}-setup\.exe)"'
+              pattern = rf'/releases/download/v([0-9.]+)/(lanbao-pet-\1-(?:DamerLiu_made-)?{arch}-setup\.exe)"'
               version, name = re.search(pattern, html).groups()
               tag = 'v' + version
               release = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/releases/tags/{tag}']))

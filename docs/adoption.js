@@ -42,7 +42,7 @@
         return new Promise((resolve, reject) => {
             img.onload = () => resolve(img);
             img.onerror = reject;
-            img.src = 'adoption/' + name + '.webp';
+            img.src = 'adoption/' + name + '.webp?v=2';
         });
     }
     function prepare() {
@@ -67,8 +67,16 @@
         ctx.fillText(label,0,387.4,480);
         ctx.fillStyle = '#78614b';
         ctx.fillText(label,0,386,480);
+        const creator = document.querySelector('footer .creator').textContent;
+        ctx.font = 'italic 600 15px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillStyle = '#826b52';
+        ctx.fillText(creator,0,646);
+        const offset = Math.ceil(ctx.measureText(creator).width/2) + 14;
+        ctx.fillStyle = '#bba88f';
+        ctx.fillRect(-offset-54,640,54,1);
+        ctx.fillRect(offset,640,54,1);
         ctx.restore();
-        canvas.setAttribute('aria-label', ['Blumi 领养证',date,version,'售后保障服务',email].join('，'));
+        canvas.setAttribute('aria-label', ['Blumi 领养证',date,version,'售后保障服务',email,creator].join('，'));
     }
 
     function platformName(link) {
