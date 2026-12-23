@@ -3,9 +3,8 @@ const { Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const { buildTrayTemplate } = require('./menus');
 
-// 彩色托盘图标（蓝帽兜在明暗菜单栏上都认得出来）。同目录的 trayIcon@2x.png 会在 Retina 下被自动选用。
-const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray', 'trayIcon.png');
-// 菜单栏图标 = 蓝宝的脸（勿扰/待命时也一直是这张脸，方便在菜单栏找到蓝宝）
+// macOS 用非模板图标保持纯白，Retina 自动加载同名 @2x 资源。
+const MAC_FACE_PATH = path.join(__dirname, 'assets', 'tray', 'blumiPeek.png');
 const TRAY_FACE_PATH = path.join(__dirname, 'assets', 'tray', 'trayFace.png');
 
 // hint 只是文字提示（比如 ⌘⇧9），并进 label 显示
@@ -31,6 +30,10 @@ function toMenuItems(template, onAction) {
 }
 
 function loadTrayFace() {
+    if (process.platform === 'darwin') {
+        const icon = nativeImage.createFromPath(MAC_FACE_PATH);
+        if (!icon.isEmpty()) return icon;
+    }
     return nativeImage.createFromPath(TRAY_FACE_PATH);
 }
 

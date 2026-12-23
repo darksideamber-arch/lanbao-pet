@@ -316,14 +316,28 @@ test('秒数只在任务开始 5 分钟内显示，长任务改按分钟刷新',
     assert.match(source, /5 \* 60 \* 1000/, '5 分钟是分界');
 });
 
-test('工作牌和任务行只显示进度，保留收起和侧栏播报', () => {
+test('工作牌有独立的日报按钮，隐藏工作牌时才显示输入框旁的备用入口', () => {
+    const html = readProjectFile('index.html');
+    const card = html.slice(html.indexOf('id="work-badge"'), html.indexOf('id="chat-bubble-container"'));
+    assert.match(card, /<button[^>]*id="badge-desk-btn"[^>]*aria-label="打开 AI 工作日报"><span class="report-emoji" aria-hidden="true">📋<\/span>日报<\/button>/);
+    assert.match(html, /id="work-desk-btn"[^>]*><span class="report-emoji" aria-hidden="true">📋<\/span>日报<\/button>/);
+    assert.ok(card.indexOf('id="badge-desk-btn"') < card.indexOf('id="work-badge-close"'));
+    assert.match(html, /#work-badge:not\(\[hidden\]\) ~ .input-box-wrap #work-desk-btn \{ display: none;/);
+    assert.match(readProjectFile('renderer/work-status.mjs'), /workBadge.addEventListener\('click'[\s\S]*invoke\('work-desk', 'open'\)/);
+});
+
+test('工作牌任务行支持会话跳转和键盘操作，保留收起和侧栏播报', () => {
     const source = readProjectFile('renderer/work-status.mjs');
     const shell = readProjectFile('renderer/ui-shell-events.mjs');
     const html = readProjectFile('index.html');
     const row = source.slice(source.indexOf('for (const item of group.tasks)'), source.indexOf('section.appendChild(row)'));
     assert.ok(row.includes("document.createElement('div')"));
     assert.ok(row.includes("row.setAttribute('aria-label'"));
-    assert.doesNotMatch(row, /addEventListener|tabIndex|role.*button/);
+    assert.match(row, /row.tabIndex = 0/);
+    assert.match(row, /role.*button/);
+    assert.match(row, /event.key === 'Enter'/);
+    assert.match(row, /'work-desk', 'jump'/);
+    assert.match(source, /closest\('#work-badge-close, .work-badge-list'\)/);
     assert.doesNotMatch(html, /\.agent-task-state::after|\.work-badge\.has-list:hover/);
     assert.match(html, /is-urgent[^}]*animation/);
     assert.doesNotMatch(shell, /workBadge\.addEventListener|onWorkBadgeClick/);

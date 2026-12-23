@@ -10,10 +10,10 @@
   },
   "updater": {
     "availableTitle": "Update available",
-    "manualBody": "Lanbao {version} is available. Click to choose a download for your computer.",
-    "availableBody": "Downloading Lanbao {version} in the background",
+    "manualBody": "Blumi {version} is available. Click to choose a download for your computer.",
+    "availableBody": "Downloading Blumi {version} in the background",
     "readyTitle": "Update ready",
-    "readyBody": "Restart Lanbao to use the new version",
+    "readyBody": "Restart Blumi to use the new version",
     "unavailableTitle": "Cannot check for updates",
     "unavailableBody": "Updates are skipped in dev mode; packaged builds check automatically",
     "failed": "Update check failed"

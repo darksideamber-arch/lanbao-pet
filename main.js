@@ -1,6 +1,6 @@
 const { validateDirect } = require('./setup-config');
 const { parseReminder } = require('./reminder-intent');
-const { app, dialog, BrowserWindow, Menu, Notification, clipboard, globalShortcut, ipcMain, powerMonitor, screen, shell } = require('electron');
+const { app, dialog, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, powerMonitor, screen, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const {
@@ -32,7 +32,7 @@ const { askOpenClawStream } = require('./chat-stream');
 const { createChatRequests } = require('./chat-requests');
 const chatRequests = createChatRequests();
 const { buildSystemPrompt, getPersona } = require('./personas');
-const { loadSettings, normalizeSettings, saveSettings, SETUP_STEPS } = require('./settings');
+const { loadStartupSettings, normalizeSettings, saveSettings, SETUP_STEPS, AIMIR_PROMPT, PET_FORM_IDS } = require('./settings');
 const { listSoundCategories } = require('./sounds');
 const { listSkins, ensureSkinDir } = require('./skins');
 const { PRIVATE_FILE_MODE, tightenFilePermissions, writeFileAtomic } = require('./safe-write');
@@ -92,6 +92,7 @@ let presenceMonitor = null;
 let windowMotion = null;
 // AI 干活状态联动的接收器（见 work-status-service.js），app ready 之后才创建
 let workStatusService = null;
+let desk, journal;
 let updater = null;
 let i18n = createI18n({ locale: 'zh-CN' });
 // 自动勿扰：全屏应用 / 游戏 / 锁屏（见 auto-dnd.js）
@@ -107,7 +108,7 @@ let workDemoRevealTimer = null;
 
 // 喝水 / 久坐提醒：记录上次触发时间，到点再叫
 const reminderLast = { waterAt: 0, sitAt: 0 };
-let reminderBanner = null;
+const banners = new Map();
 
 // ==========================
 // 窗口、设置与快捷操作的公共部分
@@ -146,6 +147,7 @@ function publicSettings(nextSettings) {
     const { scale, doNotDisturb, petName, petForm, skinId, soundEnabled, soundVolume, soundPicks } = nextSettings;
     return {
         scale,
+        roleLines: nextSettings.roleLines || {},
         workPersona: /^(艾米尔|艾弥尔)(?:[\s·]|$)/u.test(nextSettings.chatPersona || '') ? 'aimir' : '',
         temporaryChat: nextSettings.temporaryChat,
         memoryCare: nextSettings.memoryCare,
@@ -165,7 +167,7 @@ function publicSettings(nextSettings) {
 
 // 勿扰 = 整个蓝宝隐藏：进入时藏起来，退出时把原来那只叫回来（用户自己手动隐藏过的不动）
 function syncDndVisibility() {
-    if (isDndActive()) reminderBanner?.destroy();
+    if (isDndActive()) dismissBanners();
     const target = activeWindow();
     if (!target) return;
 
@@ -186,7 +188,7 @@ function syncDndVisibility() {
     }
 }
 
-// 待命模式：把主窗口缩成 56×56，只显示蓝宝上半身的小头像（主窗口在打包版里也是透明底）。
+// 待命模式：把主窗口缩成 100×100，显示趴在手账上的蓝宝（主窗口在打包版里也是透明底）。
 // （之前另开过一个透明小窗做待命头像，但打包后的 app 里那个小窗会渲染成白底，所以改成缩主窗口。）
 const STANDBY_SIZE = 100;
 let standbyReturnBounds = null; // 进入待命前的窗口大小 / 位置，退出时恢复
@@ -235,11 +237,8 @@ function setStandbyMode(enabled) {
     refreshTray();
 }
 
-function showSystemNotification(title, body, { onClick, silent = false } = {}) {
-    if (!Notification.isSupported()) return;
-    const notice = new Notification({ title, body, silent });
-    if (typeof onClick === 'function') notice.on('click', onClick);
-    notice.show();
+function showNotice(title, body, { onClick, group = 'info' } = {}) {
+    showBanner('notice', { title, body, onClick, group });
 }
 
 function maybeNotifyWorkAnnouncement(announcement) {
@@ -257,37 +256,57 @@ function maybeNotifyWorkAnnouncement(announcement) {
         ? i18n.t('notify.workWaitingHint')
         : i18n.t('notify.workErrorHint'));
     // 等待确认时由工作牌播放用户选择的提示音，避免系统横幅再响一次。
-    showSystemNotification(title, body, { silent: announcement.kind === 'waiting', onClick: () => showPet() });
+    showNotice(title, body, { group: 'work', onClick: () => desk.jump(job) });
 }
 
-// 系统通知会附带应用图标。喝水和久坐用短时纯文字横幅，不抢走键盘焦点。
+function dismissBanners(group) {
+    for (const [banner, item] of banners) {
+        if (!group || item.group === group) banner.destroy();
+    }
+}
+
 function showReminderBanner(kind) {
-    reminderBanner?.destroy();
-    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    showBanner(kind, { group: 'health', onClick: showPet });
+}
+
+// 系统通知会带上应用图标。所有短时消息用同一张文字卡，多任务各自保留点击目标。
+function showBanner(kind, { group, title, body, onClick }) {
+    if (isDndActive() && group !== 'info' && !(group === 'work' && Date.now() <= workDemoBypassUntil)) return;
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    const area = display.workArea;
     const width = Math.min(344, area.width);
+    const height = 116;
+    const capacity = Math.min(3, Math.max(1, Math.floor(area.height / height)));
+    const current = [...banners].filter(([, item]) => item.displayId === display.id);
+    if (current.length >= capacity) current.shift()[0].destroy();
+    let slot = 0;
+    while (current.some(([, item]) => item.slot === slot)) slot++;
     const banner = new BrowserWindow({
-        x: area.x + area.width - width, y: area.y, width, height: 100,
+        x: area.x + area.width - width, y: area.y + slot * height, width, height,
         show: false, frame: false, transparent: true, hasShadow: false,
         alwaysOnTop: true, focusable: false, resizable: false, skipTaskbar: true,
-        webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, partition: 'reminders' }
+        webPreferences: {
+            sandbox: true, nodeIntegration: false, contextIsolation: true, partition: 'reminders',
+            preload: path.join(__dirname, 'renderer', 'reminder-preload.js')
+        }
     });
-    reminderBanner = banner;
+    banners.set(banner, { group, displayId: display.id, slot });
     const timer = setTimeout(() => banner.destroy(), 8000);
     banner.once('closed', () => {
         clearTimeout(timer);
-        if (reminderBanner === banner) reminderBanner = null;
+        banners.delete(banner);
     });
-    banner.once('ready-to-show', () => {
-        if (banner.isDestroyed()) return;
-        if (!settings.reminderEnabled || isDndActive()) return banner.destroy();
-        banner.showInactive();
+    banner.webContents.once('ipc-message', (_event, channel) => {
+        if (channel === 'banner-ready' && !banner.isDestroyed()) banner.showInactive();
     });
     banner.webContents.on('did-navigate-in-page', (_event, url) => {
-        if (!url.endsWith('#show-pet')) return;
+        if (!url.endsWith('#activate') || !banners.has(banner)) return;
         banner.destroy();
-        showPet();
+        onClick?.();
     });
-    loadPage(banner, 'renderer/reminder.html', { hash: kind }).catch(() => {
+    loadPage(banner, 'renderer/reminder.html', { hash: kind }).then(() => {
+        if (!banner.isDestroyed()) banner.webContents.send('banner-content', { title, body });
+    }).catch(() => {
         if (!banner.isDestroyed()) banner.destroy();
     });
 }
@@ -406,7 +425,7 @@ function updateDirectModel(model) {
         const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
         parsed.apiModel = String(model || '').trim();
         writeFileAtomic(targetPath, `${JSON.stringify(parsed, null, 2)}\n`, { mode: PRIVATE_FILE_MODE });
-        showSystemNotification('已切换模型', `当前对话模型已切换为 ${parsed.apiModel}`);
+        showNotice('已切换模型', `当前对话模型已切换为 ${parsed.apiModel}`);
         refreshTray();
         return { ok: true, message: '模型已切换' };
     } catch (error) {
@@ -538,6 +557,7 @@ function toolConnections() {
 function settingsWindowState() {
     return {
         settings: { ...settings },
+        aimirPrompt: AIMIR_PROMPT,
         version: app.getVersion(),
         packaged: app.isPackaged,
         autoDnd: { active: autoDnd.active, reasons: autoDnd.reasons.slice() },
@@ -568,14 +588,24 @@ function applySettingsPatch(patch) {
         notifySettingsChanged();
     }
     if ('skinId' in patch) applySkinChoice(patch.skinId);
-    if ('chatPersona' in patch) {
-        if (typeof patch.chatPersona !== 'string' || patch.chatPersona.length > 6000) throw Error('无效人格');
-        settings = saveSettings({ chatPersona: patch.chatPersona });
-        invalidateMemoryContext();
-        notifySettingsChanged();
-    }
-    if ('petForm' in patch) {
-        settings = saveSettings({ petForm: patch.petForm });
+    if ('chatPersona' in patch || 'petForm' in patch) {
+        const chatPersona = patch.chatPersona ?? '';
+        const petForm = patch.petForm ?? settings.petForm;
+        if (typeof chatPersona !== 'string' || chatPersona.length > 6000 || !PET_FORM_IDS.includes(petForm)) {
+            throw Error('无效人格');
+        }
+        const next = { chatPersona, petForm, roleLines:{} };
+        if ('replacePersona' in patch) {
+            if (!settings.savedPersonas.includes(patch.replacePersona) || settings.chatPersona !== patch.replacePersona) {
+                throw Error('人格已变化');
+            }
+            next.savedPersonas = settings.savedPersonas.filter(text => text !== patch.replacePersona);
+        }
+        const previous = settings;
+        settings = saveSettings(next);
+        if (previous.chatPersona !== settings.chatPersona || previous.petForm !== settings.petForm) {
+            invalidateMemoryContext();
+        }
         notifySettingsChanged();
     }
     if ('doNotDisturb' in patch) {
@@ -612,11 +642,12 @@ function applySettingsPatch(patch) {
     }
     if ('workNotify' in patch) {
         settings = saveSettings({ workNotify: patch.workNotify === true });
+        if (!settings.workNotify) dismissBanners('work');
         notifySettingsChanged();
     }
     if ('reminderEnabled' in patch) {
         settings = saveSettings({ reminderEnabled: patch.reminderEnabled === true });
-        if (!settings.reminderEnabled) reminderBanner?.destroy();
+        if (!settings.reminderEnabled) dismissBanners('health');
         notifySettingsChanged();
     }
     if ('waterIntervalMinutes' in patch) {
@@ -653,7 +684,32 @@ function refreshSkins() {
     notifySettingsChanged();
 }
 
+let pendingRole = process.argv.slice(1).find(arg => path.isAbsolute(arg) && /\.blumi$/i.test(arg));
+function presentRole(file) {
+    if (!file || !path.isAbsolute(file) || !/\.blumi$/i.test(file)) return;
+    pendingRole = file;
+    if (!petStarted) return;
+    openSettingsWindow();
+    if (!settingsWin.webContents.isLoading()) settingsWin.webContents.send('role-preview');
+}
+app.on('open-file', (event,file) => {
+    if (!/\.blumi$/i.test(file)) return;
+    event.preventDefault();
+    presentRole(file);
+});
+
 function registerWindowIpc() {
+    require('./role-studio').registerStudio({
+        ipcMain,dialog,owner:() => settingsWin,root:skinsDir,current:() => settings,aimir:AIMIR_PROMPT,
+        takeFile:() => { const file = pendingRole; pendingRole = null; return file; },
+        commit: patch => {
+            const previous = settings;
+            settings = saveSettings(patch);
+            if (settings.chatPersona !== previous.chatPersona || settings.petForm !== previous.petForm) invalidateMemoryContext();
+            skinGeneration++;
+            notifySettingsChanged();
+        }
+    });
     require('./backup-ipc').registerBackup({
         app, dialog, ipcMain, shell, getWindow: () => settingsWin,
         readCore: () => ({ settings, memory: backupMemory(), chat: loadChatLog() }),
@@ -987,14 +1043,14 @@ function findPet() {
     if (isDndActive()) {
         hiddenByDnd = true;
         target.hide();
-        const message = '位置已重置。自动勿扰结束后，蓝宝会在当前屏幕出现。';
-        showSystemNotification('找回蓝宝', message);
+        const message = '位置已重置。自动勿扰结束后，Blumi 会在当前屏幕出现。';
+        showNotice('找回 Blumi', message);
         return { ok: true, message };
     }
     target.showInactive();
     target.moveTop();
     refreshTray();
-    return { ok: true, message: '已将蓝宝移到当前屏幕中央' };
+    return { ok: true, message: '已将 Blumi 移到当前屏幕中央' };
 }
 
 function togglePetVisibility() {
@@ -1073,8 +1129,8 @@ function handleMenuAction(action, value) {
         case ACTIONS.findPet:
             try { return findPet(); }
             catch {
-                const message = '无法重置蓝宝的位置，请检查本地设置能否保存。';
-                showSystemNotification('找回蓝宝', message);
+                const message = '无法重置 Blumi 的位置，请检查本地设置能否保存。';
+                showNotice('找回 Blumi', message);
                 return { ok: false, message };
             }
         case ACTIONS.modeNormal:
@@ -1095,11 +1151,11 @@ function handleMenuAction(action, value) {
                 const status = inspectHookStatus(value);
                 if (status.installed) {
                     const result = uninstallHook(value);
-                    showSystemNotification('蓝宝已移除接入', `已从 ${result.label} 移除蓝宝 Hook`);
+                    showNotice('已移除接入', `已从 ${result.label} 移除 Blumi Hook`);
                 } else {
                     const result = installHook(value, { hookPath });
                     const backupHint = result.backupPath ? '（已自动备份原配置）' : '';
-                    showSystemNotification('蓝宝已一键接入', `${result.label} 配置已更新${backupHint}`);
+                    showNotice('已接入工具', `${result.label} 配置已更新${backupHint}`);
                 }
             } catch (error) {
                 console.error('一键接入工具失败:', error);
@@ -1133,6 +1189,9 @@ function handleMenuAction(action, value) {
         case ACTIONS.openGuide:
             openGuideWindow();
             break;
+        case ACTIONS.openWorkDesk:
+            desk.open();
+            break;
         case ACTIONS.openSettings:
             openSettingsWindow();
             break;
@@ -1141,7 +1200,7 @@ function handleMenuAction(action, value) {
             break;
         case ACTIONS.checkUpdates:
             if (!updater?.checkNow()) {
-                showSystemNotification(i18n.t('updater.unavailableTitle'), i18n.t('updater.unavailableBody'));
+                showNotice(i18n.t('updater.unavailableTitle'), i18n.t('updater.unavailableBody'));
             }
             break;
         case ACTIONS.setDirectModel:
@@ -1384,9 +1443,9 @@ async function produceChatResponse(request, userText, chatHistory, formId) {
         const existing = listMemories().find(item => item.content === content);
         const label = date + ' ' + time + (annual ? '（每年重复）' : '');
         const answer = await dialog.showMessageBox({
-            type:'question', title:'蓝宝 · 重要日期',
+            type:'question', title:'Blumi · 重要日期',
             message:existing ? '更新这条记忆的提醒时间？' : '要我在这个时间提醒你吗？',
-            detail:content + '\n' + label + '\n\n按本地时间提醒。错过后，蓝宝会在 7 天内有空时补提醒一次。' +
+            detail:content + '\n' + label + '\n\n按本地时间提醒。错过后，Blumi 会在 7 天内有空时补提醒一次。' +
                 (settings.dateCare ? '' : '\n重要日期关怀已关闭，请到管理记忆中开启。'),
             buttons:['取消', '确认保存'], defaultId:1, cancelId:0
         });
@@ -1727,11 +1786,11 @@ function startApp() {
     tightenConfigPermissions();
     try { require('./pet-backup').recover(app.getPath('userData')); }
     catch {
-        dialog.showErrorBox('蓝宝恢复中断', '未能还原上次恢复前的数据。请检查磁盘空间和目录权限后重新打开蓝宝。');
+        dialog.showErrorBox('Blumi 恢复中断', '未能还原上次恢复前的数据。请检查磁盘空间和目录权限后重新打开 Blumi。');
         app.quit();
         return;
     }
-    settings = loadSettings();
+    settings = loadStartupSettings();
     i18n = createI18n({ locale: normalizeLocale(app.getLocale()) });
     registerSetupIpc();
     if (!settings.setupCompleted) {
@@ -1746,6 +1805,11 @@ function startPet() {
     if (petStarted || !settings.setupCompleted) return;
     petStarted = true;
     registerWindowIpc();
+    const {createDesk, createJournal, createRecap} = require('./work-desk');
+    const recap = createRecap();
+    journal = createJournal();
+    desk = createDesk({app, BrowserWindow, Menu, ipcMain, shell, clipboard, dialog, screen, loadPage, journal,
+        owner: activeWindow, settingsOwner: () => settingsWin, service: () => workStatusService});
 
     // 有托盘之后默认不在程序坞和 ⌘Tab 里出现
     if (process.platform === 'darwin' && app.dock) {
@@ -1774,7 +1838,11 @@ function startPet() {
         getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
         getSettings: () => settings,
         // 每个周期都发一次，渲染层靠它重试被打断的动作
-        onPresence: (presence) => sendToRenderer('presence-changed', presence)
+        onPresence: (presence) => {
+            const text = recap.presence(presence, () => workStatusService?.snapshot().jobs.filter(j => !desk.silent(j)) || []);
+            if (text && !isDndActive()) sendToRenderer('work-recap', text);
+            sendToRenderer('presence-changed', presence);
+        }
     });
     presenceMonitor.start();
 
@@ -1805,15 +1873,23 @@ function startPet() {
     powerMonitor.on('unlock-screen', () => autoDndMonitor?.setLocked(false));
     powerMonitor.on('suspend', () => autoDndMonitor?.setLocked(true));
     powerMonitor.on('resume', () => autoDndMonitor?.setLocked(false));
-    // 启动时就是勿扰：直接把蓝宝藏好
+    // 同步启动时的自动勿扰状态。
     syncDndVisibility();
 
     // AI 干活状态联动：接收器只监听本机回环地址，状态变化和播报都转给渲染层去表演
     workStatusService = createWorkStatusService({
         dataDir: app.getPath('userData'),
         hookPath,
-        onUpdate: (snapshot) => sendToRenderer('work-status', snapshot),
+        onMetric: job => {
+            journal.record(job);
+            if (!desk.silent(job)) recap.record(job);
+        },
+        onUpdate: (snapshot) => {
+            desk.update(snapshot);
+            sendToRenderer('work-status', snapshot);
+        },
         onAnnouncement: (announcement) => {
+            if (desk.silent(announcement.job)) return;
             sendToRenderer('work-announcement', announcement);
             maybeNotifyWorkAnnouncement(announcement);
         },
@@ -1834,7 +1910,7 @@ function startPet() {
                 ? () => shell.openExternal('https://darksideamber-arch.github.io/lanbao-pet/')
                     .catch(err => console.error('打开下载页失败', err.message))
                 : undefined,
-            notify: (title, body, options) => showSystemNotification(title, body, options),
+            notify: (title, body, options) => showNotice(title, body, { ...options, group: 'update' }),
             t: i18n.t,
             log: (message) => console.error(message)
         });
@@ -1847,6 +1923,7 @@ function startPet() {
     startMemoryCleanupWatcher();
     startReminderWatcher();
     startMouseTracking();
+    if (pendingRole) presentRole(pendingRole);
 }
 
 // 转发脚本的位置：从源码运行时在项目的 hooks 目录里，打包后在资源目录里。找不到就只提供手动试用的命令
@@ -1881,13 +1958,16 @@ function focusPendingSetup() {
     setupWin.show();
     setupWin.focus();
 }
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv = []) => {
+    const file = argv.find(arg => path.isAbsolute(arg) && /\.blumi$/i.test(arg));
+    if (file) return presentRole(file);
     if (petStarted) showPet();
     else focusPendingSetup();
 });
 app.on('activate', focusPendingSetup);
 
 app.on('will-quit', () => {
+    journal?.flush();
     globalShortcut.unregisterAll();
     presenceMonitor?.stop();
     windowMotion?.stop();

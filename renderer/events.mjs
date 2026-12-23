@@ -29,7 +29,7 @@ import { blurInitialInput, bindUiShellEvents } from './ui-shell-events.mjs';
 import { canSpeakUnprompted, hideBubbleNow, captureWindowBaseline, syncWindowHeight, showBubble, updateLove, updateSpiritUI } from './ui.mjs';
 import { bindWindowDrag, handleDragMotion } from './window-drag.mjs';
 import {
-    applyWorkAnnouncement,
+    consumeRecap, takeWorkRecap, applyWorkAnnouncement,
     applyWorkStatus,
     handleWorkButtonClick,
     hideWorkDisplay,
@@ -119,8 +119,12 @@ function bindIpcEvents() {
         expiry = setTimeout(() => { notice.hidden = true; }, 30000);
     });
     ipcRenderer.on('chat-response-chunk', handleChatResponseChunk);
+    let recap = '';
+    ipcRenderer.on('work-recap', text => { recap = text; });
     ipcRenderer.on('presence-changed', (presence) => {
-        applyPresence(presence);
+        const summary = presence === 'active' && recap && takeWorkRecap() ? recap : '';
+        if (applyPresence(presence, summary)) consumeRecap();
+        recap = '';
         // 人回来了，而且不在的时候攒下了要播报的事：接着补报（见 work-status.mjs）
         notePresenceForWork(presence);
     });

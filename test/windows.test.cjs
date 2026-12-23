@@ -202,9 +202,9 @@ test('设置窗口能换「性格」：和形态绑定，换完形态也换', ()
 
     assert.ok(html.includes('id="sel-petForm"'), '设置窗口里要有性格下拉');
     assert.ok(js.includes('PERSONA_OPTIONS'), '要有四种性格选项');
-    assert.ok(js.includes('patch({ petForm: els.petForm.value })'), '选性格要写回设置');
-    assert.ok(main.includes("if ('petForm' in patch)"), 'settings-window-set 要处理 petForm');
-    assert.ok(main.includes('saveSettings({ petForm: patch.petForm })'));
+    assert.ok(js.includes("petForm: els.petForm.value, chatPersona: ''"), '选性格要写回设置');
+    assert.ok(main.includes("'petForm' in patch"), 'settings-window-set 要处理 petForm');
+    assert.ok(main.includes('settings = saveSettings(next)'));
 
     assert.ok(switcher.includes('export function adoptFormSetting'), '换性格要把形态也换过去');
     assert.ok(read('renderer/events.mjs').includes('adoptFormSetting(state.settings.petForm)'), '设置变化时 adopt');
@@ -243,7 +243,7 @@ test('菜单栏托盘图标是蓝宝的脸（不用月亮了）', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/tray/trayFace@2x.png')));
 });
 
-test('待命模式：把主窗口缩成 100×100（头像 48px）显示小头像（不用另开的透明小窗）', () => {
+test('待命模式：横版手账插画在 100×100 主窗口内居中显示', () => {
     const main = read('main.js');
     const preload = read('preload.js');
     const events = read('renderer/events.mjs');
@@ -261,7 +261,14 @@ test('待命模式：把主窗口缩成 100×100（头像 48px）显示小头像
     assert.ok(preload.includes("'standby-restore'"), 'preload 发送白名单');
     assert.ok(events.includes("ipcRenderer.on('standby-changed'"), '渲染层要处理 standby-changed');
     assert.ok(events.includes("send('standby-restore')"), '点小头像发 standby-restore');
-    assert.ok(html.includes('id="standby-avatar"'), '要有待命小头像 img');
+    assert.match(html, /id="standby-avatar" src="assets\/sprites\/pet_avatar\.webp"/);
+    const avatarStyle = html.match(/body\.standby #standby-avatar\s*\{([^}]*)\}/)[1];
+    assert.match(avatarStyle, /width:\s*100%/);
+    assert.match(avatarStyle, /height:\s*auto/);
+    assert.match(avatarStyle, /object-fit:\s*contain/);
+    const source = fs.readFileSync(path.join(ROOT, 'assets/source/pet_avatar.png'));
+    assert.equal(source.readUInt32BE(16) * 2, source.readUInt32BE(20) * 3, '原图为横向 3:2');
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/sprites/pet_avatar.webp')));
     assert.ok(html.includes('body.standby #pet-container'), '待命时隐藏大蓝宝');
     assert.ok(read('renderer/state.mjs').includes('standby: false'), 'state 里要有 standby');
 });
@@ -282,8 +289,53 @@ test('追鼠标/趴窗口：光标驱动脸朝向，贴边有靠边反馈', () =
 
 test('待命头像主动取消鼠标穿透，过期的离开请求不再穿透头像', () => {
     const main = read('main.js');
-    const mode = main.slice(main.indexOf('function setStandbyMode'),main.indexOf('function showSystemNotification'));
+    const mode = main.slice(main.indexOf('function setStandbyMode'),main.indexOf('function showNotice'));
     assert.match(mode, /target\.setIgnoreMouseEvents\(false\)[\s\S]*standby-changed/);
     assert.match(main, /ipcMain\.on\("set-ignore-mouse-events"[^}]+\}[\s\S]{0,130}if \(standbyMode\) return;/);
     assert.match(read('renderer/events.mjs'), /'standby-changed'[\s\S]{0,80}clearTimeout\(state.leaveTimer\)/);
+});
+
+test('AI 确认和出错使用无图标横幅，保留各自的任务跳转和勿扰开关', () => {
+    const main = read('main.js');
+    assert.doesNotMatch(main, /new Notification\s*\(/);
+    const notices = [], jumps = [];
+    const settings = { workNotify: true };
+    let quiet = false;
+    const ctx = {
+        settings, i18n: require('../locales/i18n').createI18n({locale:'zh-CN'}),
+        isDndActive: () => quiet, workDemoBypassUntil: 0,
+        showBanner: (kind, options) => notices.push({kind, ...options}),
+        desk: { jump: job => jumps.push(job.id) }
+    };
+    require('node:vm').runInNewContext(main.slice(main.indexOf('function showNotice('),
+        main.indexOf('function dismissBanners(')), ctx);
+    const pending = { kind:'waiting', job:{ id:'A', source:'Codex', detail:'批准操作' } };
+    ctx.maybeNotifyWorkAnnouncement(pending);
+    ctx.maybeNotifyWorkAnnouncement({ kind:'error', job:{ id:'B', source:'WorkBuddy' } });
+    ctx.maybeNotifyWorkAnnouncement({ kind:'done' });
+    quiet = true;
+    ctx.maybeNotifyWorkAnnouncement(pending);
+    quiet = false;
+    settings.workNotify = false;
+    ctx.maybeNotifyWorkAnnouncement(pending);
+    assert.deepEqual(notices.map(n => [n.kind,n.group,n.title]), [
+        ['notice','work','Codex 在等你确认'], ['notice','work','WorkBuddy 出错了']
+    ]);
+    assert.equal(notices[0].body, '批准操作');
+    notices[1].onClick();
+    notices[0].onClick();
+    assert.deepEqual(jumps, ['B','A']);
+});
+
+test('桌面横幅只把消息当文本展示，两个语言的更新提示都使用 Blumi', () => {
+    const preload = read('renderer/reminder-preload.js');
+    assert.doesNotMatch(preload, /innerHTML|insertAdjacentHTML/);
+    assert.match(preload, /textContent = body/);
+    for (const locale of ['zh-CN', 'en']) {
+        const copy = JSON.parse(read('locales/' + locale + '.json')).updater;
+        for (const key of ['manualBody','availableBody','readyBody']) {
+            assert.match(copy[key], /Blumi/);
+            assert.doesNotMatch(copy[key], /蓝宝|Lanbao/i);
+        }
+    }
 });

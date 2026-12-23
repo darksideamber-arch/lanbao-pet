@@ -284,7 +284,7 @@ body {
     align-items: center;
     gap: 6px;
     box-sizing: border-box;
-    width: 210px;
+    width: 256px;
     /* 窗口比预期窄时（缩放/系统缩放等）不许把卡片挤出左边界——窄了就跟着缩 */
     max-width: calc(100vw - 44px);
     margin-bottom: 4px;
@@ -351,6 +351,71 @@ body {
     flex-shrink: 0;
 }
 
+/* 任务详情单独占一行，让计时、日报入口和收起键始终留在标题栏。 */
+.work-badge.has-agents .work-badge-icon { display: none; }
+.work-badge #work-badge-source {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.work-badge:not(.is-multi) .work-badge-status { flex-shrink: 0; }
+.work-badge .work-badge-elapsed { padding-left: 2px; }
+.work-badge .work-badge-detail { flex-basis: 100%; min-width: 0; }
+.work-badge:not(.is-multi) { row-gap: 3px; }
+#badge-desk-btn, #work-desk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+.report-emoji {
+    font: 400 13px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    width: 14px;
+    text-align: center;
+    pointer-events: none;
+}
+#badge-desk-btn {
+    position: relative;
+    flex: none;
+    margin-left: 5px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #4a5564;
+    padding: 0 4px;
+    height: 24px;
+    font: inherit;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+#badge-desk-btn::before {
+    content: "";
+    position: absolute;
+    left: -5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1px;
+    height: 11px;
+    background: var(--hairline);
+}
+#badge-desk-btn:hover, #badge-desk-btn:focus-visible {
+    background: #eaf3ff;
+    color: #2162b3;
+}
+@media (prefers-color-scheme: dark) {
+    #badge-desk-btn { color: #c2cfdb; }
+    #badge-desk-btn:hover, #badge-desk-btn:focus-visible {
+        background: #374c67;
+        color: #8cbdff;
+    }
+}
+#badge-desk-btn:active { transform: scale(.96); }
+#work-badge:not([hidden]) ~ .input-box-wrap #work-desk-btn { display: none; }
+#work-badge:not([hidden]) ~ .input-box-wrap { width: 210px; margin-left: -105px; }
+
 .work-badge-close {
     border: none;
     background: transparent;
@@ -366,7 +431,7 @@ body {
     -webkit-app-region: no-drag;
 }
 
-.work-badge:hover .work-badge-close {
+.work-badge:hover .work-badge-close, .work-badge-close:focus-visible {
     opacity: 1;
 }
 
@@ -374,8 +439,10 @@ body {
     color: var(--ink-2);
 }
 
+.agent-task:hover { background: rgba(65, 140, 235, .12); border-radius: 5px; }
+.agent-task[role=button] { cursor:pointer; }
 .work-badge {
-    cursor: default;
+    cursor: pointer;
     flex-wrap: wrap;
 }
 
@@ -1027,6 +1094,25 @@ body.dragging-window .pet-stage {
             resize: none;
         }
 
+        #work-desk-btn {
+            flex: 0 0 54px;
+            height: 40px;
+            border: 1px solid var(--card-edge);
+            border-radius: var(--radius-lg);
+            padding: 0;
+            background: var(--ui-solid-white);
+            color: var(--text-dark);
+            font: 600 12px/1.25 -apple-system, "Segoe UI", system-ui, sans-serif;
+            white-space: nowrap;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            -webkit-app-region: no-drag;
+        }
+        #work-desk-btn:hover, #work-desk-btn:focus-visible {
+            border-color: var(--accent);
+            background: var(--surface-2);
+        }
+        #work-desk-btn:active { transform: translateY(1px); }
         #pet-input:focus { border-color: var(--accent); }
 
         /* 占位文案用弱化墨色，深色模式下才不会糊在输入框底上 */
@@ -1034,7 +1120,12 @@ body.dragging-window .pet-stage {
         .input-box-wrap {
             position: absolute;
             top: 98%;
-            width: 210px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 270px;
+            left: 50%;
+            margin-left: -117px;
             z-index: 10000;
             -webkit-app-region: no-drag !important;
             transform: translateY(10px) scale(0.98);
@@ -1182,20 +1273,24 @@ body.dragging-window .pet-stage {
             60% { transform: translateY(1px) rotate(1.2deg) scale(0.995); }
         }
 
-/* ===== 待命模式：主窗口缩成 100×100，只显示蓝宝上半身的小头像 ===== */
+/* ===== 待命模式：在 100×100 的透明窗口内完整显示横版手账插画 ===== */
 #standby-avatar { display: none; }
 body.standby #pet-container { display: none; }
 body.standby #standby-avatar {
     display: block;
     position: fixed;
-    left: 26px;
-    top: 26px;
-    width: 48px;
-    height: 48px;
+    inset: 0;
+    margin: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
     object-fit: contain;
     cursor: pointer;
     -webkit-user-drag: none;
     animation: standby-float 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    body.standby #standby-avatar { animation: none; }
 }
 @keyframes standby-float {
     0%, 100% { transform: translateY(0); }
@@ -1224,9 +1319,10 @@ body.standby #standby-avatar {
                 <span class="work-badge-icon" id="work-badge-icon" aria-hidden="true"></span>
                 <span class="work-badge-text">
                     <span class="work-badge-title"><span id="work-badge-source"></span><span class="work-badge-agents" id="work-badge-agents"></span><span class="work-badge-status" id="work-badge-status"></span><span class="work-badge-elapsed" id="work-badge-elapsed" hidden></span></span>
-                    <span class="work-badge-detail" id="work-badge-detail"></span>
                 </span>
+                <button type="button" id="badge-desk-btn" title="打开 AI 工作日报" aria-label="打开 AI 工作日报"><span class="report-emoji" aria-hidden="true">📋</span>日报</button>
                 <button class="work-badge-close" id="work-badge-close" title="暂时收起（有新任务会再出现）" aria-label="暂时收起工作牌">×</button>
+                <span class="work-badge-detail" id="work-badge-detail"></span>
                 <div class="work-badge-list" id="work-badge-list"></div>
                 <span class="work-badge-pulse" id="work-badge-pulse" aria-hidden="true"></span>
             </div>
@@ -1268,6 +1364,7 @@ body.standby #standby-avatar {
             <div class="input-box-wrap ui-element">
                 <span id="temporary-label" hidden>临时聊天</span>
                 <textarea id="pet-input" rows="1" placeholder="来聊个五毛钱的天吧～"></textarea>
+                <button type="button" id="work-desk-btn" title="打开 AI 工作日报" aria-label="打开 AI 工作日报"><span class="report-emoji" aria-hidden="true">📋</span>日报</button>
             </div>
         </div>
 
@@ -1281,7 +1378,7 @@ body.standby #standby-avatar {
             <button class="btn-apple" id="work-btn" title="AI 干活状态：点击播报进度，右键隐藏" aria-pressed="true">📋</button>
         </div>
     </div>
-    <img id="standby-avatar" src="assets/sprites/pet_avatar.webp" alt="" draggable="false">
+    <img id="standby-avatar" src="assets/sprites/pet_avatar.webp" alt="蓝宝趴在手账上，点击恢复正常模式" draggable="false">
     <script src="renderer.js"></script>
 </body>
 </html>

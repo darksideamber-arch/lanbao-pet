@@ -36,7 +36,7 @@ function isPortUnavailableError(error) {
  * onUpdate：干活状态变了（每次事件之后，以及停掉时回到“空闲”）。
  * onAnnouncement：有一件值得让蓝宝开口的事（开工、等人确认、干完、出错）。
  */
-function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, onAnnouncement = () => {}, log = console.error } = {}) {
+function createWorkStatusService({ dataDir, hookPath = '', onMetric, onUpdate = () => {}, onAnnouncement = () => {}, log = console.error } = {}) {
     if (!dataDir) {
         throw new Error('createWorkStatusService 需要 dataDir');
     }
@@ -117,7 +117,7 @@ function createWorkStatusService({ dataDir, hookPath = '', onUpdate = () => {}, 
         await close();
         if (ticket !== session) return null;
 
-        tracker = createWorkTracker();
+        tracker = createWorkTracker({ onMetric });
         const created = createStatusServer({ tracker, port, token, onUpdate, onAnnouncement, log,
             acceptHook(event,payload) {
                 return event.source.key !== 'codex' || !stopActivity || stopActivity.acceptHook(event,payload);

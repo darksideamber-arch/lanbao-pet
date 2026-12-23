@@ -1,3 +1,4 @@
+import { companion } from './companion.mjs';
 // 在场感知在渲染层的落地：主进程每 10 秒报告一次在场状态，这里据此安静、睡着回血、人回来再叫醒问好。
 //
 //   active  正常
@@ -51,9 +52,10 @@ function leaveLocked() {
 /**
  * 幂等：每个周期都会被调用一次，所以正在吃饭、想事情时被打断的“睡着”会在下一个周期自动补上。
  */
-export function applyPresence(presence) {
+export function applyPresence(presence, summary = '') {
     if (!PRESENCE_STATES.includes(presence)) return;
 
+    companion.presence(presence);
     const previous = state.presence;
     state.presence = presence;
     document.body.dataset.presence = presence;
@@ -64,7 +66,8 @@ export function applyPresence(presence) {
         if (state.sleepSource === 'presence') wakePet();
 
         if (wasAway && canSpeakUnprompted()) {
-            showBubble(pickRandom(getActiveForm().lines.back), 5000);
+            if (summary) { showBubble(summary, 8000, {source:'work'}); return true; }
+            else if (state.settings.talkFrequency !== 'off') showBubble(pickRandom(getActiveForm().lines.back), 5000);
         }
         return;
     }

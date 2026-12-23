@@ -40,19 +40,20 @@ const invokeChannels = new Set([
     'settings-window-action',
     'chat-log-list',
     'chat-log-clear',
+    'work-desk', 'role-studio',
     'skin-workshop',
     'open-skins-folder'
 ]);
 // 主进程 → 渲染层
 const onChannels = new Set([
-    'reader-text', 'memory-context-reset', 'memory-changed', 'memory-reveal', 'memory-notice',
+    'role-preview', 'reader-text', 'memory-context-reset', 'memory-changed', 'memory-reveal', 'memory-notice',
     'chat-response-chunk',
     'presence-changed',
     'settings-changed',
     'context-action',
     'drag-motion',
     'work-status',
-    'work-announcement',
+    'work-recap', 'work-announcement',
     'pet-reminder',
     'mouse-cursor',
     'standby-changed'

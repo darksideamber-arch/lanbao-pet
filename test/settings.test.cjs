@@ -10,6 +10,7 @@ const {
     SCALE_MIN,
     SCALE_OPTIONS,
     loadSettings,
+    loadStartupSettings,
     normalizeSettings,
     saveSettings
 } = require('../settings');
@@ -99,6 +100,20 @@ test('saving merges with what is already saved and writes settings.json', () => 
     });
 });
 
+test('relaunch clears manual DND only, including after later settings changes', () => {
+    withTempDataDir(() => {
+        for (const autoDoNotDisturb of [true, false]) {
+            saveSettings({ doNotDisturb: true, autoDoNotDisturb });
+            const before = saveSettings({ idleSleepMinutes: 10 });
+            assert.equal(before.doNotDisturb, true);
+            const expected = { ...before, doNotDisturb: false };
+            assert.deepEqual(loadStartupSettings(), expected);
+            assert.deepEqual(loadSettings(), expected);
+            assert.equal(saveSettings({ scale: 1.5 }).doNotDisturb, false);
+        }
+    });
+});
+
 test('settings never get written into the source directory', () => {
     withTempDataDir(() => {
         saveSettings({ scale: 1.5 });
@@ -138,4 +153,21 @@ test('皮肤工坊的 skinId 默认是空字符串，会 trim', () => {
     assert.equal(DEFAULT_SETTINGS.skinId, '');
     assert.equal(normalizeSettings({ skinId: '  我的蓝宝  ' }).skinId, '我的蓝宝');
     assert.equal(normalizeSettings({ skinId: 123 }).skinId, '123');
+});
+
+test('旧版当前人格进入收藏，切回内置再重启仍可选回；原版艾米尔只出现一次', () => {
+    const { AIMIR_PROMPT } = require('../settings');
+    withTempDataDir(dir => {
+        const custom = '风铃\n喜欢唱歌。';
+        fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ chatPersona: custom, skinId: '独立皮肤' }));
+        assert.deepEqual(loadSettings().savedPersonas, [custom]);
+        saveSettings({ chatPersona: '', petForm: 'niuma' });
+        assert.deepEqual(loadSettings().savedPersonas, [custom]);
+        saveSettings({ chatPersona: AIMIR_PROMPT.replace(/\n/g, '\r\n') });
+        const reloaded = loadSettings();
+        assert.equal(reloaded.chatPersona, AIMIR_PROMPT);
+        assert.deepEqual(reloaded.savedPersonas, [custom]);
+        assert.equal(saveSettings({ chatPersona: custom }).skinId, '独立皮肤');
+        assert.deepEqual(normalizeSettings({ chatPersona: AIMIR_PROMPT }).savedPersonas, []);
+    });
 });

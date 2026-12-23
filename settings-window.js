@@ -77,13 +77,24 @@ function buildSkinOptions(skins) {
     });
 }
 
-function buildPersonaOptions() {
-    els.petForm.textContent = '';
-    PERSONA_OPTIONS.forEach((persona) => {
-        const option = document.createElement('option');
-        option.value = persona.id;
-        option.textContent = persona.name;
-        els.petForm.appendChild(option);
+function buildPersonaOptions(settings, aimir) {
+    const select = els.petForm;
+    select.replaceChildren();
+    for (const { name, id } of PERSONA_OPTIONS) select.add(new Option(name, id));
+    const addPrompt = (label, value, prompt) => {
+        const option = new Option(label, value);
+        option.dataset.prompt = prompt;
+        select.add(option);
+        if (prompt === settings.chatPersona) option.selected = true;
+    };
+    select.value = settings.petForm;
+    addPrompt('🍳 艾米尔 · 北境的小馋猫', 'aimir', aimir);
+    const counts = new Map();
+    settings.savedPersonas.forEach((text, index) => {
+        const name = text.split('\n')[0].slice(0, 40);
+        const count = (counts.get(name) || 0) + 1;
+        counts.set(name, count);
+        addPrompt('自定义 · ' + name + (count > 1 ? ' (' + count + ')' : ''), 'saved-' + index, text);
     });
 }
 
@@ -115,6 +126,7 @@ function buildReminderOptions() {
 }
 
 let savedSettings;
+let importedDraft = false;
 const personaText = document.getElementById('persona-text');
 const personaFile = document.getElementById('persona-file');
 document.getElementById('persona-load').onclick = () => personaFile.click();
@@ -126,6 +138,7 @@ personaFile.onchange = async () => {
         if (file.size > 24000 || !/\.(txt|md)$/i.test(file.name)) throw Error();
         const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()).trim();
         if (!text || text.length > 6000 || text.includes('\0')) throw Error();
+        importedDraft = true;
         personaText.value = text;
         personaText.focus();
         notice('已载入预览，确认后点「保存并启用」');
@@ -135,9 +148,19 @@ personaFile.onchange = async () => {
 };
 document.getElementById('persona-use').onclick = () => {
     if (!personaText.value.trim()) return notice('请先填写人格', { error: true });
-    patch({ chatPersona: personaText.value.trim() });
+    const next = { chatPersona: personaText.value.trim() };
+    const active = savedSettings.chatPersona;
+    if (!importedDraft && savedSettings.savedPersonas.includes(active) &&
+        active.split('\n')[0] === next.chatPersona.split('\n')[0]) {
+        next.replacePersona = savedSettings.chatPersona;
+    }
+    patch(next);
 };
-document.getElementById('persona-clear').onclick = () => patch({ chatPersona: '' });
+document.getElementById('persona-clear').onclick = () => {
+    if (savedSettings.savedPersonas.includes(savedSettings.chatPersona) && window.confirm('从性格列表删除当前自定义人格？')) {
+        patch({ replacePersona: savedSettings.chatPersona, chatPersona: '' });
+    }
+};
 
 function render(state) {
     const settings = state?.settings || {};
@@ -145,12 +168,14 @@ function render(state) {
 
     document.getElementById('version').textContent = state?.version ? `v${state.version}` : '';
 
-    els.petForm.value = settings.petForm || 'lanbao';
+    buildPersonaOptions(settings, state.aimirPrompt);
     const active = settings.chatPersona || '';
     if (personaText.defaultValue !== active) {
+        importedDraft = false;
         personaText.defaultValue = active;
         personaText.value = active;
     }
+    document.getElementById('persona-clear').hidden = !settings.savedPersonas.includes(active);
     document.getElementById('persona-status').textContent = active
         ? 'AI 聊天人格 · ' + active.split('\n')[0].slice(0, 28) : 'AI 聊天人格 · 使用内置性格';
     buildSkinOptions(state?.skins || []);
@@ -368,9 +393,9 @@ function renderHooks(state) {
             update.type = 'button';
             update.className = 'btn';
             update.textContent = '更新接入';
-            update.title = '重新写入蓝宝的事件配置，补齐中断和工具执行后的通知';
+            update.title = '重新写入 Blumi 的事件配置，补齐中断和工具执行后的通知';
             update.onclick = async () => {
-                if (!window.confirm('更新 ' + tool.label + ' 的蓝宝接入配置？其他工具的配置会保留。更新后可能需要重新审核并重启对应工具。')) return;
+                if (!window.confirm('更新 ' + tool.label + ' 的 Blumi 接入配置？其他工具的配置会保留。更新后可能需要重新审核并重启对应工具。')) return;
                 update.disabled = true;
                 try {
                     const result = await api.invoke('setup-install-tool', tool.tool);
@@ -422,6 +447,11 @@ async function patch(next, undoing = false) {
     try {
         const result = await api.invoke('settings-window-set', next);
         render(result);
+        if ('chatPersona' in next) {
+            importedDraft = false;
+            personaText.value = result.settings.chatPersona;
+            return notice(next.replacePersona && !next.chatPersona ? '已删除自定义人格' : '性格已保存');
+        }
         if (undoing) return notice('已撤销更改');
         if (!before) return notice('设置已保存');
         const keys = Object.keys(next);
@@ -454,6 +484,7 @@ async function checkConnections(manual = false) {
 }
 
 function bind() {
+    document.getElementById('open-desk').onclick = () => api.invoke('work-desk','open');
     document.getElementById('check-tools').onclick = () => checkConnections(true);
     window.addEventListener('focus', () => checkConnections());
     setInterval(checkConnections, 15000);
@@ -463,7 +494,10 @@ function bind() {
         patch({ scale: Number(button.dataset.scale) });
     });
 
-    els.petForm.addEventListener('change', () => patch({ petForm: els.petForm.value }));
+    els.petForm.addEventListener('change', () => {
+        const prompt = els.petForm.selectedOptions[0].dataset.prompt;
+        patch(prompt ? { chatPersona: prompt } : { petForm: els.petForm.value, chatPersona: '' });
+    });
     els.skin.addEventListener('change', () => patch({ skinId: els.skin.value }));
     els.skinsFolder.addEventListener('click', () => {
         api.invoke('open-skins-folder')
@@ -499,7 +533,7 @@ function bind() {
         els.demoButton.disabled = true;
         try {
             const reply = await api.invoke('settings-window-action', 'run-work-demo');
-            result.textContent = reply.ok ? '测试已发送，蓝宝将依次展示工作、等待和完成状态。' : reply.message;
+            result.textContent = reply.ok ? '测试已发送，Blumi 将依次展示工作、等待和完成状态。' : reply.message;
         } catch {
             result.textContent = '测试发送失败，请稍后重试。';
         } finally { els.demoButton.disabled = false; }
@@ -541,7 +575,6 @@ function bind() {
 }
 
 buildScaleOptions();
-buildPersonaOptions();
 buildIdleOptions();
 buildReminderOptions();
 bind();

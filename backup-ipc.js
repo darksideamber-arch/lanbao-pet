@@ -5,7 +5,7 @@ const { getPrimaryFilePath } = require('./storage');
 
 function registerBackup({ app, dialog, ipcMain, shell, getWindow, readCore, stopWrites }) {
     let busy = false;
-    const filters = [{ name:'蓝宝加密备份', extensions:['lanbao'] }];
+    const filters = [{ name:'Blumi 加密备份', extensions:['lanbao'] }];
     ipcMain.handle('pet-backup', async (event, action, password) => {
         const win = getWindow();
         if (!win || win.isDestroyed() || event.sender !== win.webContents) return { error:'请从设置窗口操作。' };
@@ -36,18 +36,18 @@ function registerBackup({ app, dialog, ipcMain, shell, getWindow, readCore, stop
             }
             if (action !== 'restore') return { error:'无法识别操作。' };
             const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-                title:'选择蓝宝备份', properties:['openFile'], filters
+                title:'选择 Blumi 备份', properties:['openFile'], filters
             });
             if (canceled) return { canceled:true };
             const file = filePaths[0];
             const stat = fs.lstatSync(file);
-            if (!stat.isFile() || stat.size > backup.MAX) return { error:'请选择不超过 128 MB 的蓝宝备份。' };
+            if (!stat.isFile() || stat.size > backup.MAX) return { error:'请选择不超过 128 MB 的 Blumi 备份。' };
             const data = await backup.decrypt(await fs.promises.readFile(file), password);
             const answer = await dialog.showMessageBox(win, {
-                type:'warning', buttons:['取消','恢复并重启蓝宝'], defaultId:0, cancelId:0,
+                type:'warning', buttons:['取消','恢复并重启 Blumi'], defaultId:0, cancelId:0,
                 message:'用这份备份替换当前设置、记忆和聊天记录？',
                 detail:new Date(data.createdAt).toLocaleString('zh-CN') + ' · ' + data.memory.length + ' 条记忆、' +
-                    data.chat.length + ' 组对话、' + data.skins.length + ' 套皮肤。\n\n保留已有皮肤，同名不同图另存。当前数据会先用本次密码加密保存到「恢复前备份」。蓝宝将重启，未发送的草稿不会保留。'
+                    data.chat.length + ' 组对话、' + data.skins.length + ' 套皮肤。\n\n保留已有皮肤，同名不同图另存。当前数据会先用本次密码加密保存到「恢复前备份」。Blumi 将重启，未发送的草稿不会保留。'
             });
             if (answer.response !== 1) return { canceled:true };
             const seal = await backup.prepareSeal(password);

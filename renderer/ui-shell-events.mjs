@@ -11,6 +11,7 @@ import {
     sidePanel,
     sleepButton,
     workBadgeClose,
+    workDeskButton,
     workButton
 } from './dom.mjs';
 import { setBubbleLock, setUiExpanded } from './ui.mjs';
@@ -119,6 +120,7 @@ export function bindUiShellEvents(handlers) {
 
     sleepButton.addEventListener('click', handlers.onManualSleep);
     eatButton.addEventListener('click', handlers.onEatAction);
+    workDeskButton.addEventListener('click', () => ipcRenderer.invoke('work-desk', 'open'));
     workButton.addEventListener('click', () => handlers.onWorkButtonClick());
     workButton.addEventListener('contextmenu', (event) => {
         event.preventDefault();

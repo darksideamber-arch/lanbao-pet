@@ -3,6 +3,9 @@
 const { loadJson, saveJson } = require('./storage');
 const { normalizeSoundPicks } = require('./sounds');
 
+const AIMIR_PROMPT = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, 'docs/aimir/persona.txt'), 'utf8'
+).trim().replace(/\r\n/g, '\n');
 const SETTINGS_FILE = 'settings.json';
 const SETUP_STEPS = Object.freeze(['welcome', 'play', 'sounds', 'settings', 'api', 'hooks']);
 
@@ -62,6 +65,7 @@ const DEFAULT_SETTINGS = Object.freeze({
     petName: '蓝宝',
     petForm: 'lanbao',
     chatPersona: '',
+    savedPersonas: Object.freeze([]),
     // 皮肤工坊：userData/skins/<名字>/ 里的自定义皮肤；'' = 默认皮肤
     skinId: '',
     // 只在首次向导中记录所在页。配置 API 或接入工具都不能替代最后的确认。
@@ -129,10 +133,21 @@ function normalizePetForm(value) {
     return PET_FORM_IDS.includes(value) ? value : DEFAULT_SETTINGS.petForm;
 }
 
+function personaText(value) {
+    return typeof value === 'string' && value.length <= 6000 ? value.trim().replace(/\r\n/g, '\n') : '';
+}
+
 function normalizeSettings(rawSettings) {
     const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
 
+    const chatPersona = personaText(raw.chatPersona);
+    const library = Array.isArray(raw.savedPersonas) ? raw.savedPersonas : [];
+    // 旧版本只有正在使用的文本，第一次读取时也把它收进列表。
+    const savedPersonas = [...new Set([...library, chatPersona].map(personaText))]
+        .filter(text => text && text !== AIMIR_PROMPT);
+
     return {
+        ...require('./role-studio').rolePrefs(raw),
         temporaryChat: normalizeBoolean(raw.temporaryChat, false),
         autoMemory: normalizeBoolean(raw.autoMemory, true),
         dateCare: normalizeBoolean(raw.dateCare, true),
@@ -158,8 +173,8 @@ function normalizeSettings(rawSettings) {
         soundPicks: normalizeSoundPicks(raw.soundPicks),
         petName: normalizePetName(raw.petName),
         petForm: normalizePetForm(raw.petForm),
-        chatPersona: typeof raw.chatPersona === 'string' && raw.chatPersona.length <= 6000
-            ? raw.chatPersona.trim() : '',
+        chatPersona,
+        savedPersonas,
         skinId: normalizeSkinId(raw.skinId),
         setupStep: raw.setupCompleted !== true && SETUP_STEPS.includes(raw.setupStep)
             ? raw.setupStep : DEFAULT_SETTINGS.setupStep,
@@ -171,6 +186,15 @@ function loadSettings() {
     return normalizeSettings(loadJson(SETTINGS_FILE, {}));
 }
 
+// 只在启动时清除手动勿扰。运行期间保存其他设置也会读盘，不能在 loadSettings 里重置。
+function loadStartupSettings() {
+    const settings = loadSettings();
+    if (!settings.doNotDisturb) return settings;
+    settings.doNotDisturb = false;
+    saveJson(SETTINGS_FILE, settings);
+    return settings;
+}
+
 function saveSettings(patch) {
     const nextSettings = normalizeSettings({ ...loadSettings(), ...(patch || {}) });
     saveJson(SETTINGS_FILE, nextSettings);
@@ -178,6 +202,7 @@ function saveSettings(patch) {
 }
 
 module.exports = {
+    AIMIR_PROMPT,
     DEFAULT_SETTINGS,
     DEFAULT_SOUND_PICKS,
     IDLE_SLEEP_OPTIONS,
@@ -192,6 +217,7 @@ module.exports = {
     SETTINGS_FILE,
     SETUP_STEPS,
     loadSettings,
+    loadStartupSettings,
     normalizeSettings,
     saveSettings
 };

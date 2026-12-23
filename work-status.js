@@ -2,7 +2,7 @@
 //
 // 方向是“外部事件 → 桌宠”，和之前删掉的“桌宠调工具”正好相反：
 // 别的 AI 工具（Codex、Claude Code、WorkBuddy 的 hook，或任何能发 HTTP 请求的脚本）
-// 把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝，蓝宝据此表演。蓝宝只收不发，不会反过来调用任何工具。
+// 把“开始干活 / 等人确认 / 干完了 / 出错了”报给蓝宝。工作牌仅允许用户主动打开会话，不能代替审批。
 //
 // 一件活（下面叫 job）由“来源 + 编号”区分，比如 WorkBuddy 的两个会话、Codex 的一个线程，互不干扰。
 
@@ -381,7 +381,7 @@ function toPublicJob(job, now = Date.now) {
  * apply(event) 收一个已经规范化的状态事件，返回这次事件引发的播报（0 到 1 条）。
  * 播报只在状态变化时产生：同一轮里反复报“还在干活”不会刷屏，重复的“干完了”也不会再播报一次。
  */
-function createWorkTracker({ now = Date.now } = {}) {
+function createWorkTracker({ now = Date.now, onMetric = () => {} } = {}) {
     const jobs = new Map();
     let nextWaitId = 0;
     // 同一个调用的 Hook 和会话标记可能晚到，已回答的请求不应再次弹出。
@@ -617,6 +617,9 @@ function createWorkTracker({ now = Date.now } = {}) {
             }
         }
 
+        if ((!isActive && !wasFinishedAs) || (state === 'waiting' && shouldNotifyWait)) {
+            onMetric(job);
+        }
         expiredCodex.delete(event.key);
         jobs.set(event.key, job);
         if (isActive) {
@@ -680,7 +683,7 @@ function createWorkTracker({ now = Date.now } = {}) {
 
         const list = [...jobs.values()].map(job => {
             const item = toPublicJob(job, () => time);
-            // 本地会话短标题只交给桌宠窗口，不进入 HTTP、系统通知或聊天上下文。
+            // 本地会话短标题只交给桌宠工作牌，不进入 HTTP、系统通知或聊天上下文。
             if (forBadge && job.badgeTitle) item.badgeTitle = job.badgeTitle;
             if (forBadge && !isActiveState(job.state) && job.startedAt != null) item.badgeResult = true;
             return item;

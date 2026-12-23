@@ -1,3 +1,4 @@
+import { companion } from './companion.mjs';
 // AI 干活状态联动在渲染层的落地。主进程每收到一次上报，就送来两样东西：
 //   work-status        最新的干活状态（每次上报之后都会送一次）
 //   work-announcement  一件值得让蓝宝开口的事（开工、等人确认、干完、出错）
@@ -7,7 +8,7 @@
 //   3. 你轻点蓝宝时，如果有活在进行，这次轻点改为汇报进度
 // 文案和取舍规则都在 work-lines.mjs（纯函数，可以直接测试），这个文件只负责接到界面上。
 //
-// 蓝宝只收不发：这里不会反过来调用任何工具，上报上来的任务内容只在屏幕上给人看，不会进入对话。
+// 仅在用户点击时请求跳转。主进程从当前快照查找会话，不执行工具指令。
 
 import { isTyping } from './chat-actions.mjs';
 import { playSound } from './sounds.mjs';
@@ -131,6 +132,24 @@ function bindTaskScroll(list) {
 export function initWorkDisplayButton() {
     syncWorkDisplayButton();
     if (workBadgeList) bindTaskScroll(workBadgeList);
+    if (workBadge) {
+        workBadge.title = '打开 AI 工作日报';
+        workBadge.addEventListener('contextmenu', event => {
+            event.preventDefault();
+            if (event.target.closest('button, .work-badge-list')) return;
+            const lead = leadWorkJob(latest) || latestWorkResult(latest);
+            if (lead && !workBadge.classList.contains('is-multi')) {
+                window.electronAPI.invoke('work-desk','menu',{key:lead.key, startedAt:lead.startedAt});
+            }
+        });
+        workBadge.addEventListener('click', event => {
+            if (event.target.closest('#work-badge-close, .work-badge-list')) return;
+            const lead = leadWorkJob(latest) || latestWorkResult(latest);
+            if (lead && !workBadge.classList.contains('is-multi') && event.target.closest('.work-badge-detail')) {
+                window.electronAPI.invoke('work-desk','jump',{key:lead.key, startedAt:lead.startedAt});
+            } else window.electronAPI.invoke('work-desk', 'open');
+        });
+    }
 }
 
 function isAwayOrDisturbed() {
@@ -220,7 +239,7 @@ function flushWorkAnnouncements(now = Date.now()) {
         if (pendingCompletions.size) pending.add('done');
     }
     const context = spokenCompletion ? { jobs: [spokenCompletion] } : latest;
-    const line = buildWorkLine(getActiveForm(), pick.kind, context, { now, workPersona: state.settings.workPersona });
+    const line = buildWorkLine(getActiveForm(), pick.kind, context, { now, workPersona: state.settings.workPersona, roleLines:state.settings.roleLines });
     if (line) {
         lastBubble = {
             at: now, kind: pick.kind,
@@ -316,6 +335,22 @@ function appendAgentTasks(group, standalone) {
         const row = document.createElement('div');
         row.className = 'agent-task';
         row.dataset.state = item.state;
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.title = group.source === 'Codex' ? '打开对应会话，右键查看更多操作' : '复制任务信息或静音本轮';
+        row.oncontextmenu = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const job = latest.jobs.find(j => j.key === item.key);
+            if (job) window.electronAPI.invoke('work-desk','menu',{key:item.key, startedAt:job.startedAt});
+        };
+        row.onclick = () => {
+            const job = latest.jobs.find(j => j.key === item.key);
+            return window.electronAPI.invoke('work-desk', 'jump', {key:item.key, startedAt:job?.startedAt});
+        };
+        row.onkeydown = event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
+        };
         row.classList.toggle('is-urgent', item.urgent);
         row.classList.toggle('is-stale', item.stale);
         const name = item.number ? item.number + ' · ' + item.name : item.name;
@@ -425,6 +460,7 @@ function renderWorkBadge(now = Date.now()) {
         workBadgeElapsed.hidden = !model.elapsed;
     }
     // 分栏时每栏自带详情，顶部那条就不用再重复主任务的说法了
+    workBadgeDetail.title = (lead || latestWorkResult(latest))?.source === 'Codex' ? '打开对应会话，右键查看更多操作' : '复制任务信息或静音本轮';
     workBadgeDetail.textContent = isMulti ? '' : model.detail;
     workBadgeDetail.hidden = isMulti || !model.detail;
     if (workBadgeList) {
@@ -471,6 +507,7 @@ function pulseWorkBadge() {
 
 // 主进程送来最新的干活状态
 export function applyWorkStatus(snapshot) {
+    companion.status(snapshot);
     const previous = latest;
     latest = snapshot && typeof snapshot === 'object' ? snapshot : null;
     if (seenCompletions.size) {
@@ -513,6 +550,7 @@ export function applyWorkAnnouncement(announcement) {
         if (!announcement.job.partialDone) pendingCompletions.set(announcement.job.key, announcement.job);
     }
 
+    if (!isAwayOrDisturbed() && !state.standby && !state.settings.temporaryChat) companion.observe(announcement);
     if (state.presence === 'active') {
         // 每次完成和确认都单独防抖。
         const scope = kind === 'start' ? (announcement.job?.key || '')
@@ -532,6 +570,15 @@ export function applyWorkAnnouncement(announcement) {
 }
 
 // 你回到电脑前了。不在的时候攒下了要播报的事，就先用“你不在的时候……”补报一句
+export function takeWorkRecap() {
+    if (!workDisplayEnabled || snoozedKeys || state.standby || state.settings.doNotDisturb) return false;
+    return true;
+}
+export function consumeRecap() {
+    clearWorkQueue();
+    justReturned = false;
+}
+
 export function notePresenceForWork(presence) {
     if (presence !== 'active' || pending.size === 0) return;
 

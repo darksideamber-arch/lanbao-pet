@@ -24,7 +24,19 @@ function checkedValues(item) {
     return item.submenu.filter((option) => option.checked).map((option) => option.value);
 }
 
-test('托盘只留最常用的几项：模式单选、设置、退出', () => {
+test('所有模式下右键和托盘都直接列出 AI 工作日报，且位于设置之前', () => {
+    for (const build of [buildTrayTemplate, buildContextMenuTemplate]) {
+        for (const mode of ['normal', 'standby', 'dnd']) {
+            const menu = build({...DEFAULT_SETTINGS, doNotDisturb:mode==='dnd'}, {standby:mode==='standby'});
+            const index = menu.findIndex(item => item.label === 'AI 工作日报');
+            assert.ok(index >= 0);
+            assert.equal(menu[index].action, 'open-work-desk');
+            assert.equal(menu[index+1].action, ACTIONS.openSettings);
+        }
+    }
+});
+
+test('托盘保留模式单选、工作日报、设置、退出', () => {
     const settings = { ...DEFAULT_SETTINGS, doNotDisturb: true };
     const items = byLabel(buildTrayTemplate(settings));
 
@@ -70,7 +82,7 @@ test('开机自启搬到了设置窗口里（托盘里不再有）', () => {
     assert.equal(byLabel(buildTrayTemplate(DEFAULT_SETTINGS))['开机自启'], undefined);
 });
 
-test('右键菜单也瘦身了：模式单选、设置、退出', () => {
+test('右键菜单包含模式单选、工作日报、设置、退出', () => {
     const template = buildContextMenuTemplate(DEFAULT_SETTINGS);
     const items = byLabel(template);
 

@@ -1,3 +1,4 @@
+import { companion } from './companion.mjs';
 import { speech } from './speech.mjs';
 import { input } from './dom.mjs';
 import { nextPetPose, spritesFor } from './forms.mjs';
@@ -50,6 +51,13 @@ export function offerScheduledSpeech() {
     if (item.kind !== 'talk') {
         showBubble(item.text, 8000, { source: 'reminder' });
         if (item.kind !== 'office') playSound('reply');
+        return;
+    }
+    if (companion.waiting) return;
+    const moment = companion.next({chef:state.settings.workPersona === 'aimir',
+        custom:state.settings.roleLines?.talk, quiet:state.settings.temporaryChat});
+    if (moment) {
+        showBubble(moment, 6500, {source:'talk'});
         return;
     }
     const { lines } = getActiveForm();
@@ -231,7 +239,7 @@ function petOnce(line) {
     saveBehavior();
     updateLove(1);
     if (line) showBubble(line, 5000, { source: 'work' });
-    else showBubble(pickRandom(getActiveForm().lines.quotes.pet));
+    else showBubble(state.settings.roleLines?.pet || pickRandom(getActiveForm().lines.quotes.pet));
     if (!state.isEating && !state.isThinking) {
         state.lastPetPose = nextPetPose(spritesFor(state.currentForm, state.settings), state.lastPetPose);
         switchImg(state.lastPetPose);

@@ -10,7 +10,7 @@ function canAutoUpdate({ isPackaged, autoUpdater }) {
 
 /**
  * 创建一个更新检查器。
- * notify(title, body, options) 由调用方提供（主进程用系统通知）。
+ * notify(title, body, options) 由调用方提供（主进程显示桌面横幅）。
  * setTimer / clearTimer 可注入，测试时不真的等 15 秒。
  */
 function createUpdateChecker({

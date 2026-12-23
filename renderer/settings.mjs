@@ -18,6 +18,7 @@ export function applySettings(nextSettings) {
     state.settings.scale = Number(incoming.scale) || 1;
     state.settings.temporaryChat = incoming.temporaryChat === true;
     if ('workPersona' in incoming) state.settings.workPersona = incoming.workPersona;
+    state.settings.roleLines = incoming.roleLines || {};
     state.settings.skipCoffee = incoming.skipCoffee === true;
     state.settings.talkFrequency = incoming.talkFrequency || 'normal';
     speech.configure(state.settings.talkFrequency);

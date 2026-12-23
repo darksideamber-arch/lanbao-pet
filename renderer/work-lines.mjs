@@ -534,7 +534,8 @@ const AIMIR_WORK_LINES = {
     idle: ['工坊静悄悄。去河边摸虾？(・ω・)']
 };
 
-export function buildWorkLine(form, kind, snapshot, { now = Date.now(), random = Math.random, workPersona } = {}) {
+export function buildWorkLine(form, kind, snapshot, { now = Date.now(), random = Math.random, workPersona, roleLines } = {}) {
+    if (roleLines?.[kind]) return fillWorkTemplate(roleLines[kind], kind, snapshot, now);
     const pool = (workPersona === 'aimir' ? AIMIR_WORK_LINES : form?.lines?.work)?.[kind];
     if (!Array.isArray(pool) || pool.length === 0) return '';
 

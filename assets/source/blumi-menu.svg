@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="20" height="20" role="img" aria-label="Blumi · 歪头招手" color="black" stroke-linecap="round" stroke-linejoin="round">
+<title>Blumi · 歪头招手</title>
+<defs><mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40">
+<g transform="rotate(-13 18 21)">
+<path d="M1.5 21.5C1.5 11 8.35 3.8 18.1 3.8c10.2 0 16.5 8.1 16.5 18.1 0 9.2-6.65 13.75-16.35 13.75S1.5 30.85 1.5 21.5Z" fill="white" stroke="white" stroke-width="1.45"/>
+<path d="M5.15 22.65C5.15 14.9 10.3 8.8 18 8.8s12.75 6.1 12.75 13.1" fill="none" stroke="currentColor" stroke-width="2.2"/>
+<ellipse cx="12.15" cy="18.55" rx="1.85" ry="2.38" fill="currentColor"/>
+<path d="m25.6 16.45-3.3 1.65 3.5 1.47" fill="none" stroke="currentColor" stroke-width="2.25"/>
+
+<path d="M18 22.2v4.6m-4.1-2.25Q18 29.8 22.1 24.55" fill="none" stroke="currentColor" stroke-width="2.1"/>
+<ellipse cx="18" cy="20.65" rx="2.68" ry="2.0636" fill="black"/>
+</g>
+<g transform="translate(33 28.5) rotate(24)">
+<path d="M-4.8-.8C-4.8-4.6-2.9-7.3.1-7.3S4.8-4.75 4.8-.8C4.8 3.9 2.6 6.6 0 6.6s-4.8-2.7-4.8-7.4Z" fill="white" stroke="black" stroke-width="2.35"/></g>
+<path d="m33.35 8.3 1.2-3.35m.86 7.65 3.04-1.67" fill="none" stroke="white" stroke-width="2.45"/>
+</mask></defs>
+<rect width="40" height="40" fill="white" mask="url(#face)"/>
+</svg>
