@@ -56,7 +56,7 @@ jobs:
           from pathlib import Path
           file = Path('docs/aimir/persona.txt')
           title, body = file.read_text(encoding='utf-8').split('\n', 1)
-          credit = '角色设计与性格设定由 DamerLiu_made 原创。'
+          credit = 'DamberLiu_made 原创'
           file.write_text(f'{title}\n{credit}\n\n{body}', encoding='utf-8')
           PY
       - uses: actions/upload-pages-artifact@v3
