@@ -96,6 +96,7 @@ svg {
     inset: 0;
 }
 #seal {
+    opacity: 0;
     mix-blend-mode: multiply;
     transform-origin: 68% 87.8%;
 }

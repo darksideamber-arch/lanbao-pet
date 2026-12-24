@@ -31,7 +31,10 @@ let model,
     lastReport,
     running = false,
     timeout,
+    stamped = false,
     audio,
+    volume,
+    stampAudio,
     ready = false,
     reading = false;
 function sheet() {
@@ -252,14 +255,39 @@ function notify(txt) {
     $('msg').hidden = false;
     timeout = setTimeout(() => ($('msg').hidden = true), 1500);
 }
-function soundInit() {
+async function prepareSound() {
     try {
-        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-        audio.resume();
-    } catch {}
+        const { soundEnabled, soundVolume, doNotDisturb } = await api.invoke('get-settings');
+        const level = soundEnabled && !doNotDisturb ? soundVolume : 0;
+        if (!level && !audio) return;
+        if (!audio) {
+            audio = new AudioContext({ latencyHint: 'interactive' });
+            volume = audio.createGain();
+            volume.connect(audio.destination);
+        }
+        volume.gain.value = level;
+        if (!level) return;
+        if (audio.state === 'suspended') audio.resume().catch(() => {});
+        if (!stampAudio) {
+            stampAudio = new Audio('./assets/sounds/confirm/dragon-studio-seal-approved-570445.mp3');
+            stampAudio.preload = 'auto';
+        }
+        stampAudio.volume = level;
+    } catch (error) {
+        console.warn('打卡机音效加载失败', error);
+    }
+}
+function stampSound() {
+    if (!stampAudio || !volume.gain.value) return;
+    // Skip the quiet lead-in so the first impact coincides with the ink.
+    stampAudio.currentTime = 0.04;
+    stampAudio.play().catch(() => {
+        clickSound(311, 0.13, 0.13);
+        clickSound(740, 0.04, 0.04);
+    });
 }
 function clickSound(freq, len, gain) {
-    if (!audio || audio.state !== 'running') return;
+    if (!audio || audio.state !== 'running' || !volume.gain.value) return;
     const t = audio.currentTime,
         g = audio.createGain(),
         p = audio.createOscillator();
@@ -270,7 +298,7 @@ function clickSound(freq, len, gain) {
     g.gain.linearRampToValueAtTime(gain, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     p.connect(g);
-    g.connect(audio.destination);
+    g.connect(volume);
     p.start(t);
     p.stop(t + len);
 }
@@ -279,6 +307,7 @@ function sync(busy, status) {
     $('status').textContent = status;
     $('press').classList.toggle('busy', busy);
     for (let b of $('press').querySelectorAll('button')) b.disabled = busy;
+    $('ink').hidden = !stamped;
     $('prev').disabled = busy || !model?.previous;
     $('next').disabled = busy || !model?.next;
 }
@@ -291,9 +320,8 @@ function plonk(p) {
     $('seal').style.transform = 'scale(' + (1 + 0.3 * Math.pow(1 - p, 3)) + ')';
     $('face').style.transform = 'translateY(' + Math.sin(Math.PI * p) * 0.27 + 'cqw)';
 }
-let lastTick = 0,
-    thud = false;
-function phase(t) {
+let lastTick = 0;
+function feed(t) {
     let progress = 0;
     // The rollers catch the leading edge, advance in short steps, then release.
     if (t < 0.14) progress = 0;
@@ -308,25 +336,39 @@ function phase(t) {
             lastTick = j;
         }
     } else progress = 1;
-    if (t > 1.84 && t < 2.03) progress -= 0.004 * Math.sin(((t - 1.84) * Math.PI) / 0.19);
     pos(progress);
-    plonk(clamp((t - 1.76) / 0.215));
-    if (t >= 1.83 && !thud) {
-        thud = true;
-        clickSound(311, 0.13, 0.13);
-        clickSound(740, 0.04, 0.04);
+}
+async function punch() {
+    if (!model || running) return;
+    $('msg').hidden = true;
+    sync(true, '盖章中');
+    $('punch').classList.add('pressed');
+    await prepareSound();
+    const start = performance.now();
+    let struck = false;
+    function step(now) {
+        const t = reduce.matches ? 1 : (now - start) / 1000;
+        if (t >= 0.08) {
+            if (!struck) {
+                struck = true;
+                stamped = true;
+                stampSound();
+            }
+            plonk(clamp((t - 0.08) / 0.18 + 0.35));
+            pos(1 - 0.004 * Math.sin(Math.PI * clamp((t - 0.08) / 0.19)));
+        }
+        if (t < 0.27) return requestAnimationFrame(step);
+        $('punch').classList.remove('pressed');
+        sync(false, '已打卡');
     }
-    $('punch').classList.toggle('pressed', t < 0.18);
-    if (t > 2.04) {
-        if (running) sync(false, '已打卡');
-    } else if (t > 1.71) $('status').textContent = '盖章中';
+    requestAnimationFrame(step);
 }
 function output() {
     const c = sheet(),
         g = c.getContext('2d');
     g.drawImage($('paper'), 0, 0);
     g.globalCompositeOperation = 'multiply';
-    g.drawImage($('seal'), 0, 0);
+    if (stamped) g.drawImage($('seal'), 0, 0);
     const out = document.createElement('canvas');
     out.width = 970;
     out.height = 1402;
@@ -350,34 +392,32 @@ function showModel(next, page) {
     if (model.unsaved) notify('统计暂未保存，请检查磁盘空间');
 }
 function emitTicket(next, page, animate) {
-    const first = !model;
-    if (!animate || reduce.matches) {
+    // A live refresh updates the same ticket. A new print always starts blank.
+    if (!animate) {
         showModel(next, page);
-        pos(1);
-        plonk(1);
-        sync(false, '已打卡');
         return;
     }
+    const retract = model && !reduce.matches ? 0.43 : 0;
     sync(true, '出票中');
     lastTick = 0;
-    thud = false;
-    clickSound(474, 0.085, 0.07);
-    let start = performance.now(),
-        changed = false;
+    if (!reduce.matches) clickSound(474, 0.085, 0.07);
+    const start = performance.now();
+    let changed = false;
     function step(now) {
-        const t = (now - start) / 1000,
-            d = first ? 0 : 0.43;
-        if (t < d) {
-            pos(1 - smooth(clamp(t / d)));
-            $('punch').classList.add('pressed');
+        const t = reduce.matches ? retract + 1.67 : (now - start) / 1000;
+        if (t < retract) {
+            pos(1 - smooth(clamp(t / retract)));
         } else {
             if (!changed) {
+                stamped = false;
+                plonk(0);
                 showModel(next, page);
                 changed = true;
             }
-            phase(t - d);
+            feed(t - retract);
         }
-        if (t < d + 2.06) requestAnimationFrame(step);
+        if (t < retract + 1.67) requestAnimationFrame(step);
+        else sync(false, '待打卡');
     }
     requestAnimationFrame(step);
 }
@@ -389,11 +429,18 @@ async function read(date = selection, animate = false) {
     reading = true;
     try {
         const { report } = await invoke('read', { date });
+        // A click can win the race against a background refresh on focus.
+        if (running) return;
         selection = report.date === report.options[0] ? '' : report.date;
         const signature = JSON.stringify(report);
         if (!animate && signature === lastReport) return;
         const next = ticketModel(report, model?.anchor);
-        emitTicket(next, draw(next), animate || !model);
+        const print = animate || model?.date !== next.date;
+        if (print) {
+            await prepareSound();
+            if (running) return;
+        }
+        emitTicket(next, draw(next), print);
         lastReport = signature;
     } catch (e) {
         notify('暂时无法读取日报');
@@ -418,7 +465,7 @@ for (let i = 0; i < 7; i++) {
     b.onclick = () => read(model.week[i].date, true);
     $('bars').append(b);
 }
-$('punch').onclick = () => read(selection, true);
+$('punch').onclick = punch;
 $('day').onclick = () => read('', true);
 $('prev').onclick = () => read(model.previous, true);
 $('next').onclick = () => read(model.next, true);
@@ -441,20 +488,7 @@ $('info').onclick = async () => {
     }
 };
 $('close').onclick = () => invoke('close');
-$('ink').onclick = () => {
-    if (reduce.matches) return;
-    clickSound(275, 0.12, 0.1);
-    $('seal').animate(
-        [
-            { opacity: 0, transform: 'scale(1.23)' },
-            { opacity: 1, transform: 'scale(1)' },
-        ],
-        { duration: 210, easing: 'ease-out' },
-    );
-};
-document.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#punch,#bars,#ink,#datebox')) soundInit();
-});
+$('ink').onclick = punch;
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') invoke('close');
     if (!model || running || e.ctrlKey || e.metaKey) return;

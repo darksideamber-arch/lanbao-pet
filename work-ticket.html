@@ -16,7 +16,7 @@
                         <canvas id="paper" width="1122" height="1402" role="img"></canvas
                         ><canvas id="seal" width="1122" height="1402" aria-hidden="true"></canvas>
                         <div id="bars" role="group" aria-label="切换小票日期"></div>
-                        <button id="ink" aria-label="重新盖章" title="重新盖章"></button>
+                        <button id="ink" hidden aria-label="重新盖章" title="重新盖章"></button>
                     </div>
                 </div>
                 <div id="printing"></div>
@@ -31,7 +31,7 @@
                         ><button id="next" data-i="right" title="下一天" aria-label="下一天"></button>
                     </div>
                     <div id="keys">
-                        <button class="key" id="punch" title="打卡，重新出票">
+                        <button class="key" id="punch" title="在当前小票上盖章">
                             <span data-i="stamp">打卡</span></button
                         ><button class="key" id="copy" title="复制日报" aria-label="复制日报">
                             <span data-i="copy"></span></button
