@@ -42,7 +42,7 @@
         return new Promise((resolve, reject) => {
             img.onload = () => resolve(img);
             img.onerror = reject;
-            img.src = 'adoption/' + name + '.webp?v=2';
+            img.src = 'adoption/' + name + '.webp?v=3';
         });
     }
     function prepare() {
@@ -76,7 +76,10 @@
         ctx.fillRect(-offset-54,640,54,1);
         ctx.fillRect(offset,640,54,1);
         ctx.restore();
-        canvas.setAttribute('aria-label', ['Blumi 领养证',date,version,'售后保障服务',email,creator].join('，'));
+        canvas.setAttribute('aria-label', [
+            'Blumi 领养证',date,version,'功能介绍','AI 监工','工作陪伴','记事提醒','角色工厂',
+            '我帮你盯进度、记要事，你来选今天的工作搭档。售后保障服务',email,creator
+        ].join('，'));
     }
 
     function platformName(link) {
